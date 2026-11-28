@@ -28,17 +28,9 @@ A control polyline is an open line you draw where you know, or have decided, whe
 
 Polylines of one layer are used together, so keep the polylines of one surface on one layer, and one surface per layer. A closed polyline is the extent: the deposit, or the area being mined. **Build Surface** takes at most one, selected with the points, and shows it on its own **Extent** line.
 
-The Geology workspace has a menu called **Geology Design**. It groups the polyline tools by what each does to a polyline, in five submenus:
+The Geology workspace's **Geology Design** menu holds the drawing tools, **Move to** (**Set X...**, **Set Y...**, **Set Z...**), **Reverse Polyline Direction**, **Clean Polylines**, the cutting tools, the **Insert Point** submenu, the vertex tools and the section's surface lines. The **Surface** menu beside it holds **Drape Following Triangles**, **Create Triangulation** and the surface tools. The drawing, whole-polyline and **Surface** tools are on this page; the cutting and vertex tools are on [Polyline Vertices](../polyline-vertices/README.md).
 
-- **Draw**: make a polyline and keep drawing it.
-- **Edit**: change a whole polyline.
-- **Join and Split**: cut polylines where they meet, or break one apart.
-- **Vertices**: work on single vertices and the spacing between them.
-- **Surface**: lay a polyline on a surface.
-
-**Draw**, **Edit** and **Surface** are on this page. **Join and Split** and **Vertices** are on [Polyline Vertices](../polyline-vertices/README.md).
-
-The polyline tools below are in the Geology workspace only, except **Clean Polylines**, which the **Design** menu of the Production workspace also carries. The plain drawing tools are in the same menu and are not described here: **Create Point**, **Create Line**, **Create Polyline**, **Create Circle**, **Create Text**, **Move Design**, **Set X...**, **Set Y...**, **Set Z...**, **Offset**, **Trim/Extend Line**, **Bezier Polyline**, **Chamfer Polyline Corners**, **Join Polylines**, **Split Polyline At Points**, **Explode Polyline to Lines**, **Delete Points**, **Insert Points at Crossings**, **Insert Points at Elevation...**, **Drape to Topography**, **Create Triangulation**, **Strike and Dip**, and **Measure Distance**. Only the segment readout **Measure Distance** shows in Geology has a section, on [Polyline Vertices](../polyline-vertices/README.md#14-measure-distance-segment-readout).
+The polyline tools below are in the Geology workspace only, except **Clean Polylines**, which the **Design** menu of the Production workspace also carries. The plain drawing tools are toolbar buttons, as in Production, and are not described here: every button on the left toolbar; **Edit Vertex**, **Set Z...**, **Insert Points at Crossings**, **Reverse Polyline Direction** and **Thin Polylines** on the polyline row under the viewport bar; **Strike and Dip** and **Measure Distance** on the bottom toolbar. **Insert Points at Crossings** is also **Geology Design > Insert Point > At intersection**. Only the segment readout **Measure Distance** shows in Geology has a section, on [Polyline Vertices](../polyline-vertices/README.md#14-measure-distance-segment-readout).
 
 Tools that work in the plane of a section are on the [sections page](../sections/README.md).
 
@@ -54,14 +46,14 @@ Fixes the small flaws and disagreements in the selected open polylines themselve
 ### Why a geologist uses it
 A polyline drawn by hand picks up small flaws: a point clicked twice, a spike, a stretch that doubles back, two polylines that meet a few centimetres apart in height. **Build Surface** cleans these in its own copy at each build and leaves the polylines as drawn. **Clean Polylines** does the plain tidying in the polylines themselves in one step and names every place it did not dare to change, so your judgement goes to the places that need it, such as two polylines that miss each other by metres.
 ### Where it is
-- Geology workspace: **Geology Design > Edit > Clean Polylines**.
+- Geology workspace: **Geology Design > Clean Polylines**.
 - Production workspace: **Design > Clean Polylines**.
 - Right click anywhere on the canvas while open polylines are selected: **Clean Polylines**.
 ### Before you start
 Select one or more open polylines (closed lines are not taken); they are cleaned at once. The entry is always enabled. With no open polyline selected it opens the **Pick from View** prompt "Select the open polylines to clean."; **Done** stays disabled until at least one is picked, then the tool runs. A project must be open. Each layer is cleaned on its own, so polylines are never compared with another layer's. Polylines that are hidden or locked are left out, as **Reverse Polyline Direction** leaves them: the console logs "2 selected polyline(s) left out: hidden or locked" before the run. Polylines are numbered from 1 among the selected polylines of each layer, in the order they were made, and the console uses those numbers. A polyline left as drawn keeps its place in the numbering, so the polylines cleaned may read 1, 2 and 4. **Clean this polyline** on a ring cleans one polyline and keeps the number the ring's run gave it; a new **Clean Polylines** run numbers afresh from 1.
 ### Steps
 1. Select the open polylines to clean. They may be on more than one layer.
-2. Choose **Geology Design > Edit > Clean Polylines**.
+2. Choose **Geology Design > Clean Polylines**.
 3. Open the console and click the **Clean Polylines** row to read its lines. The run starts with "Cleaning polylines:" and the count of polylines and layers it took. Each layer with a change has a line "Layer" with its name and count of polylines, then one line for each change. Polylines that cross in plan and miss each other by 0.5 m or less in height there are joined at the halfway height, for example:
    - "Layer Roof: 3 polyline(s)"
    - "Polylines 1 and 2: joined at the halfway height 78.20 at (1100.000, 1100.000), they missed by 0.40 m"
@@ -113,12 +105,12 @@ Takes back the last vertex of the polyline you are drawing.
 ### Why a geologist uses it
 Hand drawing slips. A click lands in the wrong place and you want that one vertex gone without losing the polyline so far.
 ### Where it is
-Geology workspace: **Geology Design > Draw > Remove Last Vertex**. The Backspace key does the same.
+Geology workspace: **Geology Design > Remove Last Vertex**. The Backspace key does the same.
 ### Before you start
 Make a layer active, choose **Create Polyline** and place at least one vertex. On **Create Line** each segment is saved as it is drawn, so this deletes the segment just saved, as one undo step, and you draw on from its start.
 ### Steps
-1. Choose **Geology Design > Draw > Create Polyline** and click the vertices of the polyline.
-2. Choose **Geology Design > Draw > Remove Last Vertex**, or press Backspace. The last vertex placed goes, and the polyline being drawn ends at the vertex before it. Each further use takes back one more.
+1. Click the **Create Polyline** button on the left toolbar and click the vertices of the polyline.
+2. Choose **Geology Design > Remove Last Vertex**, or press Backspace. The last vertex placed goes, and the polyline being drawn ends at the vertex before it. Each further use takes back one more.
 3. Click on from there, press Enter and choose **Open** or **Closed**. The polyline is saved with the vertices you see. A polyline of two vertices is saved open at once, with no menu.
 
 ![Geology workspace, plan view, a polyline being drawn with its third vertex, near (1200, 1100), taken back so two vertices remain, near (1000, 1100) and (1100, 1100).](images/03-remove-last-vertex-plan.svg)
@@ -138,11 +130,11 @@ Opens a panel that adds the next vertex of the polyline you are drawing from num
 ### Why a geologist uses it
 A click is only as exact as your hand. When you know where the next vertex goes, as an X, Y and RL or as a bearing, a distance and a dip from the last vertex, you type it and it lands exactly there.
 ### Where it is
-Geology workspace: **Geology Design > Draw > Next Vertex...**
+Geology workspace: **Geology Design > Next Vertex...**
 ### Before you start
 Make a layer active and choose **Create Polyline** or **Create Line** first. The entry is greyed for any other tool. The panel starts at the polyline's last vertex, or at the cursor before there is one. It closes when you change to a tool that does not draw polylines.
 ### Steps
-1. Choose **Create Polyline** or **Create Line**, then **Geology Design > Draw > Next Vertex...**
+1. Choose **Create Polyline** or **Create Line**, then **Geology Design > Next Vertex...**
 2. To place a vertex at a known point, type its **X**, **Y** and **Z** in the top fields of the **Next Vertex** panel and click the top **Add Vertex**.
 3. To step from the last vertex, set **Bearing**, **Distance** and **Dip** under **From the last vertex** and click that group's **Add Vertex**. For example, from (1000, 1100, 79), **Bearing** 90, **Distance** 100 and **Dip** 0 add (1100, 1100, 79).
 4. Go on adding vertices, by either group or by clicking. After each one the top fields show the polyline's new last vertex.
@@ -167,12 +159,12 @@ Appends the vertices between two vertices of an existing polyline to the polylin
 ### Why a geologist uses it
 A new polyline often runs along a boundary you have already drawn for part of its length. Copying the run keeps the two exactly together, with no second line of clicks that nearly matches.
 ### Where it is
-Geology workspace: **Geology Design > Draw > Copy Along a Polyline**
+Geology workspace: **Geology Design > Copy Along a Polyline**
 ### Before you start
 Locked polylines can be copied from. Hidden polylines cannot. If no polyline is being drawn, the entry starts one with the **Create Polyline** tool, so the copied run begins the new polyline. A layer must be active.
 ### Steps
 1. Optionally choose **Create Polyline** and place the vertices that come before the copied run.
-2. Choose **Geology Design > Draw > Copy Along a Polyline**. The banner reads "Click the vertex where the copy starts", with "Esc cancels". Click the vertex of the existing polyline where the run starts.
+2. Choose **Geology Design > Copy Along a Polyline**. The banner reads "Click the vertex where the copy starts", with "Esc cancels". Click the vertex of the existing polyline where the run starts.
 3. The banner reads "Click the vertex where the copy ends, on the same polyline". Click the vertex where the run ends. The run, both clicked vertices included, is added to the polyline being drawn in the order you clicked them, with the heights it has on that polyline. An arc is copied as points along it. An open polyline is copied back along itself when the end vertex comes before the start; on a closed polyline the run goes the shorter way round. A vertex already at the end of the polyline being drawn is not added twice, and a run that comes back to the polyline's first vertex closes the polyline there. On a section the run is moved onto the section's plane.
 4. The console gives the count of vertices added, for example "Copied 2 vertices along the polyline". Go on drawing, then press Enter and choose **Open** or **Closed**.
 
@@ -193,12 +185,12 @@ Continues an existing open polyline from one of its ends, so the new vertices jo
 ### Why a geologist uses it
 A polyline drawn to the edge of the data often has to go further when a new hole or section comes in. Carrying on keeps one polyline, with its name, layer and colour, where a second polyline would have to be fused to it.
 ### Where it is
-Geology workspace: **Geology Design > Draw > Carry On a Polyline**
+Geology workspace: **Geology Design > Carry On a Polyline**
 ### Before you start
 Pick an open polyline on an unlocked layer. Nothing may be half drawn. Locked and hidden polylines are not picked. Esc before the pick drops the request.
 ### Steps
-1. Choose **Geology Design > Draw > Carry On a Polyline**. The banner reads "Click near the end of a polyline". Click the polyline near the end to carry on from. The end nearer the click starts the line.
-2. Add the new vertices by clicking, or with **Geology Design > Draw > Next Vertex...**
+1. Choose **Geology Design > Carry On a Polyline**. The banner reads "Click near the end of a polyline". Click the polyline near the end to carry on from. The end nearer the click starts the line.
+2. Add the new vertices by clicking, or with **Geology Design > Next Vertex...**
 3. Press Enter. With one new point the polyline is finished open at once; with more, choose **Open** or **Closed**. The new vertices join the same polyline. Carried on from its last vertex they follow it; carried on from its first they go in front of it, so the polyline keeps its direction. **Closed** joins the far end to the last point drawn. One undo takes the new vertices off.
 
 ![Geology workspace, plan view, a polyline with four vertices after Carry On a Polyline: the new last vertex at (1300, 1100, 77) added to the former end at (1200, 1100, 77).](images/06-carry-on-polyline-plan.svg)
@@ -219,12 +211,12 @@ Replaces the run of a polyline between two of its vertices with new points you d
 ### Why a geologist uses it
 Part of an interpreted polyline is wrong but its ends are right. Redrawing the middle keeps the two good vertices and the one polyline, where deleting vertices and redrawing the line by hand would not.
 ### Where it is
-Geology workspace: **Geology Design > Draw > Redraw Between Vertices**
+Geology workspace: **Geology Design > Redraw Between Vertices**
 ### Before you start
 Pick a vertex of a polyline on an unlocked layer. Closed polylines are taken too, and a closed polyline is redrawn the shorter way round. Nothing may be half drawn. Esc before the first pick drops the request.
 ### Steps
-1. Choose **Geology Design > Draw > Redraw Between Vertices**. The banner reads "Click the vertex where the redraw starts". Click the vertex of the polyline where the new part starts.
-2. The banner reads "Draw the new part, then click the vertex where it ends". Place the new points by clicking, or with **Geology Design > Draw > Next Vertex...**
+1. Choose **Geology Design > Redraw Between Vertices**. The banner reads "Click the vertex where the redraw starts". Click the vertex of the polyline where the new part starts.
+2. The banner reads "Draw the new part, then click the vertex where it ends". Place the new points by clicking, or with **Geology Design > Next Vertex...**
 3. Click the vertex of the same polyline where the new part ends. The vertices between the two clicked vertices go, and the points you drew take their place; the two clicked vertices stay. The console gives the vertices taken out and the points drawn in, for example "Redrew the run: 1 vertex taken out, 1 point drawn in". One undo puts the polyline back.
 
 ![Geology workspace, plan view, a polyline redrawn between vertices 2 and 4: the former run through (1200, 1100) replaced by a run through (1200, 1150, 78).](images/07-redraw-run-plan.svg)
@@ -245,11 +237,11 @@ Turns each selected polyline round, so its last vertex becomes its first, and le
 ### Why a geologist uses it
 The vertex table numbers a polyline's vertices from its first. Reversing lets you make a set of polylines run the same way, or put the end you want to work on first.
 ### Where it is
-Geology workspace: **Geology Design > Edit > Reverse Polyline Direction**. The left toolbar in the Geology workspace has a button with the tooltip *Reverse Polyline Direction*.
+Geology workspace: **Geology Design > Reverse Polyline Direction**. The polyline row under the viewport bar in the Geology workspace has a button with the tooltip *Reverse Polyline Direction*.
 ### Before you start
 Select one or more polylines, open or closed, and the tool runs at once. The entry and the button are always enabled; with no polyline selected they open the **Pick from View** prompt "Select the polylines to reverse.", and **Done** stays disabled until at least one is picked, then the tool runs. Polylines that are hidden, on a locked layer or frozen are left alone.
 ### Steps
-1. Select the polylines and choose **Geology Design > Edit > Reverse Polyline Direction**, or click the toolbar button.
+1. Select the polylines and choose **Geology Design > Reverse Polyline Direction**, or click the button on the polyline row.
 2. Open the vertex table. The rows run the other way: the former last vertex is row 1 and the former first vertex is the last row. The line on the canvas has not moved.
 3. Read the console: "Reversed" with the count of polylines turned round, for example "Reversed 2 polylines". The run is one undo step, however many polylines were selected.
 
@@ -270,11 +262,11 @@ Lays the selected polylines on the selected surface, adding a vertex wherever a 
 ### Why a geologist uses it
 **Drape to Topography** moves only the vertices a polyline has, so a long span stays a straight line between two draped heights while the surface bends under it. This one lays the polyline on the surface along its whole length.
 ### Where it is
-Geology workspace: **Geology Design > Surface > Drape Following Triangles**.
+Geology workspace: **Surface > Drape Following Triangles**.
 ### Before you start
 A surface must be loaded in the project: any loaded triangulation, for example one made by [Build Surface](../surfaces/README.md#3-build-surface). Arming the tool clears the selection, so choose the polylines and then the surface after you arm it.
 ### Steps
-1. Choose **Geology Design > Surface > Drape Following Triangles**. The banner reads "Select designs" and "Polylines will follow the surface between their vertices". Select the polylines. A panel titled **Drape to Topography** shows how many are selected, for example "1 selected". Press **Confirm Selection** or Enter.
+1. Choose **Surface > Drape Following Triangles**. The banner reads "Select designs" and "Polylines will follow the surface between their vertices". Select the polylines. A panel titled **Drape to Topography** shows how many are selected, for example "1 selected". Press **Confirm Selection** or Enter.
 2. The banner reads "Select topographies", still with "Polylines will follow the surface between their vertices". Click the surface, then **Confirm Selection**. With more than one surface selected, each place takes the uppermost.
 3. Each polyline gains a vertex at every triangle edge it crosses in plan, and every vertex over the surface takes the surface's height there. The console line "Draped" gives two counts: the vertices that lie over the surface, added ones included, then those whose height changed, for example "Draped 12 vertices; 12 changed elevation". The tool is put down and the polylines are selected. One undo restores them.
 

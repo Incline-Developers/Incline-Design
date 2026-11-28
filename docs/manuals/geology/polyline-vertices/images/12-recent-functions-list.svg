@@ -4,7 +4,7 @@
   <rect x="86" y="46" width="368" height="30" stroke="#d9622b" stroke-width="3" fill="#fff"/>
   <g font-family="sans-serif" fill="#000">
     <text x="92" y="31" font-size="15">Recent functions</text>
-    <text x="96" y="66" font-size="13">Geology Design / Edit / Reverse Polyline Direction</text>
-    <text x="96" y="100" font-size="13">Geology Design / Vertices / Thin Polylines...</text>
+    <text x="96" y="66" font-size="13">Geology Design / Reverse Polyline Direction</text>
+    <text x="96" y="100" font-size="13">Geology Design / Thin Polylines...</text>
   </g>
 </svg>

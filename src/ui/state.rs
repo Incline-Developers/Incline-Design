@@ -6968,8 +6968,6 @@ pub(crate) enum UiCommand {
     CreateLayer {
         name: String,
     },
-    /// Open the Create a new layer dialog, named Design.
-    OpenNewLayer,
     /// Create a collection under a section, named Collection, Collection (2), etc.
     CreateFolder(SectionKind),
     /// Remove a folder. The items it held return to the section root.
@@ -8167,7 +8165,6 @@ impl UiCommand {
             | Self::AddTypedStrokeVertex(_)
             | Self::AddStrokeVertexAlongBearing { .. }
             | Self::ToggleCreateDrillPattern
-            | Self::OpenNewLayer
             | Self::BeginDrillPatternShapePick
             | Self::ClearSelection
             | Self::AddToSequence { .. }

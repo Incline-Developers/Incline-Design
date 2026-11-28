@@ -238,7 +238,6 @@ impl<'a> App<'a> {
                 | UiCommand::BeginDrillPatternShapePick
                 | UiCommand::CreateDrillPattern { .. }
                 | UiCommand::CreateLayer { .. }
-                | UiCommand::OpenNewLayer
                 | UiCommand::CreateFolder(_)
                 | UiCommand::DeleteFolder { .. }
                 | UiCommand::DeleteFolderAndContents { .. }
@@ -585,14 +584,6 @@ impl<'a> App<'a> {
                 Ok(())
             }
             UiCommand::CreateLayer { name } => self.create_layer(name),
-            UiCommand::OpenNewLayer => {
-                if !self.editor.new_layer_dialog_open {
-                    self.editor.new_layer_dialog_open = true;
-                    self.editor.new_layer_name = tr!("ws-menubar-design");
-                    self.set_active_tool_from_toolbar(ActiveTool::None);
-                }
-                Ok(())
-            }
             UiCommand::CreateFolder(section) => self.create_folder(section),
             UiCommand::DeleteFolder { section, folder } => self.delete_folder(section, folder),
             UiCommand::DeleteFolderAndContents { section, folder } => self.delete_folder_and_contents(section, folder),

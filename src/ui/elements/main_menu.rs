@@ -528,7 +528,6 @@ pub(crate) enum MenuRow {
     MaskPrismoids,
     UnmaskAllPrismoids,
     TrimPrismoidGrids,
-    NewLayer,
 }
 
 /// The name of a workspace menu, or of a submenu inside one.
@@ -544,10 +543,6 @@ pub(crate) enum MenuTitle {
     Coordinates,
     PointCloud,
     GeologyDesign,
-    GeologyDraw,
-    GeologyEdit,
-    GeologyJoinSplit,
-    GeologyVertices,
     GeologySurface,
     Modelling,
     ModellingPrismoidGrids,
@@ -568,10 +563,6 @@ impl MenuTitle {
             Self::Coordinates => tr!("survey-coordinates-menu"),
             Self::PointCloud => tr!("ws-menubar-point-cloud"),
             Self::GeologyDesign => tr!("ws-menubar-geology-design"),
-            Self::GeologyDraw => tr!("ws-menubar-geology-draw"),
-            Self::GeologyEdit => tr!("ws-menubar-geology-edit"),
-            Self::GeologyJoinSplit => tr!("ws-menubar-geology-join-split"),
-            Self::GeologyVertices => tr!("ws-menubar-geology-vertices"),
             Self::GeologySurface => tr!("ws-menubar-geology-surface"),
             Self::Modelling => tr!("ws-menubar-modelling"),
             Self::ModellingPrismoidGrids => tr!("ws-menubar-modelling-prismoid-grids"),
@@ -640,87 +631,47 @@ const PRODUCTION_MENUS: &[WorkspaceMenu] = &[
 ];
 
 const GEOLOGY_MENUS: &[WorkspaceMenu] = &[
-    // The Production Design menu's functions and every drawing tool, grouped
-    // by what each does to a string.
+    // As in Production's Design menu, no row repeats a left-column cell,
+    // and a submenu is one verb's: Move to's axes, Insert Point's places.
     WorkspaceMenu {
         title: MenuTitle::GeologyDesign,
         groups: &[
-            rows(&[MenuRow::NewLayer]),
+            rows(&[
+                MenuRow::RemoveLastVertex,
+                MenuRow::NextVertex,
+                MenuRow::CopyAlongString,
+                MenuRow::CarryOnString,
+                MenuRow::RedrawRun,
+            ]),
             submenu(
-                MenuTitle::GeologyDraw,
-                &[
-                    MenuRow::Tool(ActiveTool::MakePoint),
-                    MenuRow::Tool(ActiveTool::MakeLine),
-                    MenuRow::Tool(ActiveTool::MakePoly),
-                    MenuRow::Tool(ActiveTool::MakeCircle),
-                    MenuRow::Tool(ActiveTool::MakeText),
-                    MenuRow::RemoveLastVertex,
-                    MenuRow::NextVertex,
-                    MenuRow::CopyAlongString,
-                    MenuRow::CarryOnString,
-                    MenuRow::RedrawRun,
-                ],
+                MenuTitle::MoveTo,
+                &[MenuRow::GeologySetAxis(Axis::X), MenuRow::GeologySetAxis(Axis::Y), MenuRow::GeologySetAxis(Axis::Z)],
             ),
+            rows(&[MenuRow::Reverse, MenuRow::GeologyCleanStrings]),
+            rows(&[
+                MenuRow::Tool(ActiveTool::SplitAtCrossings),
+                MenuRow::Tool(ActiveTool::RemoveBetweenCrossings),
+                MenuRow::Tool(ActiveTool::ExplodePolylineToPoints),
+            ]),
             submenu(
-                MenuTitle::GeologyEdit,
+                MenuTitle::InsertPoint,
                 &[
-                    MenuRow::Tool(ActiveTool::Move),
-                    MenuRow::GeologySetAxis(Axis::X),
-                    MenuRow::GeologySetAxis(Axis::Y),
-                    MenuRow::GeologySetAxis(Axis::Z),
-                    MenuRow::Tool(ActiveTool::OffsetElement),
-                    MenuRow::Tool(ActiveTool::RelimitLine),
-                    MenuRow::Tool(ActiveTool::Bezier),
-                    MenuRow::Tool(ActiveTool::Chamfer),
-                    MenuRow::Reverse,
-                    MenuRow::GeologyCleanStrings,
-                ],
-            ),
-            submenu(
-                MenuTitle::GeologyJoinSplit,
-                &[
-                    MenuRow::Tool(ActiveTool::FuseIntoPolyline),
-                    MenuRow::Tool(ActiveTool::SplitAtPoints),
-                    MenuRow::Tool(ActiveTool::SplitAtCrossings),
-                    MenuRow::Tool(ActiveTool::RemoveBetweenCrossings),
-                    MenuRow::Tool(ActiveTool::ExplodePolyline),
-                    MenuRow::Tool(ActiveTool::ExplodePolylineToPoints),
-                ],
-            ),
-            submenu(
-                MenuTitle::GeologyVertices,
-                &[
-                    MenuRow::Tool(ActiveTool::EditVertex),
-                    MenuRow::Tool(ActiveTool::InsertPoint),
-                    MenuRow::Tool(ActiveTool::FillSegment),
-                    MenuRow::InsertAtSpacing,
-                    MenuRow::DragVertex,
-                    MenuRow::NudgeRl,
-                    MenuRow::Tool(ActiveTool::DeletePoints),
                     MenuRow::GeologyInsertAtCrossings,
                     MenuRow::GeologyInsertAtElevation,
-                    MenuRow::Thin,
-                    MenuRow::Smooth,
+                    MenuRow::InsertAtSpacing,
+                    MenuRow::Tool(ActiveTool::InsertPoint),
+                    MenuRow::Tool(ActiveTool::FillSegment),
                 ],
             ),
-            submenu(
-                MenuTitle::GeologySurface,
-                &[
-                    MenuRow::Tool(ActiveTool::DrapeToTopology),
-                    MenuRow::DrapeAlongTriangles,
-                    MenuRow::GeologyCreateTriangulation,
-                    MenuRow::SmoothSurface,
-                    MenuRow::DifferenceSurfaces,
-                    MenuRow::CleanSurface,
-                    MenuRow::MergeSurfaces,
-                ],
-            ),
-            rows(&[
-                MenuRow::Tool(ActiveTool::MeasureBatterAngle),
-                MenuRow::Tool(ActiveTool::MeasureDistance),
-                MenuRow::SurfaceLines,
-                MenuRow::SaveSurfaceLines,
-            ]),
+            rows(&[MenuRow::DragVertex, MenuRow::NudgeRl, MenuRow::Thin, MenuRow::Smooth]),
+            rows(&[MenuRow::SurfaceLines, MenuRow::SaveSurfaceLines]),
+        ],
+    },
+    WorkspaceMenu {
+        title: MenuTitle::GeologySurface,
+        groups: &[
+            rows(&[MenuRow::DrapeAlongTriangles, MenuRow::GeologyCreateTriangulation]),
+            rows(&[MenuRow::SmoothSurface, MenuRow::DifferenceSurfaces, MenuRow::CleanSurface, MenuRow::MergeSurfaces]),
         ],
     },
     // Thresholding runs on the block model, and estimation on the
@@ -819,8 +770,10 @@ impl MenuRow {
 
     pub(crate) fn label(self) -> String {
         match self {
-            Self::InsertAtIntersection => tr!("ws-menubar-design-insert-point-at-intersection"),
+            Self::InsertAtIntersection | Self::GeologyInsertAtCrossings => tr!("ws-menubar-design-insert-point-at-intersection"),
             Self::InsertAtElevation => tr!("ws-menubar-design-insert-point-at-elevation"),
+            // Geology's opens its dialog, so it ends as a dialog's row does.
+            Self::GeologyInsertAtElevation => tr!("ws-menubar-geology-insert-point-at-elevation"),
             Self::CleanStrings | Self::GeologyCleanStrings => tr!("cmd-string-clean-clean-strings"),
             Self::SetAxis(axis) | Self::GeologySetAxis(axis) => tr!("common-set") + &format!(" {}...", axis.label()),
             Self::CreateTriangulation | Self::GeologyCreateTriangulation => tr!("ws-menubar-design-create-triangulation"),
@@ -865,15 +818,13 @@ impl MenuRow {
                 ActiveTool::ExplodePolylineToPoints => tr!("ws-menubar-geology-explode-to-points"),
                 ActiveTool::DeletePoints => tr!("toolbars-delete-points"),
                 ActiveTool::EditVertex => tr!("toolbars-edit-vertex"),
-                ActiveTool::InsertPoint => tr!("ws-menubar-geology-insert-point"),
+                ActiveTool::InsertPoint => tr!("ws-menubar-geology-insert-point-at-cursor"),
                 ActiveTool::FillSegment => tr!("ws-menubar-geology-fill-segment"),
                 ActiveTool::DrapeToTopology => tr!("common-drape-topology"),
                 ActiveTool::MeasureDistance => tr!("toolbars-measure-distance"),
                 _ => tr!("toolbars-strike-dip"),
             },
-            Self::GeologyInsertAtCrossings => tr!("toolbars-insert-points-crossings"),
-            Self::GeologyInsertAtElevation => tr!("ws-menubar-geology-insert-at-elevation"),
-            Self::InsertAtSpacing => tr!("ws-menubar-geology-insert-at-spacing"),
+            Self::InsertAtSpacing => tr!("ws-menubar-geology-insert-point-at-spacing"),
             Self::Reverse => tr!("toolbars-reverse-strings"),
             Self::DrapeAlongTriangles => tr!("ws-menubar-geology-drape-along-triangles"),
             Self::Thin => tr!("ws-menubar-geology-thin"),
@@ -905,7 +856,6 @@ impl MenuRow {
             Self::MaskPrismoids => tr!("common-mask-prismoids"),
             Self::UnmaskAllPrismoids => tr!("common-unmask-all-prismoids"),
             Self::TrimPrismoidGrids => tr!("common-trim-prismoid-grids-topology-ellipsis"),
-            Self::NewLayer => tr!("ws-menubar-geology-new-layer"),
         }
     }
 
@@ -913,7 +863,6 @@ impl MenuRow {
     /// same function; `None` for a row no cell runs.
     pub(crate) fn icon(self, ui: &egui::Ui) -> Option<egui::ImageSource<'static>> {
         Some(match self {
-            Self::NewLayer => unthemed_icon!("layer_tool.svg"),
             Self::Tool(ActiveTool::MakePoint) => themed_icon!(ui, "create_point.svg"),
             Self::Tool(ActiveTool::MakeLine) => themed_icon!(ui, "create_line.svg"),
             Self::Tool(ActiveTool::MakePoly) => themed_icon!(ui, "create_polyline.svg"),
@@ -1006,7 +955,6 @@ impl MenuRow {
             Self::MaskPrismoids => UiCommand::TogglePrismoidMask,
             Self::UnmaskAllPrismoids => UiCommand::UnmaskAllPrismoids,
             Self::TrimPrismoidGrids => UiCommand::OpenTrimPrismoidGrids,
-            Self::NewLayer => UiCommand::OpenNewLayer,
         }
     }
 
@@ -1039,7 +987,7 @@ impl MenuRow {
             | Self::PointCloudTin
             | Self::PointCloudJoin
             | Self::PointCloudClassify => true,
-            Self::CreateOreTriangulation | Self::CreateBlockModel | Self::SurveyTransform | Self::NewLayer => project.has_active_project,
+            Self::CreateOreTriangulation | Self::CreateBlockModel | Self::SurveyTransform => project.has_active_project,
             // Their commands refuse to run with no project open.
             Self::ReferencePoints
             | Self::ReferenceSurface
@@ -1098,7 +1046,6 @@ impl MenuRow {
             Self::CreateOreTriangulation
                 | Self::CreateBlockModel
                 | Self::SurveyTransform
-                | Self::NewLayer
                 | Self::ReferencePoints
                 | Self::ReferenceSurface
                 | Self::CleanStrings
@@ -1300,7 +1247,6 @@ impl MenuRow {
             Self::MaskPrismoids => "ws-menubar-modelling-mask-prismoids",
             Self::UnmaskAllPrismoids => "ws-menubar-modelling-unmask-all-prismoids",
             Self::TrimPrismoidGrids => "ws-menubar-modelling-trim-prismoid-grids",
-            Self::NewLayer => "ws-menubar-geology-new-layer",
         }
     }
 
