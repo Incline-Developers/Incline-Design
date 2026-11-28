@@ -73,8 +73,8 @@ ws-menubar-geology-edit = Modifica
 ws-menubar-geology-insert-at-elevation = Inserisci punti a quota...
 ws-menubar-geology-insert-at-spacing = Inserisci punti a intervallo...
 ws-menubar-geology-join-split = Unisci e dividi
-ws-menubar-geology-copy-along-string = Copia lungo una stringa
-ws-menubar-geology-carry-on-string = Continua una stringa
+ws-menubar-geology-copy-along-string = Copia lungo una polilinea
+ws-menubar-geology-carry-on-string = Continua una polilinea
 ws-menubar-geology-redraw-run = Ridisegna tra vertici
 ws-menubar-geology-insert-point = Inserisci punto
 ws-menubar-geology-fill-segment = Riempi segmento...
@@ -84,13 +84,13 @@ ws-menubar-geology-explode-to-points = Esplodi polilinea in punti
 ws-menubar-geology-drag-vertex = Trascina un vertice
 ws-menubar-geology-nudge-rl = Sposta la quota...
 ws-menubar-geology-surface-lines = Linee di superficie sulla sezione
-ws-menubar-geology-save-surface-lines = Salva le linee di superficie come stringhe
+ws-menubar-geology-save-surface-lines = Salva le linee di superficie come polilinee
 ws-menubar-geology-next-vertex = Vertice successivo...
 ws-menubar-geology-remove-last-vertex = Rimuovi ultimo vertice
 ws-menubar-geology-surface = Superficie
 ws-menubar-geology-new-layer = Nuovo livello...
-ws-menubar-geology-thin = Semplifica stringhe...
-ws-menubar-geology-smooth = Leviga stringhe...
+ws-menubar-geology-thin = Semplifica polilinee...
+ws-menubar-geology-smooth = Leviga polilinee...
 ws-menubar-geology-smooth-surface = Leviga superficie...
 ws-menubar-geology-difference-surfaces = Differenza tra superfici...
 ws-menubar-geology-clean-surface = Pulisci superficie...
@@ -718,9 +718,9 @@ cmd-move-tool-moved-collars = Applicato delta di spostamento ({ $delta }) a { $c
 cmd-move-tool-moved-objects = Applicato delta di spostamento ({ $delta }) a { $count } oggetto/i
 cmd-move-tool-count-hole-s = { $count } foro/i
 cmd-next-vertex-moved-onto-section = Spostato di { $distance } m sulla sezione
-cmd-next-vertex-copied-vertices = Copiati { $count } vertici lungo la stringa
-cmd-string-rework-closed = Una stringa chiusa non ha un’estremità da cui continuare
-cmd-string-rework-changed = La stringa è cambiata, selezionala di nuovo
+cmd-next-vertex-copied-vertices = Copiati { $count } vertici lungo la polilinea
+cmd-string-rework-closed = Una polilinea chiusa non ha un’estremità da cui continuare
+cmd-string-rework-changed = La polilinea è cambiata, selezionala di nuovo
 cmd-string-rework-dropped = Il proseguimento o il ridisegno è terminato al cambio di area di lavoro; i suoi { $count } punti disegnati non sono stati salvati
 cmd-string-rework-redrew =
     Tratto ridisegnato: { $removed ->
@@ -737,45 +737,45 @@ cmd-string-fill-added =
        *[other] Il segmento è stato riempito con { $count } nuovi vertici
     }
 cmd-string-fill-too-many = Verrebbero aggiunti { $count } vertici; il massimo è { $most }. Usa una spaziatura maggiore, oppure dividi il segmento con Inserisci punto e riempi ogni parte
-cmd-string-split-into = Divisa in { $count } stringhe
-cmd-string-split-opened = L’anello è stato aperto dove la stringa lo incrocia
-cmd-string-split-no-crossing = Nessun incrocio su quella stringa
+cmd-string-split-into = Divisa in { $count } polilinee
+cmd-string-split-opened = L’anello è stato aperto dove la polilinea lo incrocia
+cmd-string-split-no-crossing = Nessun incrocio su quella polilinea
 cmd-string-trim-removed = Rimosso un tratto tra incroci
-cmd-string-click-missed = Nessuna stringa visibile e sbloccata sotto il cursore
-cmd-string-click-missed-vertex = Nessun vertice di una stringa visibile e sbloccata sotto il cursore
+cmd-string-click-missed = Nessuna polilinea visibile e sbloccata sotto il cursore
+cmd-string-click-missed-vertex = Nessun vertice di una polilinea visibile e sbloccata sotto il cursore
 cmd-string-click-by-vertex = Troppo vicino a un vertice: fai clic sul segmento lontano dalle sue estremità
-cmd-string-nudge-locked = Il vertice trattenuto è su una stringa nascosta o bloccata, quindi resta dov'è
+cmd-string-nudge-locked = Il vertice trattenuto è su una polilinea nascosta o bloccata, quindi resta dov'è
 cmd-object-edit-edited-kind = { $kind } modificato
 cmd-object-edit-edited-kind-count-vertices = { $kind } modificato ({ $count } vertici)
 cmd-object-edit-no-changes-apply = Nessuna modifica da applicare
 cmd-object-edit-object-changed-since-editor-opened = Questo oggetto è cambiato da quando l'editor è stato aperto; riaprilo per modificare la versione attuale
 cmd-object-edit-target-changed = L'oggetto in modifica è cambiato; modifica scartata
 cmd-object-edit-object-no-longer-exists-document = Questo oggetto non esiste più nel documento
-cmd-object-edit-no-strings-reverse = Nessuna stringa selezionata è stata invertita
+cmd-object-edit-no-strings-reverse = Nessuna polilinea selezionata è stata invertita
 cmd-object-edit-strings-read-same-reversed =
     { $count ->
-        [one] { $count } stringa lasciata com'era: si legge uguale al contrario
-       *[other] { $count } stringhe lasciate com'erano: si leggono uguali al contrario
+        [one] { $count } polilinea lasciata com'era: si legge uguale al contrario
+       *[other] { $count } polilinee lasciate com'erano: si leggono uguali al contrario
     }
 cmd-object-edit-reversed-strings =
     { $count ->
-        [one] { $count } stringa invertita
-       *[other] { $count } stringhe invertite
+        [one] { $count } polilinea invertita
+       *[other] { $count } polilinee invertite
     }
 cmd-object-edit-reverse-left-layer-locked =
     { $count ->
-        [one] { $count } stringa su un layer bloccato lasciata com'era
-       *[other] { $count } stringhe su layer bloccati lasciate com'erano
+        [one] { $count } polilinea su un layer bloccato lasciata com'era
+       *[other] { $count } polilinee su layer bloccati lasciate com'erano
     }
 cmd-object-edit-reverse-left-locked =
     { $count ->
-        [one] { $count } stringa bloccata lasciata com'era
-       *[other] { $count } stringhe bloccate lasciate com'erano
+        [one] { $count } polilinea bloccata lasciata com'era
+       *[other] { $count } polilinee bloccate lasciate com'erano
     }
 cmd-object-edit-reverse-left-hidden =
     { $count ->
-        [one] { $count } stringa nascosta lasciata com'era
-       *[other] { $count } stringhe nascoste lasciate com'erano
+        [one] { $count } polilinea nascosta lasciata com'era
+       *[other] { $count } polilinee nascoste lasciate com'erano
     }
 cmd-object-edit-select-single-design-object-edit = Seleziona un singolo oggetto di progetto da modificare
 cmd-object-edit-unassigned = Non assegnato
@@ -892,10 +892,10 @@ cmd-prismoid-grid-unmask-discarded = Lo smascheramento della griglia di prismoid
 cmd-prismoid-grid-mask-rederive = Usa di nuovo Crea modello a blocchi da griglia di prismoidi per portare la maschera in un modello a blocchi
 cmd-prismoid-grid-unmask-nothing = Nessun prismoide di '{ $grid }' richiedeva di essere smascherato
 cmd-prismoid-grid-trimming = Rifilatura delle griglie di prismoidi…
-cmd-prismoid-grid-trim-name-below = { $grid } sotto { $surface }
-cmd-prismoid-grid-trim-name-above = { $grid } sopra { $surface }
-cmd-prismoid-grid-trim-strata-name-below = { $strata } sotto { $surface }
-cmd-prismoid-grid-trim-strata-name-above = { $strata } sopra { $surface }
+cmd-prismoid-grid-trim-name-below = { $grid } Sotto { $surface }
+cmd-prismoid-grid-trim-name-above = { $grid } Sopra { $surface }
+cmd-prismoid-grid-trim-strata-name-below = { $strata } Sotto { $surface }
+cmd-prismoid-grid-trim-strata-name-above = { $strata } Sopra { $surface }
 cmd-prismoid-grid-trimmed = '{ $grid }' rifilata a '{ $surface }', tenendo il terreno { $relation } di essa. Prismoidi interi: { $whole }, tagliati: { $cut }, eliminati: { $gone }
 cmd-prismoid-grid-trimmed-off = Rifilato via: { $volume } m³
 cmd-prismoid-grid-trimmed-off-tonnes = Rifilato via: { $volume } m³, { $tonnes } t
@@ -914,8 +914,8 @@ cmd-prismoid-grid-trim-too-many-cuts = Tagliare '{ $grid }' lungo '{ $surface }'
 cmd-prismoid-grid-changed-while-trimming = La griglia di prismoidi '{ $grid }' è cambiata durante la rifilatura; nessuna griglia è stata creata da essa. Rifilala di nuovo.
 cmd-prismoid-grid-trim-reaches-none = '{ $surface }' non raggiunge nessuna delle griglie di prismoidi spuntate; nulla è stato rifilato.
 cmd-prismoid-grid-trim-subcrop-layer = Subaffioramento di { $surface }
-cmd-prismoid-grid-trim-subcrop = Linee di subaffioramento nel livello '{ $layer }': { $roof } dove '{ $surface }' incontra un tetto e { $floor } dove incontra un letto
-cmd-prismoid-grid-trim-subcrop-discarded-project-closed = Le linee di subaffioramento per '{ $surface }' sono state scartate: il progetto è stato chiuso
+cmd-prismoid-grid-trim-subcrop = Polilinee di subaffioramento nel livello '{ $layer }': { $roof } dove '{ $surface }' incontra un tetto e { $floor } dove incontra un letto
+cmd-prismoid-grid-trim-subcrop-discarded-project-closed = Le polilinee di subaffioramento per '{ $surface }' sono state scartate: il progetto è stato chiuso
 cmd-prismoid-grid-making-surface = Creazione di una superficie dalla griglia di prismoidi…
 cmd-prismoid-grid-surface-made = '{ $name }' creata dalla griglia di prismoidi '{ $grid }': { $quantity } in { $nodes } nodi. Per tracciarne le curve, passa all'area di lavoro Produzione, seleziona la superficie, poi esegui lì Genera curve di livello dal menu Triangolazione
 cmd-prismoid-grid-surface-empty = Nessuna superficie per { $quantity } sulla griglia di prismoidi '{ $grid }': nessun gruppo di quattro prismoidi vicini ha tutti un valore
@@ -985,37 +985,37 @@ cmd-raster-undraped = Rimosso l'adagiamento dei raster da { $count } triangolazi
 cmd-reference-surface-build-surface-failed-error = Costruzione superficie non riuscita: { $error }
 cmd-reference-surface-building-surface = Costruzione della superficie…
 cmd-reference-surface-built-surface-name-inside-grid = Costruita la superficie { $name } su { $inside } nodo/i della griglia all'interno dell'estensione, in { $vertex_count } nodo/i e { $face_count } faccia/e, riquadro z da { $low } a { $high }{ $support }{ $controls }
-cmd-reference-surface-count-control-string-s-entered = ; { $count } linea/e di controllo inserita/e come { $points } punto/i{ $crossings }
-cmd-reference-surface-count-other-strings-hidden = Le altre { $count } linea/e di controllo sono nascoste; Mostra tutto nella barra della vista le riporta indietro
+cmd-reference-surface-count-control-string-s-entered = ; { $count } polilinea/e di controllo inserita/e come { $points } punto/i{ $crossings }
+cmd-reference-surface-count-other-strings-hidden = Le altre { $count } polilinea/e di controllo sono nascoste; Mostra tutto nella barra della vista le riporta indietro
 cmd-unhide-all-count = { $count } oggetto/i nascosto/i di nuovo visibile/i
 cmd-unhide-all-objects-items-count = { $objects } oggetto/i nascosto/i e { $items } elemento/i di nuovo visibile/i
 cmd-unhide-all-nothing-hidden = Nessun oggetto nascosto nei livelli caricati
 cmd-reference-surface-count-point-s-inside-extent = { $count } punto/i all'interno dell'estensione; una superficie ne richiede almeno { $minimum }
 cmd-reference-surface-count-point-s-outside-extent = ; { $count } punto/i fuori dall'estensione hanno modellato la superficie come supporto
 cmd-reference-surface-count-point-s-selected-surface = { $count } punto/i selezionato/i; una superficie ne richiede almeno { $minimum }
-cmd-reference-surface-picks-and-vertices-selected-surface = { $picks } punto/i e { $vertices } vertice/i di linee di controllo selezionato/i; una superficie ne richiede almeno { $minimum } in tutto
-cmd-reference-surface-count-places-stop-build = { $count } punto/i nelle linee di controllo bloccano la costruzione, ognuno cerchiato:
-cmd-reference-surface-cleaned-heading = Costruisci superficie ha pulito la propria copia delle linee di controllo, come farebbero Pulisci linee e Unisci tutto a metà quota; le linee nel progetto restano invariate:
+cmd-reference-surface-picks-and-vertices-selected-surface = { $picks } punto/i e { $vertices } vertice/i di polilinee di controllo selezionato/i; una superficie ne richiede almeno { $minimum } in tutto
+cmd-reference-surface-count-places-stop-build = { $count } punto/i nelle polilinee di controllo bloccano la costruzione, ognuno cerchiato:
+cmd-reference-surface-cleaned-heading = Costruisci superficie ha pulito la propria copia delle polilinee di controllo, come farebbero Pulisci polilinee e Unisci tutto a metà quota; le polilinee nel progetto restano invariate:
 cmd-reference-surface-cleaned-repeats = { $count } punto/i in cui punti ripetuti sono stati uniti in uno, in { $places }
 cmd-reference-surface-cleaned-spikes = { $count } picco/hi rimosso/i, in { $places }
-cmd-reference-surface-cleaned-retraces = { $count } tratto/i che ripercorrono una linea accorciato/i, in { $places }
-cmd-reference-surface-cleaned-loops = { $count } anello/i dove una linea si interseca da sola rimosso/i, in { $places }
+cmd-reference-surface-cleaned-retraces = { $count } tratto/i che ripercorrono una polilinea accorciato/i, in { $places }
+cmd-reference-surface-cleaned-loops = { $count } anello/i dove una polilinea si interseca da sola rimosso/i, in { $places }
 cmd-reference-surface-cleaned-zeros = { $count } vertice/i a z = 0 rimosso/i, in { $places }
 cmd-reference-surface-cleaned-heights = { $count } quota/e isolata/e molto lontana/e dalle vicine rimossa/e, in { $places }
-cmd-reference-surface-cleaned-shared-cut = { $count } tratto/i condiviso/i da due linee tolto/i dalla più corta, in { $places }
-cmd-reference-surface-cleaned-removed = { $count } linea/e che corrono lungo un'altra per tutta la lunghezza tolta/e dalla copia, in { $places }
+cmd-reference-surface-cleaned-shared-cut = { $count } tratto/i condiviso/i da due polilinee tolto/i dalla più corta, in { $places }
+cmd-reference-surface-cleaned-removed = { $count } polilinea/e che corrono lungo un'altra per tutta la lunghezza tolta/e dalla copia, in { $places }
 cmd-reference-surface-cleaned-joined-small = { $count } incrocio/i con scarto di { $limit } m o meno unito/i a metà quota, in { $places }
 cmd-reference-surface-cleaned-joined-on-request = { $count } incrocio/i con scarto oltre { $low } m e fino a { $high } m unito/i a metà quota, in { $places }
-cmd-reference-surface-cleaned-vertex-shared = { $count } vertice/i condiviso/i inserito/i dove le linee hanno uno scarto oltre { $limit } m, in { $places }
-cmd-reference-surface-left-out-count = { $count } linea/e di controllo esclusa/e da questa costruzione, ognuna cerchiata e selezionata; la superficie è costruita con le restanti:
-cmd-reference-surface-left-out-below = Linea { $string } esclusa: sta { $amount } m sotto { $others } in { $places }
-cmd-reference-surface-left-out-above = Linea { $string } esclusa: sta { $amount } m sopra { $others } in { $places }
-cmd-reference-surface-left-out-above-and-below = Linea { $string } esclusa: sta { $amount } m sopra e sotto { $others } in { $places }
-cmd-reference-surface-left-out-along = Linea { $string } esclusa: corre lungo { $others } in { $places }
+cmd-reference-surface-cleaned-vertex-shared = { $count } vertice/i condiviso/i inserito/i dove le polilinee hanno uno scarto oltre { $limit } m, in { $places }
+cmd-reference-surface-left-out-count = { $count } polilinea/e di controllo esclusa/e da questa costruzione, ognuna cerchiata e selezionata; la superficie è costruita con le restanti:
+cmd-reference-surface-left-out-below = Polilinea { $string } esclusa: sta { $amount } m sotto { $others } in { $places }
+cmd-reference-surface-left-out-above = Polilinea { $string } esclusa: sta { $amount } m sopra { $others } in { $places }
+cmd-reference-surface-left-out-above-and-below = Polilinea { $string } esclusa: sta { $amount } m sopra e sotto { $others } in { $places }
+cmd-reference-surface-left-out-along = Polilinea { $string } esclusa: corre lungo { $others } in { $places }
 cmd-reference-surface-left-out-range = da { $low } a { $high }
-cmd-reference-surface-left-out-other-string = la linea { $string }
-cmd-reference-surface-left-out-other-strings = le linee { $strings }
-cmd-reference-surface-left-out-too-short = Linea { $string } esclusa: ha meno di due vertici distinti, in ({ $x }, { $y })
+cmd-reference-surface-left-out-other-string = la polilinea { $string }
+cmd-reference-surface-left-out-other-strings = le polilinee { $strings }
+cmd-reference-surface-left-out-too-short = Polilinea { $string } esclusa: ha meno di due vertici distinti, in ({ $x }, { $y })
 cmd-reference-surface-no-memory-points = Memoria insufficiente per i punti della superficie
 cmd-reference-surface-no-memory-outline = Memoria insufficiente per il contorno
 cmd-reference-surface-no-memory-nodes = Memoria insufficiente per i nodi della superficie
@@ -1031,16 +1031,16 @@ cmd-reference-surface-grid-spans-over-budget = La griglia copre { $columns } x {
 cmd-reference-surface-grid-runs-mismatch = I tratti della griglia non corrispondono alle sue righe
 cmd-reference-surface-grid-runs-out-of-order = I tratti della griglia sono fuori ordine nella riga { $row }
 cmd-reference-surface-grid-nodes-over-budget = La griglia richiede { $count } nodi entro l'estensione, oltre il limite di { $budget }; una spaziatura di { $spacing } m o più è adatta
-cmd-reference-surface-left-out-ends-where-it-starts = Linea { $string } esclusa: finisce dove inizia, in ({ $x }, { $y })
-cmd-reference-surface-left-out-turns-back = Linea { $string } esclusa: torna indietro in ({ $x }, { $y })
-cmd-reference-surface-left-out-crosses-itself = Linea { $string } esclusa: si interseca da sola in ({ $x }, { $y })
-cmd-reference-surface-left-out-points-disagree = Linea { $string } esclusa: due suoi punti nello stesso luogo in pianta distano { $miss } m in quota, in ({ $x }, { $y })
-cmd-reference-surface-left-out-none-left = Escludere le linee in conflitto o malformate non lascerebbe alcuna linea di controllo, quindi non si costruisce nulla
-cmd-reference-surface-thinned = Le linee di controllo davano troppi punti per una superficie, quindi la costruzione ha sfoltito la sua copia: { $kept } punto/i mantenuto/i, alle estremità, dove si incrociano e in ogni vertice a più di { $tolerance } m dalla linea senza di esso, in pianta o in quota{ $raised }, e punti posti lungo di esse ogni { $spacing } m; { $used } punto/i usato/i su un budget di { $budget }
+cmd-reference-surface-left-out-ends-where-it-starts = Polilinea { $string } esclusa: finisce dove inizia, in ({ $x }, { $y })
+cmd-reference-surface-left-out-turns-back = Polilinea { $string } esclusa: torna indietro in ({ $x }, { $y })
+cmd-reference-surface-left-out-crosses-itself = Polilinea { $string } esclusa: si interseca da sola in ({ $x }, { $y })
+cmd-reference-surface-left-out-points-disagree = Polilinea { $string } esclusa: due suoi punti nello stesso luogo in pianta distano { $miss } m in quota, in ({ $x }, { $y })
+cmd-reference-surface-left-out-none-left = Escludere le polilinee in conflitto o malformate non lascerebbe alcuna polilinea di controllo, quindi non si costruisce nulla
+cmd-reference-surface-thinned = Le polilinee di controllo davano troppi punti per una superficie, quindi la costruzione ha sfoltito la sua copia: { $kept } punto/i mantenuto/i, alle estremità, dove si incrociano e in ogni vertice a più di { $tolerance } m dalla polilinea senza di esso, in pianta o in quota{ $raised }, e punti posti lungo di esse ogni { $spacing } m; { $used } punto/i usato/i su un budget di { $budget }
 cmd-reference-surface-thinned-raised = (alzata da { $first } m, perché con meno non ci starebbero)
-cmd-reference-surface-thin-refused = Le linee di controllo non rientrano nel budget di { $budget } punti per una superficie: anche tenendo solo le estremità, gli incroci e i vertici a più di { $tolerance } m dalla linea senza di essi, danno { $kept } punto/i, { $total } con i { $picks } punto/i scelto/i; non si costruisce nulla
-cmd-reference-surface-picks-over-budget = I { $picks } punto/i scelto/i forniti, contati prima di unire i doppioni, non lasciano spazio alle linee di controllo nel budget di { $budget } punti per una superficie; non si costruisce nulla
-cmd-reference-surface-count-refused-strings-selected = { $count } linea/e di controllo rifiutata/e ora selezionata/e
+cmd-reference-surface-thin-refused = Le polilinee di controllo non rientrano nel budget di { $budget } punti per una superficie: anche tenendo solo le estremità, gli incroci e i vertici a più di { $tolerance } m dalla polilinea senza di essi, danno { $kept } punto/i, { $total } con i { $picks } punto/i scelto/i; non si costruisce nulla
+cmd-reference-surface-picks-over-budget = I { $picks } punto/i scelto/i forniti, contati prima di unire i doppioni, non lasciano spazio alle polilinee di controllo nel budget di { $budget } punti per una superficie; non si costruisce nulla
+cmd-reference-surface-count-refused-strings-selected = { $count } polilinea/e di controllo rifiutata/e ora selezionata/e
 cmd-reference-surface-meeting-count-crossing-s = che si incontrano in { $count } incrocio/i
 cmd-reference-surface-and-more = , … e altri { $more }
 cmd-reference-surface-no-mask-selected-surface-outline = Nessuna maschera selezionata; la superficie è ritagliata sul contorno dei punti più { $buffer } m
@@ -1048,9 +1048,9 @@ cmd-reference-surface-no-part-surface-falls-inside = Nessuna parte della superfi
 cmd-reference-surface-open-project-before-building-surface = Apri un progetto prima di costruire una superficie
 cmd-reference-surface-selected-point-has-non-finite = Un punto selezionato ha coordinate non finite
 cmd-reference-surface-selected-points-span-count-layers = I punti selezionati si estendono su { $count } livelli; la superficie viene collocata in { $section }
-cmd-reference-surface-control-string-index-has-two = La linea di controllo { $index } ha due vertici entro { $distance } m da ({ $x }, { $y }) in pianta a quote diverse
+cmd-reference-surface-control-string-index-has-two = La polilinea di controllo { $index } ha due vertici entro { $distance } m da ({ $x }, { $y }) in pianta a quote diverse
 cmd-reference-surface-control-strings-b-cross-near = Le polilinee di controllo { $a } e { $b } incrociano altri controlli entro { $distance } m da ({ $x }, { $y }) in pianta, a { $za } m e { $zb } m: troppo distanti in quota per essere un solo punto
-cmd-reference-surface-run-record-used-point = Registro di esecuzione: { $used } punto/i usato/i su { $picks } scelto/i, { $merged } uniti, { $left_out } sotto linee di controllo esclusi ({ $overridden } a un'altra quota); { $method }, passo di { $spacing } m; da { $author } il { $date }
+cmd-reference-surface-run-record-used-point = Registro di esecuzione: { $used } punto/i usato/i su { $picks } scelto/i, { $merged } uniti, { $left_out } sotto polilinee di controllo esclusi ({ $overridden } a un'altra quota); { $method }, passo di { $spacing } m; da { $author } il { $date }
 cmd-reference-surface-count-pair-s-points-closer = { $count } coppia/e di punti più vicini di { $spacing } m in pianta sono più ripide di { $degrees } gradi; la griglia non può seguirle senza ondulazioni:
 cmd-reference-surface-steep-pair = ({ $ax }, { $ay }, { $az }) e ({ $bx }, { $by }, { $bz }): { $distance } m di distanza, { $rise } m di dislivello, { $slope } gradi
 cmd-reference-surface-surface-could-not-cut = Non è stato possibile tagliare la superficie lungo l'estensione vicino a ({ $x }, { $y })
@@ -1073,55 +1073,55 @@ cmd-strat-import-filled-groups = Colonna stratigrafica riempita per { $field }: 
 cmd-string-clean-and = e
 cmd-string-clean-checks-pass = I controlli di Costruisci superficie passano sul livello { $layer }
 cmd-string-clean-checks-pass-joined = I controlli di Costruisci superficie passano sul livello { $layer } una volta che unisce { $joins } incrocio/i di { $limit } m o meno nella propria copia
-cmd-string-clean-build-would-leave-out = Costruisci superficie escluderebbe la/e linea/e { $strings } del livello { $layer } e costruirebbe con le restanti
+cmd-string-clean-build-would-leave-out = Costruisci superficie escluderebbe la/e polilinea/e { $strings } del livello { $layer } e costruirebbe con le restanti
 cmd-string-clean-checks-refuse = I controlli di Costruisci superficie rifiutano ancora il livello { $layer }: { $count } punto/i cerchiato/i
 cmd-string-clean-checks-refuse-joined = I controlli di Costruisci superficie rifiutano ancora il livello { $layer } dopo aver unito { $joins } incrocio/i di { $limit } m o meno nella propria copia: { $count } punto/i cerchiato/i
-cmd-string-clean-clean-strings = Pulisci linee
-cmd-string-clean-clean-this-string = Pulisci questa linea
-cmd-string-clean-cleaning-strings = Pulizia delle linee…
-cmd-string-clean-hand-along = Da correggere a mano: le linee { $strings } corrono l'una lungo l'altra in ({ $x }, { $y })
-cmd-string-clean-hand-build-refuses = Da correggere a mano: Costruisci superficie rifiuta ancora le linee che nulla sopra nomina: { $refusal }
-cmd-string-clean-hand-crosses-itself = Da correggere a mano: la linea { $string } si interseca da sola in ({ $x }, { $y })
-cmd-string-clean-hand-crossing = Da correggere a mano: le linee { $strings } hanno uno scarto di { $miss } m in ({ $x }, { $y })
-cmd-string-clean-hand-ends-where-it-starts = Da correggere a mano: la linea { $string } finisce dove inizia in ({ $x }, { $y })
-cmd-string-clean-hand-near-miss = Da correggere a mano: le linee { $strings } passano vicine senza incontrarsi, con uno scarto di { $miss } m, in ({ $x }, { $y })
-cmd-string-clean-hand-points-disagree = Da correggere a mano: la linea { $string } ha due punti nello stesso luogo in pianta, a { $miss } m di distanza in quota, in ({ $x }, { $y })
-cmd-string-clean-hand-too-short = Da correggere a mano: la linea { $string } ha meno di due vertici distinti, in ({ $x }, { $y })
-cmd-string-clean-hand-turns-back = Da correggere a mano: la linea { $string } torna indietro in ({ $x }, { $y })
-cmd-string-clean-height-dropped = Linea { $string }: rimossa una quota a { $offset } m dalle vicine in ({ $x }, { $y }, { $z })
+cmd-string-clean-clean-strings = Pulisci polilinee
+cmd-string-clean-clean-this-string = Pulisci questa polilinea
+cmd-string-clean-cleaning-strings = Pulizia delle polilinee…
+cmd-string-clean-hand-along = Da correggere a mano: le polilinee { $strings } corrono l'una lungo l'altra in ({ $x }, { $y })
+cmd-string-clean-hand-build-refuses = Da correggere a mano: Costruisci superficie rifiuta ancora le polilinee che nulla sopra nomina: { $refusal }
+cmd-string-clean-hand-crosses-itself = Da correggere a mano: la polilinea { $string } si interseca da sola in ({ $x }, { $y })
+cmd-string-clean-hand-crossing = Da correggere a mano: le polilinee { $strings } hanno uno scarto di { $miss } m in ({ $x }, { $y })
+cmd-string-clean-hand-ends-where-it-starts = Da correggere a mano: la polilinea { $string } finisce dove inizia in ({ $x }, { $y })
+cmd-string-clean-hand-near-miss = Da correggere a mano: le polilinee { $strings } passano vicine senza incontrarsi, con uno scarto di { $miss } m, in ({ $x }, { $y })
+cmd-string-clean-hand-points-disagree = Da correggere a mano: la polilinea { $string } ha due punti nello stesso luogo in pianta, a { $miss } m di distanza in quota, in ({ $x }, { $y })
+cmd-string-clean-hand-too-short = Da correggere a mano: la polilinea { $string } ha meno di due vertici distinti, in ({ $x }, { $y })
+cmd-string-clean-hand-turns-back = Da correggere a mano: la polilinea { $string } torna indietro in ({ $x }, { $y })
+cmd-string-clean-height-dropped = Polilinea { $string }: rimossa una quota a { $offset } m dalle vicine in ({ $x }, { $y }, { $z })
 cmd-string-clean-join-all-at-halfway = Unisci tutto a metà quota
 cmd-string-clean-clear-rings = Rimuovi cerchi
-cmd-string-clean-join-all-crossing = Per Unisci tutto a metà quota: le linee { $strings } hanno uno scarto di { $miss } m in ({ $x }, { $y })
+cmd-string-clean-join-all-crossing = Per Unisci tutto a metà quota: le polilinee { $strings } hanno uno scarto di { $miss } m in ({ $x }, { $y })
 cmd-string-clean-join-here-at-halfway = Unisci qui a metà quota
-cmd-string-clean-join-strings-here-at-halfway = Unisci le linee { $strings } qui a metà quota
-cmd-string-clean-joining-strings = Unione delle linee a metà quota…
-cmd-string-clean-joined = Linee { $strings }: unite alla quota intermedia { $z } in ({ $x }, { $y }), avevano uno scarto di { $miss } m
-cmd-string-clean-layer = Livello { $layer }: { $strings } linea/e
-cmd-string-clean-left-hidden-locked = { $count } linea/e selezionata/e esclusa/e: nascosta/e o bloccata/e
-cmd-string-clean-left-arcs = Linea { $string } lasciata com'è disegnata: ha archi
-cmd-string-clean-left-not-finite = Linea { $string } lasciata com'è disegnata: ha coordinate non finite
-cmd-string-clean-loop-cut = Linea { $string }: rimosso un anello di { $count } vertici dove si interseca da sola, in ({ $x }, { $y }, { $z })
-cmd-string-clean-no-strings-hidden-locked = Nessuna linea selezionata può essere pulita (nascosta o bloccata)
-cmd-string-clean-run-refused-locked = Una linea è stata bloccata o nascosta durante l'esecuzione, quindi nulla è stato modificato
-cmd-string-clean-nothing-to-clean = Niente da pulire nelle linee selezionate
+cmd-string-clean-join-strings-here-at-halfway = Unisci le polilinee { $strings } qui a metà quota
+cmd-string-clean-joining-strings = Unione delle polilinee a metà quota…
+cmd-string-clean-joined = Polilinee { $strings }: unite alla quota intermedia { $z } in ({ $x }, { $y }), avevano uno scarto di { $miss } m
+cmd-string-clean-layer = Livello { $layer }: { $strings } polilinea/e
+cmd-string-clean-left-hidden-locked = { $count } polilinea/e selezionata/e esclusa/e: nascosta/e o bloccata/e
+cmd-string-clean-left-arcs = Polilinea { $string } lasciata com'è disegnata: ha archi
+cmd-string-clean-left-not-finite = Polilinea { $string } lasciata com'è disegnata: ha coordinate non finite
+cmd-string-clean-loop-cut = Polilinea { $string }: rimosso un anello di { $count } vertici dove si interseca da sola, in ({ $x }, { $y }, { $z })
+cmd-string-clean-no-strings-hidden-locked = Nessuna polilinea selezionata può essere pulita (nascosta o bloccata)
+cmd-string-clean-run-refused-locked = Una polilinea è stata bloccata o nascosta durante l'esecuzione, quindi nulla è stato modificato
+cmd-string-clean-nothing-to-clean = Niente da pulire nelle polilinee selezionate
 cmd-string-clean-nothing-to-clean-pass = Niente da pulire: i controlli di Costruisci superficie passano sul/i livello/i { $layers }
-cmd-string-clean-nothing-to-clean-pass-string = Niente da pulire: i controlli di Costruisci superficie passano sulla linea { $string } del livello { $layer }
-cmd-string-clean-odd-above-every = La linea { $string } sta da { $low } a { $high } m sopra ogni linea che incrocia ({ $count } incroci su { $total })
-cmd-string-clean-odd-above-misses = La linea { $string } sta da { $low } a { $high } m sopra ogni linea da cui si scosta di più di { $limit } m ({ $count } incroci su { $total })
-cmd-string-clean-odd-below-every = La linea { $string } sta da { $low } a { $high } m sotto ogni linea che incrocia ({ $count } incroci su { $total })
-cmd-string-clean-odd-below-misses = La linea { $string } sta da { $low } a { $high } m sotto ogni linea da cui si scosta di più di { $limit } m ({ $count } incroci su { $total })
-cmd-string-clean-removed = Linea { $string }: tolta, correva lungo la linea { $kept } per tutta la lunghezza
-cmd-string-clean-repeats-merged = Linea { $string }: uniti { $count } punti ripetuti in uno in ({ $x }, { $y }, { $z })
-cmd-string-clean-retrace-dropped = Linea { $string }: accorciati { $count } vertici che ripercorrevano la linea, in ({ $x }, { $y }, { $z })
-cmd-string-clean-ring-title = Linee { $strings }
-cmd-string-clean-ring-title-miss = Linee { $strings }, a { $miss } m di distanza
-cmd-string-clean-rings = Linee cerchiate
+cmd-string-clean-nothing-to-clean-pass-string = Niente da pulire: i controlli di Costruisci superficie passano sulla polilinea { $string } del livello { $layer }
+cmd-string-clean-odd-above-every = La polilinea { $string } sta da { $low } a { $high } m sopra ogni polilinea che incrocia ({ $count } incroci su { $total })
+cmd-string-clean-odd-above-misses = La polilinea { $string } sta da { $low } a { $high } m sopra ogni polilinea da cui si scosta di più di { $limit } m ({ $count } incroci su { $total })
+cmd-string-clean-odd-below-every = La polilinea { $string } sta da { $low } a { $high } m sotto ogni polilinea che incrocia ({ $count } incroci su { $total })
+cmd-string-clean-odd-below-misses = La polilinea { $string } sta da { $low } a { $high } m sotto ogni polilinea da cui si scosta di più di { $limit } m ({ $count } incroci su { $total })
+cmd-string-clean-removed = Polilinea { $string }: tolta, correva lungo la polilinea { $kept } per tutta la lunghezza
+cmd-string-clean-repeats-merged = Polilinea { $string }: uniti { $count } punti ripetuti in uno in ({ $x }, { $y }, { $z })
+cmd-string-clean-retrace-dropped = Polilinea { $string }: accorciati { $count } vertici che ripercorrevano la polilinea, in ({ $x }, { $y }, { $z })
+cmd-string-clean-ring-title = Polilinee { $strings }
+cmd-string-clean-ring-title-miss = Polilinee { $strings }, a { $miss } m di distanza
+cmd-string-clean-rings = Polilinee cerchiate
 cmd-string-clean-run-finished = { $label }: terminato, { $edits } modifica/che, { $rings } punto/i cerchiato/i
-cmd-string-clean-run-started = { $label }: { $strings } linea/e su { $layers } livello/i
-cmd-string-clean-shared-cut = Linea { $string }: tolti { $length } m condivisi con la linea { $kept }, in ({ $x }, { $y }, { $z })
-cmd-string-clean-spike-dropped = Linea { $string }: rimosso il picco in ({ $x }, { $y }, { $z })
-cmd-string-clean-vertex-shared = Linee { $strings }: vertice condiviso inserito in ({ $x }, { $y }), hanno uno scarto di { $miss } m
-cmd-string-clean-zero-dropped = Linea { $string }: rimosso un vertice a z = 0 in ({ $x }, { $y })
+cmd-string-clean-run-started = { $label }: { $strings } polilinea/e su { $layers } livello/i
+cmd-string-clean-shared-cut = Polilinea { $string }: tolti { $length } m condivisi con la polilinea { $kept }, in ({ $x }, { $y }, { $z })
+cmd-string-clean-spike-dropped = Polilinea { $string }: rimosso il picco in ({ $x }, { $y }, { $z })
+cmd-string-clean-vertex-shared = Polilinee { $strings }: vertice condiviso inserito in ({ $x }, { $y }), hanno uno scarto di { $miss } m
+cmd-string-clean-zero-dropped = Polilinea { $string }: rimosso un vertice a z = 0 in ({ $x }, { $y })
 cmd-selection-duplicate-selection = Duplica selezione
 cmd-selection-duplicated-count-object-s = Duplicato/i { $count } oggetto/i
 cmd-seam-surface-clash = { $first } ({ $first_thickness } m) e { $second } ({ $second_thickness } m)
@@ -1153,7 +1153,7 @@ cmd-cuts-to-surface-solid-refused = { $surface }: nessun solido è stato creato 
 cmd-seam-surface-held-edge = { $count } nodo/i oltre { $reach } m dal contorno dei punti di spessore hanno mantenuto lo spessore raggiunto lì
 cmd-seam-surface-making = Creazione della superficie di spessore…
 cmd-seam-surface-name = { $seam } { $side }
-cmd-seam-surface-points-layer = { $seam } { $side } punti
+cmd-seam-surface-points-layer = { $seam } { $side } Punti
 cmd-seam-surface-no-memory = Memoria insufficiente per la griglia di spessore
 cmd-seam-surface-no-run = { $name } non ha ancora punti di spessore: crea prima i suoi punti di spessore
 cmd-seam-surface-run = { $name }, { $count } punto/i
@@ -1177,15 +1177,15 @@ cmd-slice-reset-section-view-fit-extents = Reimposta la vista in sezione (adatta
 cmd-slice-save-surface-lines-off = Attiva Linee di superficie sulla sezione con una sezione aperta prima di salvarle
 cmd-slice-surface-lines-still-preparing = Le linee di superficie sono ancora in preparazione; salvale quando sono disegnate
 cmd-slice-indexing-surfaces-section-lines = Indicizzazione delle superfici per le linee di sezione…
-cmd-slice-saved-surface-lines = Salvate { $count } stringa/e da { $surfaces } superficie in { $layer }
+cmd-slice-saved-surface-lines = Salvate { $count } polilinea/e da { $surfaces } superficie in { $layer }
 cmd-slice-section-lines-layer = Linee di sezione
 cmd-slice-set-section-grid-enabled = Griglia della sezione attiva = { $enabled }
 cmd-slice-set-surface-lines = Linee di superficie sulla sezione attive = { $enabled }
-cmd-smooth-count-corners = { $corners } angolo/i su { $count } stringa/e
+cmd-smooth-count-corners = { $corners } angolo/i su { $count } polilinea/e
 cmd-smooth-nothing-changed = Nessun angolo da arrotondare; nulla levigato
-cmd-smooth-select-strings = Seleziona una o più stringhe visibili e non bloccate prima di levigare
-cmd-smooth-smooth-strings = Leviga stringhe
-cmd-smooth-smoothed-count = { $count } stringa/e levigata/e, { $corners } angolo/i arrotondato/i
+cmd-smooth-select-strings = Seleziona una o più polilinee visibili e non bloccate prima di levigare
+cmd-smooth-smooth-strings = Leviga polilinee
+cmd-smooth-smoothed-count = { $count } polilinea/e levigata/e, { $corners } angolo/i arrotondato/i
 cmd-clean-surface-cleaned = Superficie '{ $surface }' pulita: { $welded } punti saldati, { $collapsed } facce collassate eliminate, pieghe o fratture riparate: { $repaired ->
     [yes] sì
    *[no] no
@@ -1202,7 +1202,7 @@ cmd-smooth-surface-smoothed = Superficie '{ $surface }' levigata in { $passes } 
 cmd-difference-surface-made = Creata come superficie l'altezza di '{ $upper }' sopra '{ $lower }': spessore da { $min } a { $max } m
 cmd-difference-surface-making = Calcolo della differenza tra superfici…
 cmd-smooth-surface-smoothing = Levigatura della superficie…
-cmd-smooth-tolerance-must-be-positive = Leviga stringhe richiede una tolleranza maggiore di zero
+cmd-smooth-tolerance-must-be-positive = Leviga polilinee richiede una tolleranza maggiore di zero
 cmd-split-created-2-open-polylines = Create 2 polilinee aperte
 cmd-split-line = Dividi linea
 cmd-split-points-needs-interior-vertex = Dividi ai punti: scegli un vertice interno della linea aperta
@@ -1210,19 +1210,19 @@ cmd-split-polyline-into-two = Divisa la polilinea sorgente in due polilinee aper
 cmd-text-edit-finished = Modifica del testo completata per l'oggetto { $object_id }
 cmd-text-updated = Testo aggiornato sull'oggetto { $object_id }
 cmd-thin-nothing-removed = Nessun vertice è entro { $tolerance } m; nulla semplificato
-cmd-thin-thin-strings = Semplifica stringhe
+cmd-thin-thin-strings = Semplifica polilinee
 cmd-thin-count-removed =
     { $removed ->
         [one] { $removed } vertice
        *[other] { $removed } vertici
     } da { $count ->
-        [one] { $count } stringa
-       *[other] { $count } stringhe
+        [one] { $count } polilinea
+       *[other] { $count } polilinee
     }
 cmd-thin-thinned-count =
     { $count ->
-        [one] { $count } stringa semplificata
-       *[other] { $count } stringhe semplificate
+        [one] { $count } polilinea semplificata
+       *[other] { $count } polilinee semplificate
     }, { $removed ->
         [one] { $removed } vertice rimosso
        *[other] { $removed } vertici rimossi
@@ -1236,7 +1236,7 @@ cmd-thickness-points-checking-grid = Verifica della superficie…
 cmd-thickness-points-column-clash = { $dataset } contiene già una colonna "{ $column }" arrivata con i dati, quindi non vi è stato salvato alcuno spessore. I punti sono stati creati comunque.
 cmd-thickness-points-dialog-closed = La finestra dei punti di spessore si è chiusa prima della scelta del file
 cmd-thickness-points-failed = Punti di spessore non riusciti: { $error }
-cmd-thickness-points-layer = { $seam } punti di spessore
+cmd-thickness-points-layer = { $seam } Punti di spessore
 cmd-thickness-points-left-out-heading = Esclusi ({ $count }):
 cmd-thickness-points-left-out-hole = sondaggio { $hole }: { $reason }
 cmd-thickness-points-left-out-measured = misurato { $id }, riga { $line }: { $reason }
@@ -1260,7 +1260,7 @@ cmd-hole-misfit-measure = { $measure }: media { $mean }, massimo { $largest } in
 cmd-hole-misfit-not-read = Non letti: { $holes } foro/i il cui set non è più caricato, { $points } punto/i di qualità non più presenti
 cmd-hole-misfit-none = Nulla è stato confrontato con '{ $grid }': la tabella dà il motivo di ogni riga
 cmd-hole-misfit-grid-gone = La griglia di prismoidi non è più caricata
-cmd-hole-misfit-layer = { $grid } scarto di { $measure }
+cmd-hole-misfit-layer = { $grid } Scarto di { $measure }
 cmd-hole-misfit-layers-made = Differenze mappate come { $count } layer di punti etichettati, z pari alla differenza: { $layers }
 cmd-thickness-points-saved = Salvati { $count } spessori veri nella colonna "{ $column }" di { $dataset }, su ogni intervallo di tetto
 cmd-thickness-points-saved-cleared = Cancellati { $count } valori precedenti sui sondaggi esclusi in questa esecuzione
@@ -1762,7 +1762,7 @@ edit-absolute-rl = RL assoluta
 edit-action = Azione
 edit-angle = Angolo
 edit-delete-vertex-number = Elimina vertice { $number }
-edit-delete-string-vertex-number = Elimina il vertice { $number } della linea { $string }
+edit-delete-string-vertex-number = Elimina il vertice { $number } della polilinea { $string }
 edit-dip-help = Angolo dall'orizzontale, negativo verso il basso: -90 è un foro verticale.
 edit-app-web-not-recommended-production = { $app } Web non è consigliata per un uso in produzione. Usala solo come demo.
 edit-application = Applicazione
@@ -1834,10 +1834,10 @@ edit-fill-segment-spacing = Spaziatura
 edit-fill-segment-spacing-help = La distanza massima tra i nuovi vertici, in metri, misurata in 3D. Il segmento è diviso in parti uguali.
 edit-next-vertex-add = Aggiungi vertice
 edit-next-vertex-blocked-not-ready = Apri un progetto ed esci dalla modalità volo per aggiungere un vertice
-edit-next-vertex-blocked-finish-dialog = Prima termina o annulla la stringa
+edit-next-vertex-blocked-finish-dialog = Prima termina o annulla la polilinea
 edit-next-vertex-blocked-no-layer = Prima scegli un livello attivo visibile
-edit-next-vertex-blocked-picking = Prima scegli la stringa da proseguire o ridisegnare
-edit-next-vertex-blocked-no-start = Prima aggiungi il primo vertice della stringa
+edit-next-vertex-blocked-picking = Prima scegli la polilinea da proseguire o ridisegnare
+edit-next-vertex-blocked-no-start = Prima aggiungi il primo vertice della polilinea
 edit-next-vertex-blocked-not-finite = Il punto non è un numero
 edit-next-vertex-blocked-on-last = L'ultimo vertice si trova già lì
 edit-next-vertex-axis-help = Dove va il vertice successivo su { $axis }, in metri.
@@ -1874,21 +1874,21 @@ edit-selected-start-end-point-moves = Il punto iniziale o finale selezionato si 
 edit-set-axis = Imposta { $axis }
 edit-shortest = Più corto
 edit-show-vertex-number-in-table = Mostra il vertice { $number } nella tabella
-edit-show-string-vertex-number-in-table = Mostra il vertice { $number } della linea { $string } nella tabella
+edit-show-string-vertex-number-in-table = Mostra il vertice { $number } della polilinea { $string } nella tabella
 edit-slope-angle-offset-positive-negative = Angolo di pendenza dell'offset. Angoli positivi e negativi spostano la copia sopra o sotto la sorgente mentre si sposta lateralmente.
-edit-smooth-strings = Leviga stringhe
+edit-smooth-strings = Leviga polilinee
 edit-smooth-tolerance = Tolleranza
-edit-smooth-tolerance-help = La distanza massima a cui la stringa levigata può stare dall'originale, misurata in 3D. Le estremità delle stringhe aperte e gli archi restano dove sono.
+edit-smooth-tolerance-help = La distanza massima a cui la polilinea levigata può stare dall'originale, misurata in 3D. Le estremità delle polilinee aperte e gli archi restano dove sono.
 edit-smooth-polylines-help = Le polilinee levigate. Seleziona le sceglie nella vista.
 edit-spacing = Intervallo
-edit-spacing-help = Distanza massima tra i vertici, lungo la linea
+edit-spacing-help = Distanza massima tra i vertici, lungo la polilinea
 edit-speed = Velocità
 edit-start = Inizio
 edit-stop-generated-offset-where-its = Interrompi l'offset generato dove il suo percorso incontra per la prima volta una triangolazione visibile.
 edit-target-rl = RL di destinazione
-edit-thin-strings = Semplifica stringhe
+edit-thin-strings = Semplifica polilinee
 edit-thin-tolerance = Tolleranza
-edit-thin-tolerance-help = Un vertice viene rimosso se la stringa senza di esso resta entro questa distanza, misurata in 3D.
+edit-thin-tolerance-help = Un vertice viene rimosso se la polilinea senza di esso resta entro questa distanza, misurata in 3D.
 edit-thin-vertex-count = Vertici: { $before } ora, { $after } dopo
 edit-thin-polylines-help = Le polilinee semplificate. Seleziona le sceglie nella vista.
 edit-type = Tipo
@@ -2232,9 +2232,9 @@ object-edit-move-up = Sposta su
 object-edit-object-has-no-arc-segments = Questo oggetto non ha segmenti d'arco.
 object-edit-object-has-single-position = Questo oggetto ha una sola posizione.
 object-edit-object-needs-least-required-vertices = Questo oggetto richiede almeno { $required } vertici
-object-edit-ring-vertex-gone = Quel vertice non è più sulla linea
-object-edit-ring-string-locked = Questa linea è bloccata, quindi il suo vertice non può essere eliminato
-object-edit-ring-string-hidden = Questa linea è nascosta, quindi il suo vertice non può essere eliminato
+object-edit-ring-vertex-gone = Quel vertice non è più sulla polilinea
+object-edit-ring-string-locked = Questa polilinea è bloccata, quindi il suo vertice non può essere eliminato
+object-edit-ring-string-hidden = Questa polilinea è nascosta, quindi il suo vertice non può essere eliminato
 object-edit-one-more-properties-not-valid = Una o più proprietà non sono un numero valido
 object-edit-perimeter-area = Perimetro { $length } m, area { $area } m²
 object-edit-reverse = Inverti
@@ -2474,7 +2474,7 @@ state-count-object-s-spacing = { $count } oggetto/i · intervallo { $spacing } m
 state-count-object-s-weight = { $count } oggetto/i · { $weight }
 state-count-object-s-z-elevation = { $count } oggetto/i · Z { $elevation }
 state-count-object-s-tolerance = { $count } oggetto/i · tolleranza { $tolerance } m
-state-points-controls-outline = { $count } punto/i · { $controls } linea/e di controllo · ritagliata sul contorno dei punti
+state-points-controls-outline = { $count } punto/i · { $controls } polilinea/e di controllo · ritagliata sul contorno dei punti
 state-create-collection = Crea raccolta
 state-create-point-cloud-tin = Crea TIN da nuvola di punti
 state-create-project = Crea progetto
@@ -2504,7 +2504,7 @@ state-finish-open-polyline = Termina polilinea aperta
 state-fit-extents = Adatta all'estensione
 state-fix-release-centre-both-views = Fissa o rilascia il centro attorno a cui orbitano entrambe le viste
 state-show-hide-section-surface-lines = Mostra o nasconde le linee di superficie sulla sezione
-state-save-section-surface-lines-as-strings = Salva come stringhe le linee di superficie della sezione
+state-save-section-surface-lines-as-strings = Salva come polilinee le linee di superficie della sezione
 state-generate-contours = Genera curve di livello
 state-hidden = Nascosto
 state-import-drillholes = Importa fori di sondaggio
@@ -2515,9 +2515,9 @@ state-import-raster = Importa raster
 state-import-triangulation = Importa triangolazione
 state-insert-intersection-points = Inserisci punti di intersezione
 state-insert-points-elevation = Inserisci punti a quota
-state-thin-strings = Semplifica stringhe
+state-thin-strings = Semplifica polilinee
 state-insert-points-spacing = Inserisci punti a intervallo
-state-smooth-strings = Leviga stringhe
+state-smooth-strings = Leviga polilinee
 state-keep-inside = Mantieni interno
 state-keep-outside = Mantieni esterno
 state-kriged-block-model = Modello a blocchi krigato
@@ -2754,10 +2754,10 @@ toolbars-explode-polyline-lines = Esplodi polilinea in linee
 toolbars-insert-points-crossings = Inserisci punti agli incroci
 toolbars-measure-distance = Misura distanza
 toolbars-new-layer = Nuovo livello
-toolbars-reverse-strings = Inverti direzione della stringa
+toolbars-reverse-strings = Inverti direzione della polilinea
 toolbars-split-polyline-points = Dividi polilinea ai punti
 toolbars-strike-dip = Direzione e inclinazione
-toolbars-thin-strings = Semplifica stringhe
+toolbars-thin-strings = Semplifica polilinee
 toolbars-tool-not-available-section-view = { $tool } - non disponibile nella vista in sezione
 
 ## Tri strings
@@ -2996,14 +2996,14 @@ ui-click-circle-centre = Fai clic sul centro del cerchio
 ui-click-closed-polyline-use-blast = Fai clic su una polilinea chiusa da usare come forma della volata
 ui-click-collar-add-edit-initiation = Fai clic su una bocca foro per aggiungere o modificare un punto di innesco
 ui-click-copy-first-vertex = Fai clic sul vertice da cui inizia la copia
-ui-click-copy-last-vertex = Fai clic sul vertice in cui finisce la copia, sulla stessa stringa
-ui-click-string-end = Fai clic vicino all’estremità di una stringa
+ui-click-copy-last-vertex = Fai clic sul vertice in cui finisce la copia, sulla stessa polilinea
+ui-click-string-end = Fai clic vicino all’estremità di una polilinea
 ui-click-redraw-first-vertex = Fai clic sul vertice da cui inizia il ridisegno
 ui-click-redraw-last-vertex = Disegna la nuova parte, poi fai clic sul vertice in cui finisce
-ui-click-string-insert-point = Fai clic sulla linea dove va il punto
+ui-click-string-insert-point = Fai clic sulla polilinea dove va il punto
 ui-click-segment-fill = Fai clic sul segmento da riempire
-ui-click-string-to-split = Fai clic sulla stringa da dividere
-ui-click-crossing-string = Fai clic sulla stringa che la incrocia
+ui-click-string-to-split = Fai clic sulla polilinea da dividere
+ui-click-crossing-string = Fai clic sulla polilinea che la incrocia
 ui-click-piece-remove = Fai clic sul tratto da rimuovere
 ui-click-first-vertex = Fai clic sul primo vertice
 ui-click-perimeter-point-type-radius = Fai clic su un punto del perimetro o digita un raggio
@@ -3023,7 +3023,7 @@ ui-right-click-delay-palette-heading = fai clic destro sull'intestazione della t
 ui-select-designs = Seleziona progettazioni
 ui-select-endpoint-join = Seleziona l'estremità da unire
 ui-pick-first-plane-point = Scegli il primo punto sul piano
-ui-drape-follows-triangles = Le stringhe seguiranno la superficie tra i loro vertici
+ui-drape-follows-triangles = Le polilinee seguiranno la superficie tra i loro vertici
 ui-pick-second-plane-point = Scegli il secondo punto sul piano
 ui-pick-third-plane-point = Scegli un terzo punto sul piano, fuori dalla linea dei primi due
 ui-select-first-crest-toe-point = Seleziona il primo punto di cresta/piede
@@ -4053,7 +4053,7 @@ cmd-reference-surface-extent-string-crosses-itself-plan = La polilinea di estens
 cmd-reference-surface-extent-string-has-non-finite = La polilinea di estensione ha coordinate non finite
 cmd-reference-surface-extent-string-needs-least-three = La polilinea di estensione richiede almeno tre vertici distinti
 cmd-reference-surface-extent-string-no-longer-available = La polilinea di estensione non è più disponibile
-cmd-reference-surface-extent-outside-envelope = La linea di estensione esce dall'{ $envelope }; disegnala all'interno
+cmd-reference-surface-extent-outside-envelope = La polilinea di estensione esce dall'{ $envelope }; disegnala all'interno
 cmd-reference-surface-points-outside-envelope = { $count } punto/i sono fuori dall'{ $envelope }; disegna un'estensione all'interno per usarli come supporto
 cmd-reference-surface-heights-outside-envelope = La griglia raggiunge la quota { $height }, fuori dalla quota { $base } a { $top } dell'involucro del modello
 cmd-reference-surface-mixed-qualities = I punti portano { $count } qualità diverse, o punti di qualità e di quota insieme: costruisci una qualità alla volta

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 230" width="540" height="230" role="img" aria-label="Geology workspace, plan view, vertex 2 of a string dragged north from (1200, 950, 76.0) to about (1200, 1000, 76.0), the former position dashed grey, RL still 76.0.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 230" width="540" height="230" role="img" aria-label="Geology workspace, plan view, vertex 2 of a polyline dragged north from (1200, 950, 76.0) to about (1200, 1000, 76.0), the former position dashed grey, RL still 76.0.">
   <polyline points="70,170 470,170" fill="none" stroke="#888" stroke-width="1" stroke-dasharray="4 3"/>
   <polyline points="70,170 470,70" fill="none" stroke="#d9622b" stroke-width="3"/>
   <g fill="#000"><circle cx="70" cy="170" r="3"/></g>

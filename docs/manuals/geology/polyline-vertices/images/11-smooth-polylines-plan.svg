@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 350" width="540" height="350" role="img" aria-label="Geology workspace, plan view zoomed to the corner of a string at (1100, 1100), the corner in grey and the rounded string after Smooth Strings at Tolerance 0.5 m in orange.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 350" width="540" height="350" role="img" aria-label="Geology workspace, plan view zoomed to the corner of a polyline at (1100, 1100), the corner in grey and the rounded polyline after Smooth Polylines at Tolerance 0.5 m in orange.">
   <line x1="505" y1="52" x2="505" y2="24" stroke="#000" stroke-width="1"/>
   <path d="M505 23 l-3 6 l6 0 z" fill="#000"/>
   <text x="505" y="16" font-family="sans-serif" font-size="13" fill="#000" text-anchor="middle">N</text>

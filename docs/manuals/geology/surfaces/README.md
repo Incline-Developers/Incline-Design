@@ -2,7 +2,7 @@
 
 Written for Incline Design **v0.4.0-dev**.
 
-This page covers making the reference surface of a seam in the Geology workspace: one point per hole, then a surface through those points and any control strings you drew. It is for geologists and students doing the work by hand.
+This page covers making the reference surface of a seam in the Geology workspace: one point per hole, then a surface through those points and any control polylines you drew. It is for geologists and students doing the work by hand.
 
 ## Contents
 
@@ -18,15 +18,15 @@ This page covers making the reference surface of a seam in the Geology workspace
 
 Where this fits: these tools serve steps 1 to 3 of [Modelling](../README.md#modelling), in the Publish Model stage of the geologist's life cycle. The reference surface is the base the published seam model is built on. Next in the flow: [Sections](../sections/README.md).
 
-A seam has a roof (its top) and a floor (its base). Each drill hole that cuts the seam gives one point on the roof and one on the floor, at the height the log gives. The reference surface is the first of the two built, the better-defined, usually the roof: a smooth surface through its points and the strings. The other surface comes from the seam's thickness, on [Seam Thickness](../thickness/README.md).
+A seam has a roof (its top) and a floor (its base). Each drill hole that cuts the seam gives one point on the roof and one on the floor, at the height the log gives. The reference surface is the first of the two built, the better-defined, usually the roof: a smooth surface through its points and the polylines. The other surface comes from the seam's thickness, on [Seam Thickness](../thickness/README.md).
 
-Points alone leave gaps between the holes. Strings interpolate the surface between the holes: a control string is an open polyline drawn where you know, or have decided, where the surface runs, and every vertex carries a height. The surface runs through the string at the string's own heights. A pick is the stronger evidence: it was measured from the hole's log and downhole geophysics, where most strings are interpreted. Where a string and a pick sit at the same place in plan, **Build Surface** uses the string's height and, where the two differ by more than 0.05 m, reports the pick it overrode and by how much, so check every override against the hole: a string should only win where an observation stands behind it.
+Points alone leave gaps between the holes. Polylines interpolate the surface between the holes: a control polyline is an open polyline drawn where you know, or have decided, where the surface runs, and every vertex carries a height. The surface runs through the polyline at the polyline's own heights. A pick is the stronger evidence: it was measured from the hole's log and downhole geophysics, where most polylines are interpreted. Where a polyline and a pick sit at the same place in plan, **Build Surface** uses the polyline's height and, where the two differ by more than 0.05 m, reports the pick it overrode and by how much, so check every override against the hole: a polyline should only win where an observation stands behind it.
 
-A closed string is the extent: the deposit, or the area being mined, and the finished surface is cut to it. Keep the control strings of one surface on one layer. The extent is the one closed string you select with the points, and **Build Surface** shows it on its own **Extent** line. Points outside the extent still shape the surface, so distant holes keep carrying the trend.
+A closed polyline is the extent: the deposit, or the area being mined, and the finished surface is cut to it. Keep the control polylines of one surface on one layer. The extent is the one closed polyline you select with the points, and **Build Surface** shows it on its own **Extent** line. Points outside the extent still shape the surface, so distant holes keep carrying the trend.
 
-**Build Surface** is an exact interpolator, a thin plate spline read on a square grid in plan, a height every 5 m unless you choose another spacing: it passes exactly through what it keeps. Between them it bends as little as it can, on a plane that carries the trend, so through three points and nothing else it is the flat plane through them. So the surface is only as good as the points and strings, and the build reports what it cleaned, left out and overrode, for you to judge. It joins small disagreements where strings cross in its own copy, and rings on the strings what it left out or refused.
+**Build Surface** is an exact interpolator, a thin plate spline read on a square grid in plan, a height every 5 m unless you choose another spacing: it passes exactly through what it keeps. Between them it bends as little as it can, on a plane that carries the trend, so through three points and nothing else it is the flat plane through them. So the surface is only as good as the points and polylines, and the build reports what it cleaned, left out and overrode, for you to judge. It joins small disagreements where polylines cross in its own copy, and rings on the polylines what it left out or refused.
 
-Drawing the control string and the extent uses **Create Polyline** and the vertex tools. **Clean Strings** fixes small disagreements in the strings themselves and rings the rest for you to fix by hand; it is on its own page, [Clean Strings](../control-strings/README.md#2-clean-strings).
+Drawing the control polyline and the extent uses **Create Polyline** and the vertex tools. **Clean Polylines** fixes small disagreements in the polylines themselves and rings the rest for you to fix by hand; it is on its own page, [Clean Polylines](../control-polylines/README.md#2-clean-polylines).
 
 Where this page says the console, it means the activity console. It is closed at first; **View > Show Console** shows and hides it and remembers your choice. A warning or an error also opens an alert with its words.
 
@@ -44,12 +44,12 @@ Drill holes are loaded, with the seam logged in a categorical field. The entry i
 1. Select the holes and open **Modelling > Reference Points...** The dialog is titled **Reference Points**. Its **Holes** line counts the holes and names their dataset, for example "3 holes from 'collars + 1 files'", or gives the number of datasets when the holes come from more than one.
 2. Leave **Points at** on **A logged pick**.
 3. Under **Working section field** choose the field that carries the seam code. Under **Working section** choose the seam: a named working section, made as in [Working Sections](../drill-holes/README.md#4-working-sections) and listed first with "(working section)" after its name, or a single code. The console names a working section the same way. Under **Side** choose **Roof** or **Floor**.
-4. Press **Make**. A new layer appears, named after the seam and the side, for example `A Roof points`, with one point per hole at the height of the seam's roof or floor in that hole. A working section and a code of the same name give the same layer name, and a name already taken gets a number, for example `A Roof points (2)`. The new points are left selected, ready for **Build Surface**.
+4. Press **Make**. A new layer appears, named after the seam and the side, for example `A Roof Points`, with one point per hole at the height of the seam's roof or floor in that hole. A working section and a code of the same name give the same layer name, and a name already taken gets a number, for example `A Roof Points (2)`. The new points are left selected, ready for **Build Surface**.
 5. For a ground surface, open the dialog again, set **Points at** to **The collars** and press **Make**: a layer `Collars` gets one point per hole at its collar, and those points are left selected.
 
 ![Geology workspace, plan view: the Reference Points dialog open over S1 to S3, Working section A, Side Roof, Make button visible](images/01-reference-points-dialog.svg)
 
-![Geology workspace, plan view: three points of the layer A Roof points selected at S1, S2 and S3, console showing the placed-holes line](images/02-reference-points-result.svg)
+![Geology workspace, plan view: three points of the layer A Roof Points selected at S1, S2 and S3, console showing the placed-holes line](images/02-reference-points-result.svg)
 ### Options and defaults
 | Option | Default | What it does |
 |---|---|---|
@@ -73,75 +73,75 @@ Drill holes are loaded, with the seam logged in a categorical field. The entry i
 ## 3. Build Surface
 
 ### What it does
-Grids the selected points, and any selected control strings, into a new surface with a thin plate spline, read on a square grid in plan, 5 m apart unless you choose another spacing, passing exactly through what it keeps.
+Grids the selected points, and any selected control polylines, into a new surface with a thin plate spline, read on a square grid in plan, 5 m apart unless you choose another spacing, passing exactly through what it keeps.
 ### Why a geologist uses it
-It turns picks into a surface you can cut, measure thickness against and check. Control strings interpolate the surface between the holes where you know more than the holes say; the extent says where the surface should stop.
+It turns picks into a surface you can cut, measure thickness against and check. Control polylines interpolate the surface between the holes where you know more than the holes say; the extent says where the surface should stop.
 ### Where it is
 Geology workspace > **Modelling > Build Surface...**
 ### Before you start
-A project is open. The entry is always enabled. Selecting the points and, if you want them, the control strings (open polylines) and one extent (a closed polyline) first prefills the dialog; the **Points** row's **Pick** can also set all three, told apart by kind. The points and the vertices of the control strings must number at least 3, or **Make** stays grey.
+A project is open. The entry is always enabled. Selecting the points and, if you want them, the control polylines (open polylines) and one extent (a closed polyline) first prefills the dialog; the **Points** row's **Pick** can also set all three, told apart by kind. The points and the vertices of the control polylines must number at least 3, or **Make** stays grey.
 ### Steps
-1. Open **Modelling > Build Surface...** The dialog **Build Surface** shows what it builds from. **Points** gives the count and the layer, for example "3 point(s) on 'Roof points'". **Controls** gives the open strings, for example "1 control polyline(s) on 'Roof controls'", or "No control polylines". **Extent** reads "No extent" when no closed string is selected. Under them are **Grid spacing**, with the number of grid nodes it gives, and the settings line with "Change these in Preferences, Modelling" under it.
+1. Open **Modelling > Build Surface...** The dialog **Build Surface** shows what it builds from. **Points** gives the count and the layer, for example "3 point(s) on 'Roof points'". **Controls** gives the open polylines, for example "1 control polyline(s) on 'Roof controls'", or "No control polylines". **Extent** reads "No extent" when no closed polyline is selected. Under them are **Grid spacing**, with the number of grid nodes it gives, and the settings line with "Change these in Preferences, Modelling" under it.
 2. Check **Output name**. For points made by **Reference Points** in this session it offers the seam's roof or floor name, for example `A Roof`; otherwise the name of the points' layer when they sit on one layer, else `Surface`. Type another name if you want one.
 3. Press **Make**. A progress line "Building surface…" runs, then a new surface appears.
-4. Read the result in the console, on the row **Build Surface**. Its last line is "Created triangulation", with the surface's name and counts. The run record reads "Run record:", then the points used, the picks given, the picks merged and the picks left out under control strings, then the method, the spacing, who built it and when. With no extent the console notes "No mask selected; the surface is clipped to the points' outline plus 25 m". When the run warns, an alert titled **Build Surface** opens as it ends, listing every line of the run in order.
-5. To clip, draw a closed string round the holes, select it with the points and build again: each build adds a surface, nothing is replaced.
+4. Read the result in the console, on the row **Build Surface**. Its last line is "Created triangulation", with the surface's name and counts. The run record reads "Run record:", then the points used, the picks given, the picks merged and the picks left out under control polylines, then the method, the spacing, who built it and when. With no extent the console notes "No mask selected; the surface is clipped to the points' outline plus 25 m". When the run warns, an alert titled **Build Surface** opens as it ends, listing every line of the run in order.
+5. To clip, draw a closed polyline round the holes, select it with the points and build again: each build adds a surface, nothing is replaced.
 
-A pick that lies on a control string in plan, within 1 cm of it, is left out and the string's height is used there. Where the two heights differ by more than 0.05 m the run warns and gives both, for example "Control polyline overrides the pick at (1000.000, 1000.000): pick 80.00 m, control 79.50 m, difference -0.50 m", the difference being the string's height less the pick's. Within 0.05 m the pick is left out without a warning.
+A pick that lies on a control polyline in plan, within 1 cm of it, is left out and the polyline's height is used there. Where the two heights differ by more than 0.05 m the run warns and gives both, for example "Control polyline overrides the pick at (1000.000, 1000.000): pick 80.00 m, control 79.50 m, difference -0.50 m", the difference being the polyline's height less the pick's. Within 0.05 m the pick is left out without a warning.
 
 ![Geology workspace, plan view: Build Surface dialog open with Points, Controls, Extent and Grid spacing lines and the Make button](images/03-build-surface-dialog.svg)
 
-![Geology workspace, 3D view: the new surface A Roof with the control string lying on it, and the three roof points](images/04-build-surface-result.svg)
+![Geology workspace, 3D view: the new surface A Roof with the control polyline lying on it, and the three roof points](images/04-build-surface-result.svg)
 ### Options and defaults
 | Option | Default | What it does |
 |---|---|---|
-| **Points** | The points selected at open | A count plus **Pick**, which reads points, control strings and extent again from the new selection. Points outside the extent still shape the surface. |
-| **Controls** | The open strings selected at open | Shown only; set by the **Points** row's **Pick**. The surface runs through them at their own heights. |
-| **Extent** | The one closed string selected, else none | Shown only; set by the **Points** row's **Pick**. The surface is cut to it. Without one: the points' outline plus 25 m. |
+| **Points** | The points selected at open | A count plus **Pick**, which reads points, control polylines and extent again from the new selection. Points outside the extent still shape the surface. |
+| **Controls** | The open polylines selected at open | Shown only; set by the **Points** row's **Pick**. The surface runs through them at their own heights. |
+| **Extent** | The one closed polyline selected, else none | Shown only; set by the **Points** row's **Pick**. The surface is cut to it. Without one: the points' outline plus 25 m. |
 | **Grid spacing** | 5 m | The distance between grid nodes along X and Y: 0.5, 1, 2, 2.5, 5, 10, 20, 25 or 50 m. The spline is the same at every spacing; a finer grid reads it at more places. The node count shows under it. |
 | **Output name** | The seam's roof or floor name for reference points made this session, else the name of the points' one layer, else `Surface` | Name of the new surface. |
 
 ### What it refuses and why
 - The entry is always enabled. For the next two, **Make** stays greyed with the reason in a red line under the fields; for the third, the reason shows under **Grid spacing**.
-- Too few points, for example "2 point(s) selected; a surface needs at least 3", or with strings "1 point(s) and 1 control string vertex(es) selected; a surface needs at least 3 between them".
-- More than one closed string selected: "Select exactly one closed polyline to clip the surface to".
+- Too few points, for example "2 point(s) selected; a surface needs at least 3", or with polylines "1 point(s) and 1 control polyline vertex(es) selected; a surface needs at least 3 between them".
+- More than one closed polyline selected: "Select exactly one closed polyline to clip the surface to".
 - Too many grid nodes: **Make** stays greyed and the line under **Grid spacing** reads "About", the node count, "grid nodes in the box around the extent, over the budget of 4000000", then the finest spacing that fits.
 - Extent: "The extent polyline crosses itself in plan"; "No part of the surface falls inside the extent"; "1 point(s) inside the extent; a surface needs at least 3".
 - "Open a project before building a surface" with no project.
-- Strings: the build cleans its own copy (**Clean Strings**, **Join all at halfway**; the strings in your project are unchanged) and says what it changed. A string that clashes is left out by name, for example "String 2 left out: it runs along string 1 at (1100.000, 1000.000)". Too many points: "The control strings do not fit the budget of 4000 points for one surface"; nothing is built. Refusals ring the places, see [section 4](#4-rings-after-a-build-surface-refusal).
+- Polylines: the build cleans its own copy (**Clean Polylines**, **Join all at halfway**; the polylines in your project are unchanged) and says what it changed. A polyline that clashes is left out by name, for example "Polyline 2 left out: it runs along polyline 1 at (1100.000, 1000.000)". Too many points: "The control polylines do not fit the budget of 4000 points for one surface"; nothing is built. Refusals ring the places, see [section 4](#4-rings-after-a-build-surface-refusal).
 - Error alert "Build Surface failed: ..." carries any other reason.
 - Steep pairs, for example "1 pair(s) of points closer than 5 m in plan are steeper than 80 degrees", is a warning only, in the **Build Surface** alert; the surface is built.
 ### Related tools
-[Reference Points](#2-reference-points), [Modelling settings](#5-modelling-settings), [Clean Strings](../control-strings/README.md#2-clean-strings), [Thickness Points](../thickness/README.md#2-thickness-points).
+[Reference Points](#2-reference-points), [Modelling settings](#5-modelling-settings), [Clean Polylines](../control-polylines/README.md#2-clean-polylines), [Thickness Points](../thickness/README.md#2-thickness-points).
 
 ## 4. Rings after a Build Surface refusal
 
 ### What it does
-Marks, on the canvas, each place in the control strings that stopped **Build Surface** or got a string left out, and gives you the repair on a right click.
+Marks, on the canvas, each place in the control polylines that stopped **Build Surface** or got a polyline left out, and gives you the repair on a right click.
 ### Why a geologist uses it
 A refusal that says "somewhere" is no use. The ring puts the problem under the cursor, so you repair it by hand and build again.
 ### Where it is
-Geology workspace, plan or 3D view. Rings are drawn on the canvas only. Right-click a ring for its repair rows; the ring menu and its rules are described once, under [Rings and the ring menu](../control-strings/README.md#rings-and-the-ring-menu) in **Clean Strings**. The view toolbar button **Unhide All** shows hidden strings again.
+Geology workspace, plan or 3D view. Rings are drawn on the canvas only. Right-click a ring for its repair rows; the ring menu and its rules are described once, under [Rings and the ring menu](../control-polylines/README.md#rings-and-the-ring-menu) in **Clean Polylines**. The view toolbar button **Unhide All** shows hidden polylines again.
 ### Before you start
-A **Build Surface** that refused, or that built with strings left out. **Clean Strings** rings places too, with the same ring menu.
+A **Build Surface** that refused, or that built with polylines left out. **Clean Polylines** rings places too, with the same ring menu.
 ### Steps
-1. After a refusal an error alert titled **Build Surface** opens and lists the strings, as the console does, for example "2 refused control string(s) are now selected", and "The other 1 control string(s) are hidden; Unhide All on the view toolbar brings them back". The view frames the refused strings and each bad place is ringed.
-2. Right-click a ring and repair the place from the ring menu: read the ringed vertex in the table and delete it if it is wrong, or edit the string there by hand. The build has already joined, in its own copy, every crossing that missed by 5 m or less, so a ring from a build offers **Join here at halfway** only where the strings as drawn, all on one layer, still meet within 5 m.
+1. After a refusal an error alert titled **Build Surface** opens and lists the polylines, as the console does, for example "2 refused control polyline(s) are now selected", and "The other 1 control polyline(s) are hidden; Unhide All on the view toolbar brings them back". The view frames the refused polylines and each bad place is ringed.
+2. Right-click a ring and repair the place from the ring menu: read the ringed vertex in the table and delete it if it is wrong, or edit the polyline there by hand. The build has already joined, in its own copy, every crossing that missed by 5 m or less, so a ring from a build offers **Join here at halfway** only where the polylines as drawn, all on one layer, still meet within 5 m.
 3. Click **Unhide All** on the view toolbar; the console says "Showed", the count, "hidden object(s) again".
 4. Start the next build: it clears the old rings itself.
-5. When a build succeeds with strings left out, those strings stay selected and ringed beside the new surface, nothing is hidden, and a **Build Surface** alert lists them, for example "1 control string(s) left out of this build, each ringed and selected; the surface is built from the rest:".
+5. When a build succeeds with polylines left out, those polylines stay selected and ringed beside the new surface, nothing is hidden, and a **Build Surface** alert lists them, for example "1 control polyline(s) left out of this build, each ringed and selected; the surface is built from the rest:".
 
-![Geology workspace, plan view: two control strings, one ringed at the refused crossing, the ring menu open on Delete vertex 3 of string 1, Show vertex 3 of string 1 in the table, and the same two rows for string 2](images/05-rings-ring-menu.svg)
+![Geology workspace, plan view: two control polylines, one ringed at the refused crossing, the ring menu open on Delete vertex 3 of polyline 1, Show vertex 3 of polyline 1 in the table, and the same two rows for polyline 2](images/05-rings-ring-menu.svg)
 ### Options and defaults
 | Option | Default | What it does |
 |---|---|---|
-| **Rings** | Drawn at every refused place | How long they stay: see [Rings and the ring menu](../control-strings/README.md#rings-and-the-ring-menu). |
-| **Other strings** | Hidden after a refusal | Hidden in one undo step; **Unhide All** brings them back, as does one undo, which also clears every ring. |
+| **Rings** | Drawn at every refused place | How long they stay: see [Rings and the ring menu](../control-polylines/README.md#rings-and-the-ring-menu). |
+| **Other polylines** | Hidden after a refusal | Hidden in one undo step; **Unhide All** brings them back, as does one undo, which also clears every ring. |
 
 ### What it refuses and why
-- A ring offers only the rows its strings allow, hidden and locked strings included: see [Rings and the ring menu](../control-strings/README.md#rings-and-the-ring-menu).
+- A ring offers only the rows its polylines allow, hidden and locked polylines included: see [Rings and the ring menu](../control-polylines/README.md#rings-and-the-ring-menu).
 ### Related tools
-[Build Surface](#3-build-surface), [Clean Strings](../control-strings/README.md#2-clean-strings).
+[Build Surface](#3-build-surface), [Clean Polylines](../control-polylines/README.md#2-clean-polylines).
 
 ## 5. Modelling settings
 

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 350" width="540" height="350" role="img" aria-label="Geology workspace, plan view: the surface A Roof plane selected, the Thickness Points dialog open with Side set to Roof, and the three points of A thickness points, one at the roof of each hole">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 350" width="540" height="350" role="img" aria-label="Geology workspace, plan view: the surface A Roof plane selected, the Thickness Points dialog open with Side set to Roof, and the three points of A Thickness Points, one at the roof of each hole">
   <polygon points="30,270 150,270 90,150" stroke="#888" stroke-width="1" fill="none"/>
   <g stroke="#000" stroke-width="1" fill="#fff">
     <circle cx="30" cy="270" r="6"/><circle cx="150" cy="270" r="6"/><circle cx="90" cy="150" r="6"/>
@@ -30,6 +30,6 @@
     <text x="150" y="292" text-anchor="middle">S2</text>
     <text x="90" y="136" text-anchor="middle">S3</text>
     <text x="174" y="38">N</text>
-    <text x="10" y="338">Selected: A Roof plane. Points: A thickness points</text>
+    <text x="10" y="338">Selected: A Roof plane. Points: A Thickness Points</text>
   </g>
 </svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 230" width="540" height="230" role="img" aria-label="Geology workspace, plan view, Fill Segment at Spacing 60 cuts the string from (1000, 950, 80.00) to (1200, 950, 76.00) into four parts with new vertices at X 1050, 1100 and 1150.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 230" width="540" height="230" role="img" aria-label="Geology workspace, plan view, Fill Segment at Spacing 60 cuts the polyline from (1000, 950, 80.00) to (1200, 950, 76.00) into four parts with new vertices at X 1050, 1100 and 1150.">
   <polyline points="70,150 470,150" fill="none" stroke="#000" stroke-width="1"/>
   <g fill="#000"><circle cx="70" cy="150" r="3"/><circle cx="470" cy="150" r="3"/></g>
   <g fill="#d9622b"><circle cx="170" cy="150" r="3"/><circle cx="270" cy="150" r="3"/><circle cx="370" cy="150" r="3"/></g>

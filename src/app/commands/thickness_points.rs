@@ -43,8 +43,8 @@ use crate::{
 };
 
 /// The names one seam's results sort together under. For seam A built on
-/// its roof: the points "A Roof points", the surface "A Roof", the thickness
-/// points "A thickness points" and the made surface "A Floor".
+/// its roof: the points "A Roof Points", the surface "A Roof", the thickness
+/// points "A Thickness Points" and the made surface "A Floor".
 pub(crate) mod seam_names {
     use crate::{i18n::tr, model::drill_hole::ReferenceSide};
 

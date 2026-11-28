@@ -157,14 +157,14 @@ fn drawing_tools(ui: &egui::Ui, editor: &EditorState, editing_enabled: bool, pro
             true,
         ),
         cell(
-            themed_icon!(ui, "reverse_string.svg"),
+            themed_icon!(ui, "reverse_polyline.svg"),
             tr!("toolbars-reverse-strings"),
             LeftToolAction::Command(Box::new(UiCommand::ReverseSelectedStrings)),
             // Opens straight into the pick when no polyline is selected.
             true,
         ),
         cell(
-            themed_icon!(ui, "thin_string.svg"),
+            themed_icon!(ui, "thin_polyline.svg"),
             tr!("toolbars-thin-strings"),
             LeftToolAction::Command(Box::new(UiCommand::OpenThinStringsDialog)),
             true,

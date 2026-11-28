@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 300" width="540" height="300" role="img" aria-label="Geology workspace, section view looking north: the saved A Roof string as a grey dashed line and its offset, 2 m below it square to the string, in orange">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 300" width="540" height="300" role="img" aria-label="Geology workspace, section view looking north: the surface line of A Roof saved as an ordinary polyline in the layer Section Lines, the part between S1 and S2 running from RL 79.5 to RL 76">
   <g stroke="#000" stroke-width="1" fill="none">
     <line x1="40" y1="40" x2="40" y2="240"/>
     <line x1="40" y1="240" x2="500" y2="240"/>
@@ -31,10 +31,6 @@
     <text x="70" y="32">S1</text>
     <text x="490" y="32">S2</text>
   </g>
-  <polyline points="70,90 280,130 490,160" fill="none" stroke="#888" stroke-width="1" stroke-dasharray="4 3"/>
-  <polyline points="70,130 280,170 490,200" fill="none" stroke="#d9622b" stroke-width="3"/>
-  <line x1="280" y1="130" x2="280" y2="170" stroke="#000" stroke-width="1"/>
-  <text x="300" y="154" font-family="sans-serif" font-size="13" fill="#000" text-anchor="start">2 m</text>
-  <text x="280" y="116" font-family="sans-serif" font-size="13" fill="#000" text-anchor="middle">Original</text>
-  <text x="380" y="206" font-family="sans-serif" font-size="13" fill="#000" text-anchor="middle">Offset</text>
+  <polyline points="70,90 280,130 490,160" fill="none" stroke="#d9622b" stroke-width="3"/>
+  <text x="280" y="102" font-family="sans-serif" font-size="15" fill="#000" text-anchor="middle">Polyline in Section Lines</text>
 </svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 230" width="540" height="230" role="img" aria-label="Geology workspace, plan view, a click on the string from (1000, 950, 80.0) to (1200, 950, 76.0) puts a new vertex on it at (1100, 950, 78.00), and the string keeps its shape.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 230" width="540" height="230" role="img" aria-label="Geology workspace, plan view, a click on the polyline from (1000, 950, 80.0) to (1200, 950, 76.0) puts a new vertex on it at (1100, 950, 78.00), and the polyline keeps its shape.">
   <polyline points="70,150 470,150" fill="none" stroke="#000" stroke-width="1"/>
   <g fill="#000"><circle cx="70" cy="150" r="3"/><circle cx="470" cy="150" r="3"/></g>
   <circle cx="270" cy="150" r="3" fill="#d9622b"/>

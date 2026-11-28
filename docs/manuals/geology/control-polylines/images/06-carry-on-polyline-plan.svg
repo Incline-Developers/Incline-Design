@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 220" width="540" height="220" role="img" aria-label="Geology workspace, plan view, a string with four vertices after Carry On a String: the new last vertex at (1300, 1100, 77) added to the former end at (1200, 1100, 77).">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 220" width="540" height="220" role="img" aria-label="Geology workspace, plan view, a polyline with four vertices after Carry On a Polyline: the new last vertex at (1300, 1100, 77) added to the former end at (1200, 1100, 77).">
   <polyline points="40,120 190,120 340,120" fill="none" stroke="#000" stroke-width="1"/>
   <line x1="340" y1="120" x2="490" y2="120" stroke="#d9622b" stroke-width="3"/>
   <g fill="#000"><circle cx="40" cy="120" r="3"/><circle cx="190" cy="120" r="3"/><circle cx="340" cy="120" r="3"/></g>

@@ -18,7 +18,7 @@ How to correct a logged hole without losing the log: rename a seam, move a roof 
 
 ## 1. Concepts
 
-Where this fits: these tools serve [Exploration](../README.md#exploration), in the [Publish Model](../README.md#4-publish-model) stage, where a wrong pick is fixed before anything is built from it, and [Refine Model](../README.md#8-refine-model), where a pick shown to be wrong is corrected and the surfaces are built again. Next in the flow: [Control Strings](../control-strings/README.md).
+Where this fits: these tools serve [Exploration](../README.md#exploration), in the [Publish Model](../README.md#4-publish-model) stage, where a wrong pick is fixed before anything is built from it, and [Refine Model](../README.md#8-refine-model), where a pick shown to be wrong is corrected and the surfaces are built again. Next in the flow: [Control Polylines](../control-polylines/README.md).
 
 A correction never overwrites the log. The new value is shown and the logged one is kept beside it, so the record shows what was changed. The holes can be exported as CSV again, and the corrections as a worksheet for review. Where this page says the console, it means the activity console. It is closed at first; **View > Show Console** shows and hides it and remembers your choice. A warning or an error also opens an alert with its words.
 

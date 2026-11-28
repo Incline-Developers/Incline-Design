@@ -58,7 +58,7 @@ Three streams feed the model. The first is the one geologists are taught to thin
 
 Exploration is more than drilling. Seismic images the seams and the faults that offset them between the holes, and CSAMT (controlled-source audio-frequency magnetotellurics) maps how the ground's resistivity changes with depth. A hole samples one spot. A survey covers the ground between.
 
-All three arrive as the same kinds of thing: holes with logged intervals, strings and points someone measured, and surfaces. Seismic and CSAMT arrive as what was interpreted from them: horizons and faults as surfaces and strings. Incline does not ask who made them. A blasthole pattern with its collars and what each hole logged loads as a drill hole set like any exploration hole, a surveyed pit floor is a surface, a mapped seam roof along a wall is a string, and all of them feed the next model exactly as the exploration holes did.
+All three arrive as the same kinds of thing: holes with logged intervals, polylines and points someone measured, and surfaces. Seismic and CSAMT arrive as what was interpreted from them: horizons and faults as surfaces and polylines. Incline does not ask who made them. A blasthole pattern with its collars and what each hole logged loads as a drill hole set like any exploration hole, a surveyed pit floor is a surface, a mapped seam roof along a wall is a polyline, and all of them feed the next model exactly as the exploration holes did.
 
 ## 4. Publish Model
 
@@ -66,7 +66,7 @@ Publish Model holds the exploration that gathers the first evidence and the mode
 
 ### Exploration
 
-Holes are drilled and logged: what the geologist saw down each hole, seam by seam, with depths, and what the downhole geophysics recorded. Seismic and CSAMT surveys cover the ground between the holes, and their interpretations, seam horizons and fault traces, come in as surfaces and strings. The logs, collars and hole surveys are the evidence every later step rests on, so before anything is built from them they are loaded, checked against each other and corrected where a pick is wrong.
+Holes are drilled and logged: what the geologist saw down each hole, seam by seam, with depths, and what the downhole geophysics recorded. Seismic and CSAMT surveys cover the ground between the holes, and their interpretations, seam horizons and fault traces, come in as surfaces and polylines. The logs, collars and hole surveys are the evidence every later step rests on, so before anything is built from them they are loaded, checked against each other and corrected where a pick is wrong.
 
 Drilling and logging happen in the field. Incline starts when the logs arrive as tables: a collar table (one row per hole), an optional survey table (which way the hole goes) and interval tables (from and to depth along the hole, with a logged value such as a seam code). A seam code is one logged value for a stretch of hole. A working section is a named set of seam or ply codes mined as one unit. The strat column is the order of the codes, top of the ground first, and Incline fills it at import from the order most holes give.
 
@@ -80,9 +80,9 @@ A correction never overwrites the log. The logged value is kept beside the new o
 Modelling turns hole picks into seams in space. A seam is two surfaces, its roof and its floor. The first one built is the reference surface: the better-defined of the two, usually the roof. Steps 1 to 4 build and check it, step 5 builds the other surface from the seam's thickness, and step 6 limits the pair. The steps are the same for every seam and every evidence stream.
 
 1. **Picks become points.** **Reference Points** puts one point per hole on the roof or floor of the seam, at the height the log gives. The point is the first thing you can look at and question.
-2. **Strings interpolate the surface between the holes.** Before computers a geologist drew cross sections by hand, in coloured pen on paper, from a cutting or a highwall, and those drawings were how geology was conveyed. A control string is that drawing made on the computer. Most are drawn on a vertical section along a line of holes, one section at a time, and the sections together make the surface. A control string is an open line drawn where you know, or have decided, where the surface runs: a roof traced between holes, a subcrop, a fault. Every vertex carries a height. A pick is the stronger evidence: it was measured from the hole's log and downhole geophysics, where most strings are interpreted. A string is only as good as the observation behind it, such as a roof traced across a surveyed surface with its photograph draped on it. Where a string and a pick sit at the same place, the build uses the string's height and reports the pick it overrode, so check every override against the hole: a string should only win where an observation stands behind it. A closed string is the extent: the deposit, or the area being mined. The control strings of one surface live on one layer, and the extent is the one closed string selected with them.
-3. **The reference surface is built through the points and the strings.** **Build Surface** fits a smooth surface through the points and strings, with a height every 5 m in plan, and reports what it cleaned, left out and overrode. It is an exact interpolator: it passes exactly through what it keeps, so the surface is only as good as the points and strings. The build joins small disagreements where strings cross in its own copy, and rings on the strings what it left out or refused. **Clean Strings** helps fix small disagreements in the strings themselves and rings the rest for you to fix by hand.
-4. **The reference surface, roof or floor, is checked in section.** A vertical section along a line of exploration holes shows at once whether the surface passes through each logged interval or rides above or below it. Where it misses, **Save Surface Lines as Strings** keeps the lines the shown surfaces cut on the section as strings on a new layer. Move each line to its own surface's layer, redraw it in the plane of the section to your interpretation, and build again. The same check is how the model is refined: after reconciliation the surface is cut on its sections again, the strings are redrawn where the new evidence disagrees, and the model is built and published again.
+2. **Polylines interpolate the surface between the holes.** Before computers a geologist drew cross sections by hand, in coloured pen on paper, from a cutting or a highwall, and those drawings were how geology was conveyed. A control polyline is that drawing made on the computer. Most are drawn on a vertical section along a line of holes, one section at a time, and the sections together make the surface. A control polyline is an open line drawn where you know, or have decided, where the surface runs: a roof traced between holes, a subcrop, a fault. Every vertex carries a height. A pick is the stronger evidence: it was measured from the hole's log and downhole geophysics, where most polylines are interpreted. A polyline is only as good as the observation behind it, such as a roof traced across a surveyed surface with its photograph draped on it. Where a polyline and a pick sit at the same place, the build uses the polyline's height and reports the pick it overrode, so check every override against the hole: a polyline should only win where an observation stands behind it. A closed polyline is the extent: the deposit, or the area being mined. The control polylines of one surface live on one layer, and the extent is the one closed polyline selected with them.
+3. **The reference surface is built through the points and the polylines.** **Build Surface** fits a smooth surface through the points and polylines, with a height every 5 m in plan, and reports what it cleaned, left out and overrode. It is an exact interpolator: it passes exactly through what it keeps, so the surface is only as good as the points and polylines. The build joins small disagreements where polylines cross in its own copy, and rings on the polylines what it left out or refused. **Clean Polylines** helps fix small disagreements in the polylines themselves and rings the rest for you to fix by hand.
+4. **The reference surface, roof or floor, is checked in section.** A vertical section along a line of exploration holes shows at once whether the surface passes through each logged interval or rides above or below it. Where it misses, **Save Surface Lines as Polylines** keeps the lines the shown surfaces cut on the section as polylines on a new layer. Move each line to its own surface's layer, redraw it in the plane of the section to your interpretation, and build again. The same check is how the model is refined: after reconciliation the surface is cut on its sections again, the polylines are redrawn where the new evidence disagrees, and the model is built and published again.
 5. **The other surface, floor or roof, comes from the thickness.** True thickness is the seam measured square to its bedding. Apparent vertical thickness is the vertical distance from roof to floor at a point in plan. A hole logs the true thickness only where it crosses the seam square on; otherwise it logs more, the apparent thickness along the hole, as the picture below shows. From the reference surface, the other surface follows in five steps:
 
    1. Start from the reference surface, built and checked in steps 1 to 4.
@@ -96,12 +96,12 @@ Modelling turns hole picks into seams in space. A seam is two surfaces, its roof
    ![Four holes through a seam, the length each logs in orange and, where it differs, the true thickness dashed grey; the seam dips 20 degrees and the inclined hole is 20 degrees off vertical: a vertical hole through a seam dipping 20 degrees logs about 6% more, a hole 20 degrees off vertical through a flat seam logs about 6% more, the same hole leaning straight up-dip through the dipping seam crosses it square on and logs the true thickness, and leaning straight down-dip, 40 degrees off square, it logs about 30% more.](images/02-thickness-cases.svg)
 6. **The pair is limited.** **Clip to Surface** trims the roof and floor to a top and a bottom you choose, such as the base of weathering, and closes the solid between them. It makes cut copies and a solid, and the originals stay as they are.
 
-Every step is a judgement, and the pages say which part Incline decides and which part you do. Incline fits the surfaces, measures the thickness and reports what it did. You choose the picks and the reference surface, draw the strings, accept or correct a refusal, and decide when the model is good enough.
+Every step is a judgement, and the pages say which part Incline decides and which part you do. Incline fits the surfaces, measures the thickness and reports what it did. You choose the picks and the reference surface, draw the polylines, accept or correct a refusal, and decide when the model is good enough.
 
-- [Control Strings](control-strings/README.md): what a control string is, drawing strings, cleaning them and draping them on a surface.
-- [String Vertices](string-vertices/README.md): cutting strings where they cross, and working on single vertices and their spacing.
-- [Surfaces](surfaces/README.md): reference points at the holes, and **Build Surface** through the points and strings.
-- [Sections](sections/README.md): surface lines on a section, saving them as strings, editing strings in the plane of the section.
+- [Control Polylines](control-polylines/README.md): what a control polyline is, drawing polylines, cleaning them and draping them on a surface.
+- [Polyline Vertices](polyline-vertices/README.md): cutting polylines where they cross, and working on single vertices and their spacing.
+- [Surfaces](surfaces/README.md): reference points at the holes, and **Build Surface** through the points and polylines.
+- [Sections](sections/README.md): surface lines on a section, saving them as polylines, editing polylines in the plane of the section.
 - [Seam Thickness](thickness/README.md): true thickness at the holes, the seam's second surface, and **Clip to Surface**.
 
 ### Publishing
@@ -114,13 +114,13 @@ Incline has no separate publishing tool. What is published is what the modelling
 
 The operation digs to a sequence or plan made from the published model. The geologist's work here is watching the model meet the ground: mapping the seam roofs, floors and faults exposed in the pit walls and floors, marking where coal ends and waste starts, and noting where the ground disagrees with the model. An exposed wall is the largest and cheapest observation of the deposit there is, and the blasthole pattern drilled through the seam before every shot is the densest drilling the deposit will ever get. So the geologist works with drill and blast and with survey to make sure the right data is collected, in a form that reconciliation and the next refinement of the model can use.
 
-Incline takes this evidence as it takes any other: a blasthole pattern loads as a drill hole set from its collar and interval tables, and a mapped roof or fault trace is drawn as a string in the plane of a section or in plan. There is no tool here that belongs only to this stage.
+Incline takes this evidence as it takes any other: a blasthole pattern loads as a drill hole set from its collar and interval tables, and a mapped roof or fault trace is drawn as a polyline in the plane of a section or in plan. There is no tool here that belongs only to this stage.
 
 ## 6. Measure
 
 Material that is moved is measured: survey pickups of the void, scans of the pit and the stockpiles, tonnes over the weightometers, truck weights, the plant's figures, samples of what was mined. Most of the shape comes from survey: triangulated surfaces (TINs) of the void and the stockpiles, rasters, and point clouds, some with photographs draped over them. These are the other side of the comparison. A measurement is only as good as its base: a stockpile volume means nothing without the ground the pile sits on.
 
-The survey data comes into Incline through the **Import** window, in the open formats it lists: surfaces and strings, rasters as GeoTIFF, and scans as point clouds. The tonnes, plant figures and samples stay in the systems that record them. This manual does not cover tools for this stage.
+The survey data comes into Incline through the **Import** window, in the open formats it lists: surfaces and polylines, rasters as GeoTIFF, and scans as point clouds. The tonnes, plant figures and samples stay in the systems that record them. This manual does not cover tools for this stage.
 
 ## 7. Reconcile
 
@@ -130,11 +130,11 @@ This manual does not yet cover tools for this stage.
 
 ## 8. Refine Model
 
-Refining puts what was learned back into the model. A pick shown to be wrong is corrected, the blastholes and mapped walls join the evidence, control strings are redrawn where the ground disagreed, and the surfaces are built again. The refined model is published, dated, and the cycle starts again.
+Refining puts what was learned back into the model. A pick shown to be wrong is corrected, the blastholes and mapped walls join the evidence, control polylines are redrawn where the ground disagreed, and the surfaces are built again. The refined model is published, dated, and the cycle starts again.
 
 This is the stage that takes the time, and it is where most of the value is. The value comes from the geologist refining what goes on in the next strip to be mined, over the next 12 to 36 months. A wrong digger sequence costs a great deal more than an exploration drill rig.
 
-Within this manual, refining uses the tools already met: the corrections on the [Drill Hole Corrections](drill-hole-corrections/README.md) page, which keep the logged value beside the new one, then [Control Strings](control-strings/README.md), [Surfaces](surfaces/README.md) and [Seam Thickness](thickness/README.md) to rebuild.
+Within this manual, refining uses the tools already met: the corrections on the [Drill Hole Corrections](drill-hole-corrections/README.md) page, which keep the logged value beside the new one, then [Control Polylines](control-polylines/README.md), [Surfaces](surfaces/README.md) and [Seam Thickness](thickness/README.md) to rebuild.
 
 ## 9. Reading order
 
@@ -142,8 +142,8 @@ Read the topic pages in this order. Each page builds on the pages before it.
 
 1. [Drill Holes](drill-holes/README.md): the holes and their working sections, which Surfaces and Seam Thickness read.
 2. [Drill Hole Corrections](drill-hole-corrections/README.md): fixing a wrong pick before anything is built from it.
-3. [Control Strings](control-strings/README.md): strings drawn and cleaned before the first surface is built.
-4. [String Vertices](string-vertices/README.md): the finer string tools, used as the strings need them.
-5. [Surfaces](surfaces/README.md): points at the holes, then a surface through the points and the strings.
-6. [Sections](sections/README.md): where strings are drawn in the plane of a section, and where a built surface is checked against the holes.
+3. [Control Polylines](control-polylines/README.md): polylines drawn and cleaned before the first surface is built.
+4. [Polyline Vertices](polyline-vertices/README.md): the finer polyline tools, used as the polylines need them.
+5. [Surfaces](surfaces/README.md): points at the holes, then a surface through the points and the polylines.
+6. [Sections](sections/README.md): where polylines are drawn in the plane of a section, and where a built surface is checked against the holes.
 7. [Seam Thickness](thickness/README.md): needs a built surface to measure against.

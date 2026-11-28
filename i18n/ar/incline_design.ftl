@@ -59,8 +59,8 @@ ws-menubar-geology-edit = تحرير
 ws-menubar-geology-insert-at-elevation = إدراج نقاط عند منسوب...
 ws-menubar-geology-insert-at-spacing = إضافة النقاط على مسافات...
 ws-menubar-geology-join-split = وصل وتقسيم
-ws-menubar-geology-copy-along-string = نسخ على طول خط
-ws-menubar-geology-carry-on-string = متابعة خط
+ws-menubar-geology-copy-along-string = نسخ على طول خط متعدد
+ws-menubar-geology-carry-on-string = متابعة خط متعدد
 ws-menubar-geology-redraw-run = إعادة رسم بين الرؤوس
 ws-menubar-geology-insert-point = إدراج نقطة
 ws-menubar-geology-fill-segment = ملء مقطع...
@@ -70,13 +70,13 @@ ws-menubar-geology-explode-to-points = تفكيك الخط المتعدد إلى
 ws-menubar-geology-drag-vertex = سحب رأس
 ws-menubar-geology-nudge-rl = تحريك المنسوب...
 ws-menubar-geology-surface-lines = خطوط السطح على المقطع
-ws-menubar-geology-save-surface-lines = حفظ خطوط السطح كخطوط
+ws-menubar-geology-save-surface-lines = حفظ خطوط السطح كخطوط متعددة المقاطع
 ws-menubar-geology-next-vertex = الرأس التالي...
 ws-menubar-geology-remove-last-vertex = إزالة آخر رأس
 ws-menubar-geology-surface = السطح
 ws-menubar-geology-new-layer = طبقة جديدة...
-ws-menubar-geology-thin = تبسيط الخطوط...
-ws-menubar-geology-smooth = تنعيم الخطوط...
+ws-menubar-geology-thin = تبسيط الخطوط المتعددة المقاطع...
+ws-menubar-geology-smooth = تنعيم الخطوط المتعددة المقاطع...
 ws-menubar-geology-smooth-surface = تنعيم السطح...
 ws-menubar-geology-difference-surfaces = الفرق بين السطحين...
 ws-menubar-geology-clean-surface = تنظيف السطح...
@@ -676,9 +676,9 @@ cmd-move-tool-moved-collars = طُبّق الإزاحة ({ $delta }) على { $c
 cmd-move-tool-moved-objects = طُبق مقدار الحركة ({ $delta }) على { $count } كائن
 cmd-move-tool-count-hole-s = { $count } حفرة
 cmd-next-vertex-moved-onto-section = تم نقل { $distance } m إلى المقطع
-cmd-next-vertex-copied-vertices = تم نسخ الرؤوس ({ $count }) على طول الخط
-cmd-string-rework-closed = الخط المغلق ليس له طرف للمتابعة منه
-cmd-string-rework-changed = تغير الخط، اختره مرة أخرى
+cmd-next-vertex-copied-vertices = تم نسخ الرؤوس ({ $count }) على طول الخط المتعدد المقاطع
+cmd-string-rework-closed = الخط المتعدد المقاطع المغلق ليس له طرف للمتابعة منه
+cmd-string-rework-changed = تغير الخط المتعدد المقاطع، اختره مرة أخرى
 cmd-string-rework-dropped = انتهت متابعة الخط أو إعادة الرسم عند تغيير مساحة العمل؛ لم يتم حفظ { $count } من النقاط المرسومة
 cmd-string-rework-redrew =
     أُعيد رسم المقطع: أُزيل { $removed ->
@@ -707,65 +707,65 @@ cmd-string-fill-added =
        *[other] تم ملء المقطع بـ { $count } رأس جديد
     }
 cmd-string-fill-too-many = سيضيف ذلك { $count } رأسًا؛ والحد الأقصى { $most }. استخدم تباعدًا أكبر، أو قسّم المقطع بـ إدراج نقطة واملأ كل جزء
-cmd-string-split-into = تم التقسيم إلى { $count } خطوط
-cmd-string-split-opened = تم فتح الحلقة عند تقاطع الخط معها
-cmd-string-split-no-crossing = لا يوجد تقاطع على هذا الخط
+cmd-string-split-into = تم التقسيم إلى { $count } خطوط متعددة المقاطع
+cmd-string-split-opened = تم فتح الحلقة عند تقاطع الخط المتعدد المقاطع معها
+cmd-string-split-no-crossing = لا يوجد تقاطع على هذا الخط المتعدد المقاطع
 cmd-string-trim-removed = تمت إزالة قطعة بين التقاطعات
-cmd-string-click-missed = لا يوجد خط ظاهر وغير مقفل تحت المؤشر
-cmd-string-click-missed-vertex = لا يوجد رأس لخط ظاهر وغير مقفل تحت المؤشر
+cmd-string-click-missed = لا يوجد خط متعدد ظاهر وغير مقفل تحت المؤشر
+cmd-string-click-missed-vertex = لا يوجد رأس لخط متعدد ظاهر وغير مقفل تحت المؤشر
 cmd-string-click-by-vertex = قريب جدًا من رأس: انقر على المقطع بعيدًا عن طرفيه
-cmd-string-nudge-locked = الرأس الممسوك على خط مخفي أو مقفل، لذا يبقى في مكانه
+cmd-string-nudge-locked = الرأس الممسوك على خط متعدد مخفي أو مقفل، لذا يبقى في مكانه
 cmd-object-edit-edited-kind = تم تعديل { $kind }
 cmd-object-edit-edited-kind-count-vertices = تم تعديل { $kind } ({ $count } رؤوس)
 cmd-object-edit-no-changes-apply = لا توجد تغييرات لتطبيقها
 cmd-object-edit-object-changed-since-editor-opened = تغيّر هذا الكائن منذ فتح المحرر؛ أعد فتحه لتعديل النسخة الحالية
 cmd-object-edit-target-changed = تغيّر الكائن قيد التعديل؛ سيتم تجاهل التعديل
 cmd-object-edit-object-no-longer-exists-document = هذا الكائن لم يعد موجودًا في المستند
-cmd-object-edit-no-strings-reverse = لم يُعكس أي خط محدد
+cmd-object-edit-no-strings-reverse = لم يُعكس أي خط متعدد محدد
 cmd-object-edit-strings-read-same-reversed =
     { $count ->
-        [zero] لم يُترك أي خط كما هو
-        [one] تُرك { $count } خط كما هو: يُقرأ بالشكل نفسه معكوسًا
-        [two] تُرك خطان كما هما: يُقرآن بالشكل نفسه معكوسين
-        [few] تُركت { $count } خطوط كما هي: تُقرأ بالشكل نفسه معكوسة
-        [many] تُرك { $count } خطًا كما هو: يُقرأ بالشكل نفسه معكوسًا
-       *[other] تُرك { $count } خط كما هو: يُقرأ بالشكل نفسه معكوسًا
+        [zero] لم يُترك أي خط متعدد كما هو
+        [one] تُرك { $count } خط متعدد كما هو: يُقرأ بالشكل نفسه معكوسًا
+        [two] تُرك خطان متعددان كما هما: يُقرآن بالشكل نفسه معكوسين
+        [few] تُركت { $count } خطوط متعددة المقاطع كما هي: تُقرأ بالشكل نفسه معكوسة
+        [many] تُرك { $count } خطًا متعددًا كما هو: يُقرأ بالشكل نفسه معكوسًا
+       *[other] تُرك { $count } خط متعدد كما هو: يُقرأ بالشكل نفسه معكوسًا
     }
 cmd-object-edit-reversed-strings =
     { $count ->
-        [zero] لم يُعكس أي خط
-        [one] تم عكس { $count } خط
-        [two] تم عكس خطين
-        [few] تم عكس { $count } خطوط
-        [many] تم عكس { $count } خطًا
-       *[other] تم عكس { $count } خط
+        [zero] لم يُعكس أي خط متعدد
+        [one] تم عكس { $count } خط متعدد
+        [two] تم عكس خطين متعددين
+        [few] تم عكس { $count } خطوط متعددة المقاطع
+        [many] تم عكس { $count } خطًا متعددًا
+       *[other] تم عكس { $count } خط متعدد
     }
 cmd-object-edit-reverse-left-layer-locked =
     { $count ->
-        [zero] لم يُترك أي خط على طبقة مقفلة كما هو
-        [one] تُرك { $count } خط على طبقة مقفلة كما هو
-        [two] تُرك خطان على طبقة مقفلة كما هما
-        [few] تُركت { $count } خطوط على طبقات مقفلة كما هي
-        [many] تُرك { $count } خطًا على طبقة مقفلة كما هو
-       *[other] تُرك { $count } خط على طبقة مقفلة كما هو
+        [zero] لم يُترك أي خط متعدد على طبقة مقفلة كما هو
+        [one] تُرك { $count } خط متعدد على طبقة مقفلة كما هو
+        [two] تُرك خطان متعددان على طبقة مقفلة كما هما
+        [few] تُركت { $count } خطوط متعددة المقاطع على طبقات مقفلة كما هي
+        [many] تُرك { $count } خطًا متعددًا على طبقة مقفلة كما هو
+       *[other] تُرك { $count } خط متعدد على طبقة مقفلة كما هو
     }
 cmd-object-edit-reverse-left-locked =
     { $count ->
-        [zero] لم يُترك أي خط مقفل كما هو
-        [one] تُرك { $count } خط مقفل كما هو
-        [two] تُرك خطان مقفلان كما هما
-        [few] تُركت { $count } خطوط مقفلة كما هي
-        [many] تُرك { $count } خطًا مقفلًا كما هو
-       *[other] تُرك { $count } خط مقفل كما هو
+        [zero] لم يُترك أي خط متعدد مقفل كما هو
+        [one] تُرك { $count } خط متعدد مقفل كما هو
+        [two] تُرك خطان متعددان مقفلان كما هما
+        [few] تُركت { $count } خطوط متعددة المقاطع مقفلة كما هي
+        [many] تُرك { $count } خطًا متعددًا مقفلًا كما هو
+       *[other] تُرك { $count } خط متعدد مقفل كما هو
     }
 cmd-object-edit-reverse-left-hidden =
     { $count ->
-        [zero] لم يُترك أي خط مخفي كما هو
-        [one] تُرك { $count } خط مخفي كما هو
-        [two] تُرك خطان مخفيان كما هما
-        [few] تُركت { $count } خطوط مخفية كما هي
-        [many] تُرك { $count } خطًا مخفيًا كما هو
-       *[other] تُرك { $count } خط مخفي كما هو
+        [zero] لم يُترك أي خط متعدد مخفي كما هو
+        [one] تُرك { $count } خط متعدد مخفي كما هو
+        [two] تُرك خطان متعددان مخفيان كما هما
+        [few] تُركت { $count } خطوط متعددة المقاطع مخفية كما هي
+        [many] تُرك { $count } خطًا متعددًا مخفيًا كما هو
+       *[other] تُرك { $count } خط متعدد مخفي كما هو
     }
 cmd-object-edit-select-single-design-object-edit = اختر كائن تصميم واحدًا للتعديل
 cmd-object-edit-unassigned = غير معيّن
@@ -908,8 +908,8 @@ cmd-prismoid-grid-trim-too-many-cuts = قطع '{ $grid }' على امتداد '{
 cmd-prismoid-grid-changed-while-trimming = تغيّرت شبكة شبه المنشورات '{ $grid }' أثناء قصّها؛ لم تُنشأ منها أي شبكة. قصّها مرة أخرى.
 cmd-prismoid-grid-trim-reaches-none = لا يصل '{ $surface }' إلى أي من شبكات شبه المنشورات المحدّدة؛ لم يُقص شيء.
 cmd-prismoid-grid-trim-subcrop-layer = تكشّف تحت الغطاء لـ { $surface }
-cmd-prismoid-grid-trim-subcrop = خطوط التكشّف تحت الغطاء في الطبقة '{ $layer }': { $roof } حيث يلتقي '{ $surface }' بسقف و{ $floor } حيث يلتقي بقاع
-cmd-prismoid-grid-trim-subcrop-discarded-project-closed = أُهملت خطوط التكشّف تحت الغطاء لـ '{ $surface }': أُغلق المشروع
+cmd-prismoid-grid-trim-subcrop = خطوط متعددة المقاطع للتكشّف تحت الغطاء في الطبقة '{ $layer }': { $roof } حيث يلتقي '{ $surface }' بسقف و{ $floor } حيث يلتقي بقاع
+cmd-prismoid-grid-trim-subcrop-discarded-project-closed = أُهملت الخطوط المتعددة المقاطع للتكشّف تحت الغطاء لـ '{ $surface }': أُغلق المشروع
 cmd-prismoid-grid-making-surface = جارٍ إنشاء سطح من شبكة شبه المنشورات…
 cmd-prismoid-grid-surface-made = تم إنشاء '{ $name }' من شبكة شبه المنشورات '{ $grid }': { $quantity } عند { $nodes } عقدة. لرسم خطوط الكنتور، انتقل إلى مساحة العمل الإنتاج، واختر السطح، ثم شغّل توليد خطوط الكنتور من قائمة شبكة مثلثية هناك
 cmd-prismoid-grid-surface-empty = لا سطح لـ { $quantity } على شبكة شبه المنشورات '{ $grid }': لا توجد أربعة شبه منشورات متجاورة تحمل كلها قيمة
@@ -979,37 +979,37 @@ cmd-raster-undraped = تمت إزالة إسقاط الصور النقطية م�
 cmd-reference-surface-build-surface-failed-error = فشل إنشاء السطح: { $error }
 cmd-reference-surface-building-surface = جارٍ إنشاء السطح…
 cmd-reference-surface-built-surface-name-inside-grid = تم إنشاء السطح { $name } على { $inside } عقدة شبكة داخل النطاق إلى { $vertex_count } عقدة و{ $face_count } وجه، مدى z من { $low } إلى { $high }{ $support }{ $controls }
-cmd-reference-surface-count-control-string-s-entered = ؛ أُدخل { $count } خط تحكم كـ { $points } نقطة{ $crossings }
-cmd-reference-surface-count-other-strings-hidden = خطوط التحكم الأخرى وعددها { $count } مخفية؛ يعيدها إظهار كل المخفي في شريط العرض
+cmd-reference-surface-count-control-string-s-entered = ؛ أُدخل { $count } من الخطوط المتعددة المقاطع الضابطة كـ { $points } نقطة{ $crossings }
+cmd-reference-surface-count-other-strings-hidden = الخطوط المتعددة المقاطع الضابطة الأخرى وعددها { $count } مخفية؛ يعيدها إظهار كل المخفي في شريط العرض
 cmd-unhide-all-count = أُعيد إظهار { $count } كائن مخفي
 cmd-unhide-all-objects-items-count = أُعيد إظهار { $objects } كائن مخفي و{ $items } عنصر
 cmd-unhide-all-nothing-hidden = لا أشياء مخفية في الطبقات المحمّلة
 cmd-reference-surface-count-point-s-inside-extent = { $count } نقطة داخل النطاق؛ يحتاج السطح إلى { $minimum } على الأقل
 cmd-reference-surface-count-point-s-outside-extent = ؛ { $count } نقطة خارج النطاق شكّلته كدعم
 cmd-reference-surface-count-point-s-selected-surface = تم تحديد { $count } نقطة؛ يحتاج السطح إلى { $minimum } على الأقل
-cmd-reference-surface-picks-and-vertices-selected-surface = تم تحديد { $picks } نقطة و{ $vertices } رأس خط تحكم؛ يحتاج السطح إلى { $minimum } على الأقل بينها
-cmd-reference-surface-count-places-stop-build = { $count } موضع في خطوط التحكم يوقف الإنشاء، وكل موضع مُعلَّم بحلقة:
-cmd-reference-surface-cleaned-heading = نظّف إنشاء سطح نسخته الخاصة من خطوط التحكم كما يفعل تنظيف الخطوط ووصل الكل عند الارتفاع الأوسط؛ الخطوط في المشروع لم تتغير:
+cmd-reference-surface-picks-and-vertices-selected-surface = تم تحديد { $picks } نقطة و{ $vertices } رأس من الخطوط المتعددة المقاطع الضابطة؛ يحتاج السطح إلى { $minimum } على الأقل بينها
+cmd-reference-surface-count-places-stop-build = { $count } موضع في الخطوط المتعددة المقاطع الضابطة يوقف الإنشاء، وكل موضع مُعلَّم بحلقة:
+cmd-reference-surface-cleaned-heading = نظّف إنشاء سطح نسخته الخاصة من الخطوط المتعددة المقاطع الضابطة كما يفعل تنظيف الخطوط المتعددة المقاطع ووصل الكل عند الارتفاع الأوسط؛ الخطوط المتعددة المقاطع في المشروع لم تتغير:
 cmd-reference-surface-cleaned-repeats = { $count } موضع دُمجت فيه نقاط مكررة في نقطة واحدة، عند { $places }
 cmd-reference-surface-cleaned-spikes = حُذفت { $count } نتوءات، عند { $places }
-cmd-reference-surface-cleaned-retraces = قُصّت { $count } مقاطع تعود على الخط، عند { $places }
-cmd-reference-surface-cleaned-loops = قُطعت { $count } حلقات يتقاطع فيها الخط مع نفسه، عند { $places }
+cmd-reference-surface-cleaned-retraces = قُصّت { $count } مقاطع تعود على الخط المتعدد المقاطع، عند { $places }
+cmd-reference-surface-cleaned-loops = قُطعت { $count } حلقات يتقاطع فيها الخط المتعدد المقاطع مع نفسه، عند { $places }
 cmd-reference-surface-cleaned-zeros = حُذفت { $count } رؤوس عند z = 0، عند { $places }
 cmd-reference-surface-cleaned-heights = حُذفت { $count } ارتفاعات منفردة بعيدة عن جيرانها، عند { $places }
-cmd-reference-surface-cleaned-shared-cut = قُطعت { $count } مقاطع مشتركة بين خطين من الخط الأقصر، عند { $places }
-cmd-reference-surface-cleaned-removed = أُزيلت من النسخة { $count } خطوط تمتد بمحاذاة خط آخر على كامل طولها، عند { $places }
+cmd-reference-surface-cleaned-shared-cut = قُطعت { $count } مقاطع مشتركة بين خطين متعددين من الخط المتعدد المقاطع الأقصر، عند { $places }
+cmd-reference-surface-cleaned-removed = أُزيلت من النسخة { $count } خطوط متعددة المقاطع تمتد بمحاذاة خط متعدد آخر على كامل طولها، عند { $places }
 cmd-reference-surface-cleaned-joined-small = وُصلت { $count } تقاطعات بفارق { $limit } م أو أقل عند الارتفاع الأوسط، عند { $places }
 cmd-reference-surface-cleaned-joined-on-request = وُصلت { $count } تقاطعات بفارق يزيد على { $low } م وحتى { $high } م عند الارتفاع الأوسط، عند { $places }
-cmd-reference-surface-cleaned-vertex-shared = أُدرجت { $count } رؤوس مشتركة حيث تفترق الخطوط بأكثر من { $limit } م، عند { $places }
-cmd-reference-surface-left-out-count = استُبعد { $count } خط تحكم من هذا الإنشاء، وكل خط مُعلَّم بحلقة ومحدد؛ يُنشأ السطح من البقية:
-cmd-reference-surface-left-out-below = استُبعد الخط { $string }: يقع أسفل { $others } بمقدار { $amount } م عند { $places }
-cmd-reference-surface-left-out-above = استُبعد الخط { $string }: يقع أعلى { $others } بمقدار { $amount } م عند { $places }
-cmd-reference-surface-left-out-above-and-below = استُبعد الخط { $string }: يقع أعلى وأسفل { $others } بمقدار { $amount } م عند { $places }
-cmd-reference-surface-left-out-along = استُبعد الخط { $string }: يمتد بمحاذاة { $others } عند { $places }
+cmd-reference-surface-cleaned-vertex-shared = أُدرجت { $count } رؤوس مشتركة حيث تفترق الخطوط المتعددة المقاطع بأكثر من { $limit } م، عند { $places }
+cmd-reference-surface-left-out-count = استُبعد { $count } من الخطوط المتعددة المقاطع الضابطة من هذا الإنشاء، وكل خط متعدد مُعلَّم بحلقة ومحدد؛ يُنشأ السطح من البقية:
+cmd-reference-surface-left-out-below = استُبعد الخط المتعدد المقاطع { $string }: يقع أسفل { $others } بمقدار { $amount } م عند { $places }
+cmd-reference-surface-left-out-above = استُبعد الخط المتعدد المقاطع { $string }: يقع أعلى { $others } بمقدار { $amount } م عند { $places }
+cmd-reference-surface-left-out-above-and-below = استُبعد الخط المتعدد المقاطع { $string }: يقع أعلى وأسفل { $others } بمقدار { $amount } م عند { $places }
+cmd-reference-surface-left-out-along = استُبعد الخط المتعدد المقاطع { $string }: يمتد بمحاذاة { $others } عند { $places }
 cmd-reference-surface-left-out-range = { $low } إلى { $high }
-cmd-reference-surface-left-out-other-string = الخط { $string }
-cmd-reference-surface-left-out-other-strings = الخطوط { $strings }
-cmd-reference-surface-left-out-too-short = استُبعد الخط { $string }: له أقل من رأسين مختلفين، عند ({ $x }، { $y })
+cmd-reference-surface-left-out-other-string = الخط المتعدد المقاطع { $string }
+cmd-reference-surface-left-out-other-strings = الخطوط المتعددة المقاطع { $strings }
+cmd-reference-surface-left-out-too-short = استُبعد الخط المتعدد المقاطع { $string }: له أقل من رأسين مختلفين، عند ({ $x }، { $y })
 cmd-reference-surface-no-memory-points = لا توجد ذاكرة كافية لنقاط السطح
 cmd-reference-surface-no-memory-outline = لا توجد ذاكرة كافية للمخطط الخارجي
 cmd-reference-surface-no-memory-nodes = لا توجد ذاكرة كافية لعقد السطح
@@ -1025,16 +1025,16 @@ cmd-reference-surface-grid-spans-over-budget = تمتد الشبكة على { $c
 cmd-reference-surface-grid-runs-mismatch = مقاطع الشبكة لا تطابق صفوفها
 cmd-reference-surface-grid-runs-out-of-order = مقاطع الشبكة غير مرتبة في الصف { $row }
 cmd-reference-surface-grid-nodes-over-budget = تحتاج الشبكة إلى { $count } عقدة داخل النطاق، أي أكثر من الحد { $budget }؛ تناسب مسافة { $spacing } م أو أكثر
-cmd-reference-surface-left-out-ends-where-it-starts = استُبعد الخط { $string }: ينتهي حيث يبدأ، عند ({ $x }، { $y })
-cmd-reference-surface-left-out-turns-back = استُبعد الخط { $string }: يرتد عائدًا عند ({ $x }، { $y })
-cmd-reference-surface-left-out-crosses-itself = استُبعد الخط { $string }: يتقاطع مع نفسه عند ({ $x }، { $y })
-cmd-reference-surface-left-out-points-disagree = استُبعد الخط { $string }: نقطتان منه في موضع واحد في المسقط الأفقي تفترقان في الارتفاع بمقدار { $miss } م، عند ({ $x }، { $y })
-cmd-reference-surface-left-out-none-left = استبعاد الخطوط المتعارضة أو المشوهة لن يُبقي أي خط تحكم، لذا لا يُنشأ شيء
-cmd-reference-surface-thinned = أعطت خطوط التحكم نقاطًا أكثر مما يتسع له سطح واحد، لذا خفّف الإنشاء نسخته منها: أُبقيت { $kept } نقطة، عند أطرافها وحيث تتقاطع وعند كل رأس يبعد أكثر من { $tolerance } م عن الخط من دونه في المسقط أو الارتفاع{ $raised }، ووُضعت نقاط على امتدادها كل { $spacing } م؛ استُخدمت { $used } نقطة من ميزانية قدرها { $budget }
+cmd-reference-surface-left-out-ends-where-it-starts = استُبعد الخط المتعدد المقاطع { $string }: ينتهي حيث يبدأ، عند ({ $x }، { $y })
+cmd-reference-surface-left-out-turns-back = استُبعد الخط المتعدد المقاطع { $string }: يرتد عائدًا عند ({ $x }، { $y })
+cmd-reference-surface-left-out-crosses-itself = استُبعد الخط المتعدد المقاطع { $string }: يتقاطع مع نفسه عند ({ $x }، { $y })
+cmd-reference-surface-left-out-points-disagree = استُبعد الخط المتعدد المقاطع { $string }: نقطتان منه في موضع واحد في المسقط الأفقي تفترقان في الارتفاع بمقدار { $miss } م، عند ({ $x }، { $y })
+cmd-reference-surface-left-out-none-left = استبعاد الخطوط المتعددة المقاطع المتعارضة أو المشوهة لن يُبقي أي خط متعدد المقاطع ضابط، لذا لا يُنشأ شيء
+cmd-reference-surface-thinned = أعطت الخطوط المتعددة المقاطع الضابطة نقاطًا أكثر مما يتسع له سطح واحد، لذا خفّف الإنشاء نسخته منها: أُبقيت { $kept } نقطة، عند أطرافها وحيث تتقاطع وعند كل رأس يبعد أكثر من { $tolerance } م عن الخط المتعدد المقاطع من دونه في المسقط أو الارتفاع{ $raised }، ووُضعت نقاط على امتدادها كل { $spacing } م؛ استُخدمت { $used } نقطة من ميزانية قدرها { $budget }
 cmd-reference-surface-thinned-raised = (رُفع من { $first } م، إذ لن يتسع أقل من ذلك)
-cmd-reference-surface-thin-refused = لا تتسع خطوط التحكم لميزانية { $budget } نقطة لسطح واحد: حتى مع إبقاء أطرافها وتقاطعاتها والرؤوس التي تبعد أكثر من { $tolerance } م عن الخط من دونها فقط، تبلغ { $kept } نقطة، و{ $total } مع { $picks } نقطة مختارة؛ لا يُنشأ شيء
-cmd-reference-surface-picks-over-budget = نقاط الاختيار المعطاة ({ $picks })، محسوبةً قبل دمج المكرر منها، لا تترك لخطوط التحكم مكانًا في ميزانية { $budget } نقطة لسطح واحد؛ لا يُنشأ شيء
-cmd-reference-surface-count-refused-strings-selected = خطوط التحكم المرفوضة وعددها { $count } محددة الآن
+cmd-reference-surface-thin-refused = لا تتسع الخطوط المتعددة المقاطع الضابطة لميزانية { $budget } نقطة لسطح واحد: حتى مع إبقاء أطرافها وتقاطعاتها والرؤوس التي تبعد أكثر من { $tolerance } م عن الخط المتعدد المقاطع من دونها فقط، تبلغ { $kept } نقطة، و{ $total } مع { $picks } نقطة مختارة؛ لا يُنشأ شيء
+cmd-reference-surface-picks-over-budget = نقاط الاختيار المعطاة ({ $picks })، محسوبةً قبل دمج المكرر منها، لا تترك للخطوط المتعددة المقاطع الضابطة مكانًا في ميزانية { $budget } نقطة لسطح واحد؛ لا يُنشأ شيء
+cmd-reference-surface-count-refused-strings-selected = الخطوط المتعددة المقاطع الضابطة المرفوضة وعددها { $count } محددة الآن
 cmd-reference-surface-meeting-count-crossing-s = يلتقيان عند { $count } تقاطع
 cmd-reference-surface-and-more = ، … و{ $more } أخرى
 cmd-reference-surface-no-mask-selected-surface-outline = لم يُحدد قناع؛ السطح مقصوص إلى محيط النقاط زائد { $buffer } م
@@ -1042,9 +1042,9 @@ cmd-reference-surface-no-part-surface-falls-inside = لا يقع أي جزء م�
 cmd-reference-surface-open-project-before-building-surface = افتح مشروعًا قبل إنشاء سطح
 cmd-reference-surface-selected-point-has-non-finite = إحدى النقاط المحددة لها إحداثيات غير محدودة
 cmd-reference-surface-selected-points-span-count-layers = تمتد النقاط المحددة عبر { $count } طبقات؛ يوضع السطح تحت { $section }
-cmd-reference-surface-control-string-index-has-two = يحتوي خط التحكم { $index } على رأسين ضمن { $distance } م من ({ $x }، { $y }) في المسقط الأفقي بارتفاعين مختلفين
+cmd-reference-surface-control-string-index-has-two = يحتوي الخط المتعدد المقاطع الضابط { $index } على رأسين ضمن { $distance } م من ({ $x }، { $y }) في المسقط الأفقي بارتفاعين مختلفين
 cmd-reference-surface-control-strings-b-cross-near = تتقاطع خطوط التحكم المتعددة { $a } و{ $b } مع ضوابط أخرى في نطاق { $distance } م من ({ $x }, { $y }) في المسقط، عند { $za } م و{ $zb } م: الفرق في الارتفاع أكبر من أن يُعدّ نقطة واحدة
-cmd-reference-surface-run-record-used-point = سجل التشغيل: استُخدمت { $used } نقطة من { $picks } نقطة مختارة، ودُمجت { $merged }، وتُركت { $left_out } تحت خطوط التحكم ({ $overridden } بارتفاع آخر)؛ { $method }، تباعد { $spacing } م؛ بواسطة { $author } في { $date }
+cmd-reference-surface-run-record-used-point = سجل التشغيل: استُخدمت { $used } نقطة من { $picks } نقطة مختارة، ودُمجت { $merged }، وتُركت { $left_out } تحت الخطوط المتعددة المقاطع الضابطة ({ $overridden } بارتفاع آخر)؛ { $method }، تباعد { $spacing } م؛ بواسطة { $author } في { $date }
 cmd-reference-surface-count-pair-s-points-closer = { $count } زوج من النقاط أقرب من { $spacing } م في المسقط الأفقي أشد انحدارًا من { $degrees } درجة؛ لا تستطيع الشبكة اتباعها دون تموجات:
 cmd-reference-surface-steep-pair = ({ $ax }، { $ay }، { $az }) و({ $bx }، { $by }، { $bz }): تبعد { $distance } م، وفرق الارتفاع { $rise } م، والانحدار { $slope } درجة
 cmd-reference-surface-surface-could-not-cut = تعذر قص السطح على طول النطاق قرب ({ $x }، { $y })
@@ -1067,55 +1067,55 @@ cmd-strat-import-filled-groups = مُلئ عمود الطبقات لـ { $field 
 cmd-string-clean-and = و
 cmd-string-clean-checks-pass = فحوص إنشاء سطح تنجح على الطبقة { $layer }
 cmd-string-clean-checks-pass-joined = فحوص إنشاء سطح تنجح على الطبقة { $layer } بعد أن يصل { $joins } تقاطعًا لا يزيد بُعدها على { $limit } م في نسخته الخاصة
-cmd-string-clean-build-would-leave-out = سيستبعد إنشاء سطح الخطوط { $strings } من الطبقة { $layer } وينشئ من البقية
+cmd-string-clean-build-would-leave-out = سيستبعد إنشاء سطح الخطوط المتعددة المقاطع { $strings } من الطبقة { $layer } وينشئ من البقية
 cmd-string-clean-checks-refuse = ما زالت فحوص إنشاء سطح ترفض الطبقة { $layer }: { $count } موضع مُعلَّم بحلقة
 cmd-string-clean-checks-refuse-joined = ما زالت فحوص إنشاء سطح ترفض الطبقة { $layer } بعد أن يصل { $joins } تقاطعًا لا يزيد بُعدها على { $limit } م في نسخته الخاصة: { $count } موضع مُعلَّم بحلقة
-cmd-string-clean-clean-strings = تنظيف الخطوط
-cmd-string-clean-clean-this-string = تنظيف هذا الخط
-cmd-string-clean-cleaning-strings = جارٍ تنظيف الخطوط…
-cmd-string-clean-hand-along = للإصلاح يدويًا: الخطوط { $strings } تمتد بمحاذاة بعضها عند ({ $x }، { $y })
-cmd-string-clean-hand-build-refuses = للإصلاح يدويًا: ما زال إنشاء سطح يرفض الخطوط التي لم يُذكر شيء منها أعلاه: { $refusal }
-cmd-string-clean-hand-crosses-itself = للإصلاح يدويًا: الخط { $string } يتقاطع مع نفسه عند ({ $x }، { $y })
-cmd-string-clean-hand-crossing = للإصلاح يدويًا: الخطوط { $strings } تفترق بمقدار { $miss } م عند ({ $x }، { $y })
-cmd-string-clean-hand-ends-where-it-starts = للإصلاح يدويًا: الخط { $string } ينتهي حيث يبدأ عند ({ $x }، { $y })
-cmd-string-clean-hand-near-miss = للإصلاح يدويًا: الخطوط { $strings } تمر قريبة دون أن تلتقي، بفارق { $miss } م، عند ({ $x }، { $y })
-cmd-string-clean-hand-points-disagree = للإصلاح يدويًا: للخط { $string } نقطتان في موضع واحد في المسقط الأفقي، تفترقان { $miss } م في الارتفاع، عند ({ $x }، { $y })
-cmd-string-clean-hand-too-short = للإصلاح يدويًا: للخط { $string } أقل من رأسين مختلفين، عند ({ $x }، { $y })
-cmd-string-clean-hand-turns-back = للإصلاح يدويًا: الخط { $string } يرتد عائدًا عند ({ $x }، { $y })
-cmd-string-clean-height-dropped = الخط { $string }: حُذف ارتفاع يبعد { $offset } م عن جيرانه عند ({ $x }، { $y }، { $z })
+cmd-string-clean-clean-strings = تنظيف الخطوط المتعددة المقاطع
+cmd-string-clean-clean-this-string = تنظيف هذا الخط المتعدد المقاطع
+cmd-string-clean-cleaning-strings = جارٍ تنظيف الخطوط المتعددة المقاطع…
+cmd-string-clean-hand-along = للإصلاح يدويًا: الخطوط المتعددة المقاطع { $strings } تمتد بمحاذاة بعضها عند ({ $x }، { $y })
+cmd-string-clean-hand-build-refuses = للإصلاح يدويًا: ما زال إنشاء سطح يرفض الخطوط المتعددة المقاطع التي لم يُذكر شيء منها أعلاه: { $refusal }
+cmd-string-clean-hand-crosses-itself = للإصلاح يدويًا: الخط المتعدد المقاطع { $string } يتقاطع مع نفسه عند ({ $x }، { $y })
+cmd-string-clean-hand-crossing = للإصلاح يدويًا: الخطوط المتعددة المقاطع { $strings } تفترق بمقدار { $miss } م عند ({ $x }، { $y })
+cmd-string-clean-hand-ends-where-it-starts = للإصلاح يدويًا: الخط المتعدد المقاطع { $string } ينتهي حيث يبدأ عند ({ $x }، { $y })
+cmd-string-clean-hand-near-miss = للإصلاح يدويًا: الخطوط المتعددة المقاطع { $strings } تمر قريبة دون أن تلتقي، بفارق { $miss } م، عند ({ $x }، { $y })
+cmd-string-clean-hand-points-disagree = للإصلاح يدويًا: للخط المتعدد المقاطع { $string } نقطتان في موضع واحد في المسقط الأفقي، تفترقان { $miss } م في الارتفاع، عند ({ $x }، { $y })
+cmd-string-clean-hand-too-short = للإصلاح يدويًا: للخط المتعدد المقاطع { $string } أقل من رأسين مختلفين، عند ({ $x }، { $y })
+cmd-string-clean-hand-turns-back = للإصلاح يدويًا: الخط المتعدد المقاطع { $string } يرتد عائدًا عند ({ $x }، { $y })
+cmd-string-clean-height-dropped = الخط المتعدد المقاطع { $string }: حُذف ارتفاع يبعد { $offset } م عن جيرانه عند ({ $x }، { $y }، { $z })
 cmd-string-clean-join-all-at-halfway = وصل الكل عند الارتفاع الأوسط
 cmd-string-clean-clear-rings = مسح الحلقات
-cmd-string-clean-join-all-crossing = لوصل الكل عند الارتفاع الأوسط: الخطوط { $strings } تفترق بمقدار { $miss } م عند ({ $x }، { $y })
+cmd-string-clean-join-all-crossing = لوصل الكل عند الارتفاع الأوسط: الخطوط المتعددة المقاطع { $strings } تفترق بمقدار { $miss } م عند ({ $x }، { $y })
 cmd-string-clean-join-here-at-halfway = وصل هنا عند الارتفاع الأوسط
-cmd-string-clean-join-strings-here-at-halfway = وصل الخطوط { $strings } هنا عند الارتفاع الأوسط
-cmd-string-clean-joining-strings = جارٍ وصل الخطوط عند الارتفاع الأوسط…
-cmd-string-clean-joined = الخطوط { $strings }: وُصلت عند الارتفاع الأوسط { $z } عند ({ $x }، { $y })، وكانت تفترق بمقدار { $miss } م
-cmd-string-clean-layer = الطبقة { $layer }: { $strings } خط
-cmd-string-clean-left-hidden-locked = استُبعد { $count } خط محدد: مخفي أو مقفل
-cmd-string-clean-left-arcs = تُرك الخط { $string } كما رُسم: فيه أقواس
-cmd-string-clean-left-not-finite = تُرك الخط { $string } كما رُسم: فيه إحداثيات غير منتهية
-cmd-string-clean-loop-cut = الخط { $string }: قُطعت حلقة من { $count } رؤوس حيث يتقاطع مع نفسه، عند ({ $x }، { $y }، { $z })
-cmd-string-clean-no-strings-hidden-locked = لا يمكن تنظيف أي خط محدد (مخفي أو مقفل)
-cmd-string-clean-run-refused-locked = تم قفل خط أو إخفاؤه أثناء التشغيل، لذلك لم يتغير شيء
-cmd-string-clean-nothing-to-clean = لا شيء للتنظيف في الخطوط المحددة
+cmd-string-clean-join-strings-here-at-halfway = وصل الخطوط المتعددة المقاطع { $strings } هنا عند الارتفاع الأوسط
+cmd-string-clean-joining-strings = جارٍ وصل الخطوط المتعددة المقاطع عند الارتفاع الأوسط…
+cmd-string-clean-joined = الخطوط المتعددة المقاطع { $strings }: وُصلت عند الارتفاع الأوسط { $z } عند ({ $x }، { $y })، وكانت تفترق بمقدار { $miss } م
+cmd-string-clean-layer = الطبقة { $layer }: { $strings } خط متعدد
+cmd-string-clean-left-hidden-locked = استُبعد { $count } خط متعدد محدد: مخفي أو مقفل
+cmd-string-clean-left-arcs = تُرك الخط المتعدد المقاطع { $string } كما رُسم: فيه أقواس
+cmd-string-clean-left-not-finite = تُرك الخط المتعدد المقاطع { $string } كما رُسم: فيه إحداثيات غير منتهية
+cmd-string-clean-loop-cut = الخط المتعدد المقاطع { $string }: قُطعت حلقة من { $count } رؤوس حيث يتقاطع مع نفسه، عند ({ $x }، { $y }، { $z })
+cmd-string-clean-no-strings-hidden-locked = لا يمكن تنظيف أي خط متعدد محدد (مخفي أو مقفل)
+cmd-string-clean-run-refused-locked = تم قفل خط متعدد أو إخفاؤه أثناء التشغيل، لذلك لم يتغير شيء
+cmd-string-clean-nothing-to-clean = لا شيء للتنظيف في الخطوط المتعددة المقاطع المحددة
 cmd-string-clean-nothing-to-clean-pass = لا شيء للتنظيف: فحوص إنشاء سطح تنجح على الطبقات { $layers }
-cmd-string-clean-nothing-to-clean-pass-string = لا شيء للتنظيف: فحوص إنشاء سطح تنجح على الخط { $string } من الطبقة { $layer }
-cmd-string-clean-odd-above-every = الخط { $string } يقع أعلى من كل خط يقطعه بمقدار { $low } إلى { $high } م ({ $count } من { $total } تقاطعات)
-cmd-string-clean-odd-above-misses = الخط { $string } يقع أعلى من كل خط يفترق عنه بأكثر من { $limit } م بمقدار { $low } إلى { $high } م ({ $count } من { $total } تقاطعات)
-cmd-string-clean-odd-below-every = الخط { $string } يقع أسفل كل خط يقطعه بمقدار { $low } إلى { $high } م ({ $count } من { $total } تقاطعات)
-cmd-string-clean-odd-below-misses = الخط { $string } يقع أسفل كل خط يفترق عنه بأكثر من { $limit } م بمقدار { $low } إلى { $high } م ({ $count } من { $total } تقاطعات)
-cmd-string-clean-removed = الخط { $string }: أُزيل، فقد امتد بمحاذاة الخط { $kept } على كامل طوله
-cmd-string-clean-repeats-merged = الخط { $string }: دُمجت { $count } نقاط مكررة في نقطة واحدة عند ({ $x }، { $y }، { $z })
-cmd-string-clean-retrace-dropped = الخط { $string }: قُصّت { $count } رؤوس كانت تعود على الخط، عند ({ $x }، { $y }، { $z })
-cmd-string-clean-ring-title = الخطوط { $strings }
-cmd-string-clean-ring-title-miss = الخطوط { $strings }، بفارق { $miss } م
-cmd-string-clean-rings = الخطوط ذات الحلقات
+cmd-string-clean-nothing-to-clean-pass-string = لا شيء للتنظيف: فحوص إنشاء سطح تنجح على الخط المتعدد المقاطع { $string } من الطبقة { $layer }
+cmd-string-clean-odd-above-every = الخط المتعدد المقاطع { $string } يقع أعلى من كل خط متعدد يقطعه بمقدار { $low } إلى { $high } م ({ $count } من { $total } تقاطعات)
+cmd-string-clean-odd-above-misses = الخط المتعدد المقاطع { $string } يقع أعلى من كل خط متعدد يفترق عنه بأكثر من { $limit } م بمقدار { $low } إلى { $high } م ({ $count } من { $total } تقاطعات)
+cmd-string-clean-odd-below-every = الخط المتعدد المقاطع { $string } يقع أسفل كل خط متعدد يقطعه بمقدار { $low } إلى { $high } م ({ $count } من { $total } تقاطعات)
+cmd-string-clean-odd-below-misses = الخط المتعدد المقاطع { $string } يقع أسفل كل خط متعدد يفترق عنه بأكثر من { $limit } م بمقدار { $low } إلى { $high } م ({ $count } من { $total } تقاطعات)
+cmd-string-clean-removed = الخط المتعدد المقاطع { $string }: أُزيل، فقد امتد بمحاذاة الخط المتعدد المقاطع { $kept } على كامل طوله
+cmd-string-clean-repeats-merged = الخط المتعدد المقاطع { $string }: دُمجت { $count } نقاط مكررة في نقطة واحدة عند ({ $x }، { $y }، { $z })
+cmd-string-clean-retrace-dropped = الخط المتعدد المقاطع { $string }: قُصّت { $count } رؤوس كانت تعود على الخط المتعدد المقاطع، عند ({ $x }، { $y }، { $z })
+cmd-string-clean-ring-title = الخطوط المتعددة المقاطع { $strings }
+cmd-string-clean-ring-title-miss = الخطوط المتعددة المقاطع { $strings }، بفارق { $miss } م
+cmd-string-clean-rings = الخطوط المتعددة المقاطع ذات الحلقات
 cmd-string-clean-run-finished = { $label }: اكتمل، { $edits } تعديل، { $rings } موضع مُعلَّم بحلقة
-cmd-string-clean-run-started = { $label }: { $strings } خط على { $layers } طبقة
-cmd-string-clean-shared-cut = الخط { $string }: قُطع { $length } م كان يشترك فيها مع الخط { $kept }، عند ({ $x }، { $y }، { $z })
-cmd-string-clean-spike-dropped = الخط { $string }: حُذف النتوء عند ({ $x }، { $y }، { $z })
-cmd-string-clean-vertex-shared = الخطوط { $strings }: أُدرج رأس مشترك عند ({ $x }، { $y })، وهي تفترق بمقدار { $miss } م
-cmd-string-clean-zero-dropped = الخط { $string }: حُذف رأس عند z = 0 عند ({ $x }، { $y })
+cmd-string-clean-run-started = { $label }: { $strings } خط متعدد على { $layers } طبقة
+cmd-string-clean-shared-cut = الخط المتعدد المقاطع { $string }: قُطع { $length } م كان يشترك فيها مع الخط المتعدد المقاطع { $kept }، عند ({ $x }، { $y }، { $z })
+cmd-string-clean-spike-dropped = الخط المتعدد المقاطع { $string }: حُذف النتوء عند ({ $x }، { $y }، { $z })
+cmd-string-clean-vertex-shared = الخطوط المتعددة المقاطع { $strings }: أُدرج رأس مشترك عند ({ $x }، { $y })، وهي تفترق بمقدار { $miss } م
+cmd-string-clean-zero-dropped = الخط المتعدد المقاطع { $string }: حُذف رأس عند z = 0 عند ({ $x }، { $y })
 cmd-selection-duplicate-selection = تكرار التحديد
 cmd-selection-duplicated-count-object-s = تم تكرار { $count } كائن
 cmd-seam-surface-clash = { $first } ({ $first_thickness } م) و { $second } ({ $second_thickness } م)
@@ -1171,15 +1171,15 @@ cmd-slice-reset-section-view-fit-extents = إعادة تعيين عرض المق
 cmd-slice-save-surface-lines-off = فعّل خطوط السطح على المقطع مع عرض مقطع قبل حفظها
 cmd-slice-surface-lines-still-preparing = لا تزال خطوط السطح قيد الإعداد؛ احفظها بعد رسمها
 cmd-slice-indexing-surfaces-section-lines = جارٍ فهرسة الأسطح لخطوط المقطع…
-cmd-slice-saved-surface-lines = تم حفظ { $count } خط من { $surfaces } سطح في { $layer }
+cmd-slice-saved-surface-lines = تم حفظ { $count } خط متعدد من { $surfaces } سطح في { $layer }
 cmd-slice-section-lines-layer = خطوط المقطع
 cmd-slice-set-section-grid-enabled = تفعيل شبكة المقطع = { $enabled }
 cmd-slice-set-surface-lines = تفعيل خطوط السطح على المقطع = { $enabled }
-cmd-smooth-count-corners = { $corners } زاوية في { $count } خط
+cmd-smooth-count-corners = { $corners } زاوية في { $count } خط متعدد
 cmd-smooth-nothing-changed = لا توجد زاوية للتدوير؛ لم يتم التنعيم
-cmd-smooth-select-strings = اختر خطا واحدا أو أكثر مرئيا وغير مقفل قبل التنعيم
-cmd-smooth-smooth-strings = تنعيم الخطوط
-cmd-smooth-smoothed-count = تم تنعيم { $count } خط، وتدوير { $corners } زاوية
+cmd-smooth-select-strings = اختر خطًا متعددًا واحدًا أو أكثر مرئيًا وغير مقفل قبل التنعيم
+cmd-smooth-smooth-strings = تنعيم الخطوط المتعددة المقاطع
+cmd-smooth-smoothed-count = تم تنعيم { $count } خط متعدد، وتدوير { $corners } زاوية
 cmd-clean-surface-cleaned = تم تنظيف السطح «{ $surface }»: لُحمت { $welded } نقطة، وأُسقط { $collapsed } وجه منهار، وإصلاح الطيات أو الشقوق: { $repaired ->
     [yes] نعم
    *[no] لا
@@ -1196,7 +1196,7 @@ cmd-smooth-surface-smoothed = تم تنعيم السطح «{ $surface }» في {
 cmd-difference-surface-made = أُنشئ ارتفاع «{ $upper }» فوق «{ $lower }» كسطح: السماكة من { $min } إلى { $max } م
 cmd-difference-surface-making = جارٍ إيجاد الفرق بين الأسطح…
 cmd-smooth-surface-smoothing = جارٍ تنعيم السطح…
-cmd-smooth-tolerance-must-be-positive = يتطلب تنعيم الخطوط تسامحا أكبر من صفر
+cmd-smooth-tolerance-must-be-positive = يتطلب تنعيم الخطوط المتعددة المقاطع تسامحا أكبر من صفر
 cmd-split-created-2-open-polylines = تم إنشاء خطين متعددين مفتوحين
 cmd-split-line = تقسيم الخط
 cmd-split-points-needs-interior-vertex = التقسيم عند النقاط: اختر رأسًا داخليًا للخط المفتوح
@@ -1204,7 +1204,7 @@ cmd-split-polyline-into-two = قُسّم الخط المتعدد المصدر إ
 cmd-text-edit-finished = انتهى تحرير نص الكائن { $object_id }
 cmd-text-updated = تم تحديث النص على الكائن { $object_id }
 cmd-thin-nothing-removed = لا يوجد رأس ضمن { $tolerance } m؛ لم يتم التبسيط
-cmd-thin-thin-strings = تبسيط الخطوط
+cmd-thin-thin-strings = تبسيط الخطوط المتعددة المقاطع
 cmd-thin-count-removed =
     { $removed ->
         [zero] لا رؤوس
@@ -1214,21 +1214,21 @@ cmd-thin-count-removed =
         [many] { $removed } رأسًا
        *[other] { $removed } رأس
     } من { $count ->
-        [zero] لا خطوط
-        [one] خط واحد
-        [two] خطين
-        [few] { $count } خطوط
-        [many] { $count } خطًا
-       *[other] { $count } خط
+        [zero] لا خطوط متعددة المقاطع
+        [one] خط متعدد واحد
+        [two] خطين متعددين
+        [few] { $count } خطوط متعددة المقاطع
+        [many] { $count } خطًا متعددًا
+       *[other] { $count } خط متعدد
     }
 cmd-thin-thinned-count =
     تم تبسيط { $count ->
-        [zero] لا خطوط
-        [one] خط واحد
-        [two] خطين
-        [few] { $count } خطوط
-        [many] { $count } خطًا
-       *[other] { $count } خط
+        [zero] لا خطوط متعددة المقاطع
+        [one] خط متعدد واحد
+        [two] خطين متعددين
+        [few] { $count } خطوط متعددة المقاطع
+        [many] { $count } خطًا متعددًا
+       *[other] { $count } خط متعدد
     }، وإزالة { $removed ->
         [zero] لا رؤوس
         [one] رأس واحد
@@ -1772,7 +1772,7 @@ edit-absolute-rl = RL المطلق
 edit-action = الإجراءات
 edit-angle = زاوية
 edit-delete-vertex-number = حذف الرأس { $number }
-edit-delete-string-vertex-number = حذف الرأس { $number } من الخط { $string }
+edit-delete-string-vertex-number = حذف الرأس { $number } من الخط المتعدد المقاطع { $string }
 edit-dip-help = الزاوية من الأفقي، والسالب إلى الأسفل: ‎-90 حفرة عمودية.
 edit-app-web-not-recommended-production = لا يُنصح باستخدام { $app } Web للإنتاج. استخدمه للعرض التجريبي فقط.
 edit-application = التطبيق
@@ -1844,10 +1844,10 @@ edit-fill-segment-spacing = التباعد
 edit-fill-segment-spacing-help = أكبر مسافة بين الرؤوس الجديدة، بالأمتار، تُقاس في ثلاثة أبعاد. يُقسَّم المقطع إلى أجزاء متساوية.
 edit-next-vertex-add = إضافة رأس
 edit-next-vertex-blocked-not-ready = افتح مشروعا واخرج من وضع الطيران لإضافة رأس
-edit-next-vertex-blocked-finish-dialog = أنهِ الخط أو ألغه أولا
+edit-next-vertex-blocked-finish-dialog = أنهِ الخط المتعدد المقاطع أو ألغه أولا
 edit-next-vertex-blocked-no-layer = اختر طبقة نشطة مرئية أولا
-edit-next-vertex-blocked-picking = اختر الخط المراد متابعته أو إعادة رسمه أولا
-edit-next-vertex-blocked-no-start = أضف الرأس الأول للخط أولا
+edit-next-vertex-blocked-picking = اختر الخط المتعدد المقاطع المراد متابعته أو إعادة رسمه أولا
+edit-next-vertex-blocked-no-start = أضف الرأس الأول للخط المتعدد المقاطع أولا
 edit-next-vertex-blocked-not-finite = النقطة ليست رقما
 edit-next-vertex-blocked-on-last = آخر رأس موجود بالفعل في هذا الموضع
 edit-next-vertex-axis-help = موضع الرأس التالي على { $axis }، بالأمتار.
@@ -1884,21 +1884,21 @@ edit-selected-start-end-point-moves = تتحرك نقطة البداية أو ا
 edit-set-axis = تعيين { $axis }
 edit-shortest = الأقصر
 edit-show-vertex-number-in-table = إظهار الرأس { $number } في الجدول
-edit-show-string-vertex-number-in-table = إظهار الرأس { $number } من الخط { $string } في الجدول
+edit-show-string-vertex-number-in-table = إظهار الرأس { $number } من الخط المتعدد المقاطع { $string } في الجدول
 edit-slope-angle-offset-positive-negative = زاوية ميل الإزاحة. تنقل الزوايا الموجبة والسالبة النسخة فوق المصدر أو تحته أثناء تحركها جانبيًا.
-edit-smooth-strings = تنعيم الخطوط
+edit-smooth-strings = تنعيم الخطوط المتعددة المقاطع
 edit-smooth-tolerance = التسامح
-edit-smooth-tolerance-help = أقصى مسافة يجوز أن يبعدها الخط المنعّم عن الأصلي، مقاسة في 3D. تبقى نهايات الخطوط المفتوحة والأقواس في مكانها.
+edit-smooth-tolerance-help = أقصى مسافة يجوز أن يبعدها الخط المتعدد المقاطع المنعّم عن الأصلي، مقاسة في 3D. تبقى نهايات الخطوط المتعددة المقاطع المفتوحة والأقواس في مكانها.
 edit-smooth-polylines-help = الخطوط المتعددة المقاطع التي تُنعَّم. يحددها «اختيار» في منفذ العرض.
 edit-spacing = المسافة
-edit-spacing-help = أكبر مسافة بين الرؤوس، على امتداد الخط
+edit-spacing-help = أكبر مسافة بين الرؤوس، على امتداد الخط المتعدد المقاطع
 edit-speed = السرعة
 edit-start = البداية
 edit-stop-generated-offset-where-its = أوقف الإزاحة الناتجة حيث يلتقي مسارها أولاً بشبكة مثلثية مرئية.
 edit-target-rl = المنسوب المستهدف
-edit-thin-strings = تبسيط الخطوط
+edit-thin-strings = تبسيط الخطوط المتعددة المقاطع
 edit-thin-tolerance = التسامح
-edit-thin-tolerance-help = يُزال الرأس إذا بقي الخط بدونه ضمن هذه المسافة منه، مقاسة في 3D.
+edit-thin-tolerance-help = يُزال الرأس إذا بقي الخط المتعدد المقاطع بدونه ضمن هذه المسافة منه، مقاسة في 3D.
 edit-thin-vertex-count = الرؤوس: { $before } حاليا، { $after } بعد
 edit-thin-polylines-help = الخطوط المتعددة المقاطع التي تُبسَّط. يحددها «اختيار» في منفذ العرض.
 edit-type = النوع
@@ -2242,9 +2242,9 @@ object-edit-move-up = نقل لأعلى
 object-edit-object-has-no-arc-segments = لا تحتوي هذا الكائن على أجزاء قوس.
 object-edit-object-has-single-position = لهذا الكائن موضع واحد فقط.
 object-edit-object-needs-least-required-vertices = يحتاج هذا الكائن إلى { $required } رؤوس على الأقل
-object-edit-ring-vertex-gone = لم تعد هذه الرأس على الخط
-object-edit-ring-string-locked = هذا الخط مقفل، لذا لا يمكن حذف رأسه
-object-edit-ring-string-hidden = هذا الخط مخفي، لذا لا يمكن حذف رأسه
+object-edit-ring-vertex-gone = لم تعد هذه الرأس على الخط المتعدد المقاطع
+object-edit-ring-string-locked = هذا الخط المتعدد المقاطع مقفل، لذا لا يمكن حذف رأسه
+object-edit-ring-string-hidden = هذا الخط المتعدد المقاطع مخفي، لذا لا يمكن حذف رأسه
 object-edit-one-more-properties-not-valid = خاصية واحدة أو أكثر ليست رقمًا صالحًا
 object-edit-perimeter-area = المحيط { $length } م، المساحة { $area } م²
 object-edit-reverse = عكس
@@ -2514,7 +2514,7 @@ state-finish-open-polyline = إنهاء الخط المتعدد المفتوح
 state-fit-extents = ملاءمة للحدود
 state-fix-release-centre-both-views = تثبيت أو تحرير المركز الذي يدور حوله كلا العرضين
 state-show-hide-section-surface-lines = إظهار خطوط السطح على المقطع أو إخفاؤها
-state-save-section-surface-lines-as-strings = حفظ خطوط سطح المقطع كخطوط
+state-save-section-surface-lines-as-strings = حفظ خطوط سطح المقطع كخطوط متعددة المقاطع
 state-generate-contours = توليد خطوط كنتور
 state-hidden = مخفي
 state-import-drillholes = استيراد ثقوب الحفر
@@ -2525,9 +2525,9 @@ state-import-raster = استيراد بيانات نقطية
 state-import-triangulation = استيراد شبكة مثلثية
 state-insert-intersection-points = إضافة نقاط التقاطع
 state-insert-points-elevation = إضافة النقاط عند الارتفاع
-state-thin-strings = تبسيط الخطوط
+state-thin-strings = تبسيط الخطوط المتعددة المقاطع
 state-insert-points-spacing = إضافة النقاط على مسافات
-state-smooth-strings = تنعيم الخطوط
+state-smooth-strings = تنعيم الخطوط المتعددة المقاطع
 state-keep-inside = الإبقاء في الداخل
 state-keep-outside = الإبقاء في الخارج
 state-kriged-block-model = نموذج كتل مقدّر بكريغنغ
@@ -2764,10 +2764,10 @@ toolbars-explode-polyline-lines = تفكيك الخط المتعدد إلى خط
 toolbars-insert-points-crossings = إدراج نقاط عند التقاطعات
 toolbars-measure-distance = قياس المسافة
 toolbars-new-layer = طبقة جديدة
-toolbars-reverse-strings = عكس اتجاه الخط
+toolbars-reverse-strings = عكس اتجاه الخط المتعدد المقاطع
 toolbars-split-polyline-points = تقسيم الخط المتعدد عند النقاط
 toolbars-strike-dip = الاتجاه والميل
-toolbars-thin-strings = تبسيط الخطوط
+toolbars-thin-strings = تبسيط الخطوط المتعددة المقاطع
 toolbars-tool-not-available-section-view = { $tool } - غير متاحة في عرض المقطع
 
 ## Tri strings
@@ -3006,14 +3006,14 @@ ui-click-circle-centre = انقر على مركز الدائرة
 ui-click-closed-polyline-use-blast = انقر خطًا متعددًا مغلقًا لاستخدامه كشكل التفجير
 ui-click-collar-add-edit-initiation = انقر طوقًا لإضافة نقطة بدء أو تعديلها
 ui-click-copy-first-vertex = انقر على القمة التي يبدأ منها النسخ
-ui-click-copy-last-vertex = انقر على القمة التي ينتهي عندها النسخ، على الخط نفسه
-ui-click-string-end = انقر قرب طرف خط
+ui-click-copy-last-vertex = انقر على القمة التي ينتهي عندها النسخ، على الخط المتعدد المقاطع نفسه
+ui-click-string-end = انقر قرب طرف خط متعدد
 ui-click-redraw-first-vertex = انقر على القمة التي تبدأ منها إعادة الرسم
 ui-click-redraw-last-vertex = ارسم الجزء الجديد، ثم انقر على القمة التي تنتهي عندها
-ui-click-string-insert-point = انقر على الخط حيث توضع النقطة
+ui-click-string-insert-point = انقر على الخط المتعدد المقاطع حيث توضع النقطة
 ui-click-segment-fill = انقر على المقطع لملئه
-ui-click-string-to-split = انقر على الخط المراد تقسيمه
-ui-click-crossing-string = انقر على الخط الذي يتقاطع معه
+ui-click-string-to-split = انقر على الخط المتعدد المقاطع المراد تقسيمه
+ui-click-crossing-string = انقر على الخط المتعدد المقاطع الذي يتقاطع معه
 ui-click-piece-remove = انقر على القطعة المراد إزالتها
 ui-click-first-vertex = انقر على القمة الأولى
 ui-click-perimeter-point-type-radius = انقر على نقطة محيطية أو اكتب نصف القطر
@@ -3033,7 +3033,7 @@ ui-right-click-delay-palette-heading = انقر بزر الماوس الأيمن
 ui-select-designs = اختيار التصاميم
 ui-select-endpoint-join = حدد النقطة النهائية للانضمام
 ui-pick-first-plane-point = اختر النقطة الأولى على المستوى
-ui-drape-follows-triangles = ستتبع الخطوط السطح بين رؤوسها
+ui-drape-follows-triangles = ستتبع الخطوط المتعددة المقاطع السطح بين رؤوسها
 ui-pick-second-plane-point = اختر النقطة الثانية على المستوى
 ui-pick-third-plane-point = اختر نقطة ثالثة على المستوى، خارج خط النقطتين الأوليين
 ui-select-first-crest-toe-point = اختر أول نقطة حافة/قدم المصطبة
@@ -4063,7 +4063,7 @@ cmd-reference-surface-extent-string-crosses-itself-plan = الخط المتعد�
 cmd-reference-surface-extent-string-has-non-finite = الخط المتعدد المقاطع الحدّي فيه إحداثيات غير منتهية
 cmd-reference-surface-extent-string-needs-least-three = يحتاج الخط المتعدد المقاطع الحدّي إلى ثلاثة رؤوس مميزة على الأقل
 cmd-reference-surface-extent-string-no-longer-available = الخط المتعدد المقاطع الحدّي لم يعد متاحًا
-cmd-reference-surface-extent-outside-envelope = يخرج خط النطاق من { $envelope }؛ ارسمه داخله
+cmd-reference-surface-extent-outside-envelope = يخرج الخط المتعدد للامتداد من { $envelope }؛ ارسمه داخله
 cmd-reference-surface-points-outside-envelope = تقع { $count } نقطة خارج { $envelope }؛ ارسم نطاقًا داخله لاستخدامها كدعامة
 cmd-reference-surface-heights-outside-envelope = تبلغ الشبكة المنسوب { $height }، خارج منسوب غلاف النموذج من { $base } إلى { $top }
 cmd-reference-surface-mixed-qualities = تحمل النقاط { $count } جودات مختلفة، أو نقاط جودة وارتفاع معًا: ابنِ جودة واحدة في كل مرة

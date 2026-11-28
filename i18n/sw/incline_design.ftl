@@ -64,8 +64,8 @@ ws-menubar-geology-edit = Hariri
 ws-menubar-geology-insert-at-elevation = Ingiza Vidokezo kwenye Mwinuko...
 ws-menubar-geology-insert-at-spacing = Ingiza Vidokezo kwa Nafasi...
 ws-menubar-geology-join-split = Unganisha na Gawanya
-ws-menubar-geology-copy-along-string = Nakili Kando ya Mfuatano
-ws-menubar-geology-carry-on-string = Endeleza Mfuatano
+ws-menubar-geology-copy-along-string = Nakili Kando ya Mstari wa Pointi Nyingi
+ws-menubar-geology-carry-on-string = Endeleza Mstari wa Pointi Nyingi
 ws-menubar-geology-redraw-run = Chora Upya Kati ya Vipeo
 ws-menubar-geology-insert-point = Ingiza Nukta
 ws-menubar-geology-fill-segment = Jaza Sehemu...
@@ -75,13 +75,13 @@ ws-menubar-geology-explode-to-points = Vunja Mstari wa Pointi Nyingi kuwa Pointi
 ws-menubar-geology-drag-vertex = Buruta Kipeo
 ws-menubar-geology-nudge-rl = Sogeza Mwinuko...
 ws-menubar-geology-surface-lines = Mistari ya uso kwenye sehemu
-ws-menubar-geology-save-surface-lines = Hifadhi Mistari ya Uso kama Mistari
+ws-menubar-geology-save-surface-lines = Hifadhi Mistari ya Uso kama Mistari ya Pointi Nyingi
 ws-menubar-geology-next-vertex = Kipeo Kinachofuata...
 ws-menubar-geology-remove-last-vertex = Ondoa Kipeo cha Mwisho
 ws-menubar-geology-surface = Uso
 ws-menubar-geology-new-layer = Tabaka Jipya...
-ws-menubar-geology-thin = Punguza Mistari...
-ws-menubar-geology-smooth = Lainisha Mistari...
+ws-menubar-geology-thin = Punguza Mistari ya Pointi Nyingi...
+ws-menubar-geology-smooth = Lainisha Mistari ya Pointi Nyingi...
 ws-menubar-geology-smooth-surface = Lainisha Uso...
 ws-menubar-geology-difference-surfaces = Tofauti kati ya Nyuso...
 ws-menubar-geology-clean-surface = Safisha Uso...
@@ -708,9 +708,9 @@ cmd-move-tool-moved-collars = Mabadiliko ya kuhamisha ({ $delta }) yametumika kw
 cmd-move-tool-moved-objects = Mabadiliko ya kuhamisha ({ $delta }) yametumika kwa vitu { $count }
 cmd-move-tool-count-hole-s = mashimo { $count }
 cmd-next-vertex-moved-onto-section = Imehamishwa { $distance } m hadi kwenye sehemu-mkato
-cmd-next-vertex-copied-vertices = Vipeo { $count } vimenakiliwa kando ya mfuatano
-cmd-string-rework-closed = Mfuatano uliofungwa hauna mwisho wa kuendeleza
-cmd-string-rework-changed = Mfuatano umebadilika, uchague tena
+cmd-next-vertex-copied-vertices = Vipeo { $count } vimenakiliwa kando ya mstari wa pointi nyingi
+cmd-string-rework-closed = Mstari wa pointi nyingi uliofungwa hauna mwisho wa kuendeleza
+cmd-string-rework-changed = Mstari wa pointi nyingi umebadilika, uchague tena
 cmd-string-rework-dropped = Kuendeleza au kuchora upya kulimalizika nafasi ya kazi ilipobadilika; pointi { $count } zilizochorwa hazikuhifadhiwa
 cmd-string-rework-redrew =
     Sehemu imechorwa upya: { $removed ->
@@ -727,45 +727,45 @@ cmd-string-fill-added =
        *[other] Sehemu imejazwa kwa vipeo vipya { $count }
     }
 cmd-string-fill-too-many = Hilo lingeongeza vipeo { $count }; kiwango cha juu ni { $most }. Tumia nafasi kubwa zaidi, au gawanya sehemu kwa Ingiza Nukta kisha jaza kila sehemu
-cmd-string-split-into = Imegawanywa kuwa mifuatano { $count }
-cmd-string-split-opened = Pete imefunguliwa mahali mfuatano unapoikatiza
-cmd-string-split-no-crossing = Hakuna makutano kwenye mfuatano huo
+cmd-string-split-into = Imegawanywa kuwa mistari { $count } ya pointi nyingi
+cmd-string-split-opened = Pete imefunguliwa mahali mstari wa pointi nyingi unapoikatiza
+cmd-string-split-no-crossing = Hakuna makutano kwenye mstari huo wa pointi nyingi
 cmd-string-trim-removed = Kipande kati ya makutano kimeondolewa
-cmd-string-click-missed = Hakuna mstari unaoonekana usiofungwa chini ya kielekezi
-cmd-string-click-missed-vertex = Hakuna kipeo cha mstari unaoonekana usiofungwa chini ya kielekezi
+cmd-string-click-missed = Hakuna mstari wa pointi nyingi unaoonekana usiofungwa chini ya kielekezi
+cmd-string-click-missed-vertex = Hakuna kipeo cha mstari wa pointi nyingi unaoonekana usiofungwa chini ya kielekezi
 cmd-string-click-by-vertex = Karibu mno na kipeo: bofya sehemu mbali na ncha zake
-cmd-string-nudge-locked = Kipeo kilichoshikiliwa kiko kwenye mstari uliofichwa au uliofungwa, kwa hiyo kinabaki mahali kilipo
+cmd-string-nudge-locked = Kipeo kilichoshikiliwa kiko kwenye mstari wa pointi nyingi uliofichwa au uliofungwa, kwa hiyo kinabaki mahali kilipo
 cmd-object-edit-edited-kind = { $kind } imehaririwa
 cmd-object-edit-edited-kind-count-vertices = { $kind } imehaririwa (vipeo { $count })
 cmd-object-edit-no-changes-apply = Hakuna mabadiliko ya kutumia
 cmd-object-edit-object-changed-since-editor-opened = Kitu hiki kimebadilika tangu kihariri kufunguliwa; kifungue tena ili kuhariri toleo la sasa
 cmd-object-edit-target-changed = Lengo la uhariri wa kitu limebadilika; uhariri unaondolewa
 cmd-object-edit-object-no-longer-exists-document = Kitu hicho hakipo tena kwenye hati
-cmd-object-edit-no-strings-reverse = Hakuna mstari uliochaguliwa uliogeuzwa
+cmd-object-edit-no-strings-reverse = Hakuna mstari wa pointi nyingi uliochaguliwa uliogeuzwa
 cmd-object-edit-strings-read-same-reversed =
     { $count ->
-        [one] Mstari { $count } umeachwa kama ulivyo: husomeka sawa ukigeuzwa
-       *[other] Mistari { $count } imeachwa kama ilivyo: husomeka sawa ikigeuzwa
+        [one] Mstari { $count } wa pointi nyingi umeachwa kama ulivyo: husomeka sawa ukigeuzwa
+       *[other] Mistari { $count } ya pointi nyingi imeachwa kama ilivyo: husomeka sawa ikigeuzwa
     }
 cmd-object-edit-reversed-strings =
     { $count ->
-        [one] Mstari { $count } umegeuzwa
-       *[other] Mistari { $count } imegeuzwa
+        [one] Mstari { $count } wa pointi nyingi umegeuzwa
+       *[other] Mistari { $count } ya pointi nyingi imegeuzwa
     }
 cmd-object-edit-reverse-left-layer-locked =
     { $count ->
-        [one] Mstari { $count } kwenye safu iliyofungwa umeachwa kama ulivyo
-       *[other] Mistari { $count } kwenye safu zilizofungwa imeachwa kama ilivyo
+        [one] Mstari { $count } wa pointi nyingi kwenye safu iliyofungwa umeachwa kama ulivyo
+       *[other] Mistari { $count } ya pointi nyingi kwenye safu zilizofungwa imeachwa kama ilivyo
     }
 cmd-object-edit-reverse-left-locked =
     { $count ->
-        [one] Mstari { $count } uliofungwa umeachwa kama ulivyo
-       *[other] Mistari { $count } iliyofungwa imeachwa kama ilivyo
+        [one] Mstari { $count } wa pointi nyingi uliofungwa umeachwa kama ulivyo
+       *[other] Mistari { $count } ya pointi nyingi iliyofungwa imeachwa kama ilivyo
     }
 cmd-object-edit-reverse-left-hidden =
     { $count ->
-        [one] Mstari { $count } uliofichwa umeachwa kama ulivyo
-       *[other] Mistari { $count } iliyofichwa imeachwa kama ilivyo
+        [one] Mstari { $count } wa pointi nyingi uliofichwa umeachwa kama ulivyo
+       *[other] Mistari { $count } ya pointi nyingi iliyofichwa imeachwa kama ilivyo
     }
 cmd-object-edit-select-single-design-object-edit = Chagua kitu kimoja cha muundo ili kukihariri
 cmd-object-edit-unassigned = Haijawekwa
@@ -896,8 +896,8 @@ cmd-prismoid-grid-trim-too-many-cuts = Kukata '{ $grid }' kando ya '{ $surface }
 cmd-prismoid-grid-changed-while-trimming = Gridi ya prismoidi '{ $grid }' ilibadilika ilipokuwa ikipunguzwa; hakuna gridi iliyoundwa kutoka kwayo. Ipunguze tena.
 cmd-prismoid-grid-trim-reaches-none = '{ $surface }' haifikii yoyote kati ya gridi za prismoidi zilizotiwa alama; hakuna kilichopunguzwa.
 cmd-prismoid-grid-trim-subcrop-layer = Mfichuko chini ya kifuniko wa { $surface }
-cmd-prismoid-grid-trim-subcrop = Mistari ya mfichuko chini ya kifuniko katika tabaka '{ $layer }': { $roof } pale '{ $surface }' inapokutana na paa na { $floor } pale inapokutana na sakafu
-cmd-prismoid-grid-trim-subcrop-discarded-project-closed = Mistari ya mfichuko chini ya kifuniko kwa '{ $surface }' imetupwa: mradi ulifungwa
+cmd-prismoid-grid-trim-subcrop = Mistari ya pointi nyingi ya mfichuko chini ya kifuniko katika tabaka '{ $layer }': { $roof } pale '{ $surface }' inapokutana na paa na { $floor } pale inapokutana na sakafu
+cmd-prismoid-grid-trim-subcrop-discarded-project-closed = Mistari ya pointi nyingi ya mfichuko chini ya kifuniko kwa '{ $surface }' imetupwa: mradi ulifungwa
 cmd-prismoid-grid-making-surface = Inatengeneza uso kutoka kwenye gridi ya prismoidi…
 cmd-prismoid-grid-surface-made = '{ $name }' imeundwa kutoka gridi ya prismoidi '{ $grid }': { $quantity } kwenye nodi { $nodes }. Ili kuchora mistari yake ya mwinuko, badili hadi eneo la kazi la Uzalishaji, chagua uso, kisha endesha Zalisha Mistari ya Mwinuko kutoka menyu ya Mtandao wa pembetatu huko
 cmd-prismoid-grid-surface-empty = Hakuna uso wa { $quantity } kwenye gridi ya prismoidi '{ $grid }': hakuna prismoidi nne jirani zote zenye thamani
@@ -967,37 +967,37 @@ cmd-raster-undraped = Umeondoa ufunikaji wa rasta kutoka mtandao wa pembetatu { 
 cmd-reference-surface-build-surface-failed-error = Kujenga Uso kumeshindwa: { $error }
 cmd-reference-surface-building-surface = Inajenga uso…
 cmd-reference-surface-built-surface-name-inside-grid = Umejenga uso { $name } kwenye nodi { $inside } za gridi ndani ya wigo hadi nodi { $vertex_count } na nyuso { $face_count }, kisanduku z { $low } hadi { $high }{ $support }{ $controls }
-cmd-reference-surface-count-control-string-s-entered = ; mifuatano { $count } ya udhibiti iliingizwa kama vidokezo { $points }{ $crossings }
-cmd-reference-surface-count-other-strings-hidden = Mifuatano mingine { $count } ya udhibiti imefichwa; Onyesha Vilivyofichwa Vyote kwenye upau wa mwonekano huirudisha
+cmd-reference-surface-count-control-string-s-entered = ; mistari { $count } ya pointi nyingi ya udhibiti iliingizwa kama vidokezo { $points }{ $crossings }
+cmd-reference-surface-count-other-strings-hidden = Mistari mingine { $count } ya pointi nyingi ya udhibiti imefichwa; Onyesha Vilivyofichwa Vyote kwenye upau wa mwonekano huirudisha
 cmd-unhide-all-count = Vitu { $count } vilivyofichwa vimeonyeshwa tena
 cmd-unhide-all-objects-items-count = Vitu { $objects } vilivyofichwa na vipengele { $items } vimeonyeshwa tena
 cmd-unhide-all-nothing-hidden = Hakuna vitu vilivyofichwa katika tabaka zilizopakiwa
 cmd-reference-surface-count-point-s-inside-extent = vidokezo { $count } ndani ya wigo; uso unahitaji angalau { $minimum }
 cmd-reference-surface-count-point-s-outside-extent = ; vidokezo { $count } nje ya wigo viliumba uso kama tegemeo
 cmd-reference-surface-count-point-s-selected-surface = vidokezo { $count } vimechaguliwa; uso unahitaji angalau { $minimum }
-cmd-reference-surface-picks-and-vertices-selected-surface = vidokezo { $picks } na vipeo { $vertices } vya mifuatano ya udhibiti vimechaguliwa; uso unahitaji angalau { $minimum } kwa jumla
-cmd-reference-surface-count-places-stop-build = Maeneo { $count } katika mifuatano ya udhibiti yanazuia ujenzi, kila moja limewekewa duara:
-cmd-reference-surface-cleaned-heading = Jenga Uso ilisafisha nakala yake yenyewe ya mifuatano ya udhibiti, kama Safisha Mifuatano na Unganisha Yote kwenye Kimo cha Kati zingefanya; mifuatano katika mradi haijabadilika:
+cmd-reference-surface-picks-and-vertices-selected-surface = vidokezo { $picks } na vipeo { $vertices } vya mistari ya pointi nyingi ya udhibiti vimechaguliwa; uso unahitaji angalau { $minimum } kwa jumla
+cmd-reference-surface-count-places-stop-build = Maeneo { $count } katika mistari ya pointi nyingi ya udhibiti yanazuia ujenzi, kila moja limewekewa duara:
+cmd-reference-surface-cleaned-heading = Jenga Uso ilisafisha nakala yake yenyewe ya mistari ya pointi nyingi ya udhibiti, kama Safisha Mistari ya Pointi Nyingi na Unganisha Yote kwenye Kimo cha Kati zingefanya; mistari ya pointi nyingi katika mradi haijabadilika:
 cmd-reference-surface-cleaned-repeats = Maeneo { $count } ambapo vidokezo vilivyorudiwa viliunganishwa kuwa kimoja, kwenye { $places }
 cmd-reference-surface-cleaned-spikes = Miiba { $count } imeondolewa, kwenye { $places }
-cmd-reference-surface-cleaned-retraces = Sehemu { $count } zinazorudi juu ya mfuatano zimekatwa, kwenye { $places }
-cmd-reference-surface-cleaned-loops = Vitanzi { $count } ambapo mfuatano unajikatiza vimeondolewa, kwenye { $places }
+cmd-reference-surface-cleaned-retraces = Sehemu { $count } zinazorudi juu ya mstari wa pointi nyingi zimekatwa, kwenye { $places }
+cmd-reference-surface-cleaned-loops = Vitanzi { $count } ambapo mstari wa pointi nyingi unajikatiza vimeondolewa, kwenye { $places }
 cmd-reference-surface-cleaned-zeros = Vipeo { $count } kwenye z = 0 vimeondolewa, kwenye { $places }
 cmd-reference-surface-cleaned-heights = Vimo { $count } vya pekee vilivyo mbali na majirani vimeondolewa, kwenye { $places }
-cmd-reference-surface-cleaned-shared-cut = Sehemu { $count } zilizoshirikiwa na mifuatano miwili zimekatwa kutoka mfupi zaidi, kwenye { $places }
-cmd-reference-surface-cleaned-removed = Mifuatano { $count } inayopita kando ya mwingine kwa urefu wake wote imeondolewa kwenye nakala, kwenye { $places }
+cmd-reference-surface-cleaned-shared-cut = Sehemu { $count } zilizoshirikiwa na mistari miwili ya pointi nyingi zimekatwa kutoka mfupi zaidi, kwenye { $places }
+cmd-reference-surface-cleaned-removed = Mistari { $count } ya pointi nyingi inayopita kando ya mwingine kwa urefu wake wote imeondolewa kwenye nakala, kwenye { $places }
 cmd-reference-surface-cleaned-joined-small = Makutano { $count } yenye tofauti ya m { $limit } au chini yameunganishwa kwenye kimo cha kati, kwenye { $places }
 cmd-reference-surface-cleaned-joined-on-request = Makutano { $count } yenye tofauti ya zaidi ya m { $low } hadi m { $high } yameunganishwa kwenye kimo cha kati, kwenye { $places }
-cmd-reference-surface-cleaned-vertex-shared = Vipeo { $count } vya pamoja vimeingizwa ambapo mifuatano inatofautiana kwa zaidi ya m { $limit }, kwenye { $places }
-cmd-reference-surface-left-out-count = Mifuatano { $count } ya udhibiti imeachwa nje ya ujenzi huu, kila mmoja umewekewa duara na kuchaguliwa; uso umejengwa kutoka iliyobaki:
-cmd-reference-surface-left-out-below = Mfuatano { $string } umeachwa nje: uko m { $amount } chini ya { $others } kwenye { $places }
-cmd-reference-surface-left-out-above = Mfuatano { $string } umeachwa nje: uko m { $amount } juu ya { $others } kwenye { $places }
-cmd-reference-surface-left-out-above-and-below = Mfuatano { $string } umeachwa nje: uko m { $amount } juu na chini ya { $others } kwenye { $places }
-cmd-reference-surface-left-out-along = Mfuatano { $string } umeachwa nje: unapita kando ya { $others } kwenye { $places }
+cmd-reference-surface-cleaned-vertex-shared = Vipeo { $count } vya pamoja vimeingizwa ambapo mistari ya pointi nyingi inatofautiana kwa zaidi ya m { $limit }, kwenye { $places }
+cmd-reference-surface-left-out-count = Mistari { $count } ya pointi nyingi ya udhibiti imeachwa nje ya ujenzi huu, kila mmoja umewekewa duara na kuchaguliwa; uso umejengwa kutoka iliyobaki:
+cmd-reference-surface-left-out-below = Mstari wa pointi nyingi { $string } umeachwa nje: uko m { $amount } chini ya { $others } kwenye { $places }
+cmd-reference-surface-left-out-above = Mstari wa pointi nyingi { $string } umeachwa nje: uko m { $amount } juu ya { $others } kwenye { $places }
+cmd-reference-surface-left-out-above-and-below = Mstari wa pointi nyingi { $string } umeachwa nje: uko m { $amount } juu na chini ya { $others } kwenye { $places }
+cmd-reference-surface-left-out-along = Mstari wa pointi nyingi { $string } umeachwa nje: unapita kando ya { $others } kwenye { $places }
 cmd-reference-surface-left-out-range = { $low } hadi { $high }
-cmd-reference-surface-left-out-other-string = mfuatano { $string }
-cmd-reference-surface-left-out-other-strings = mifuatano { $strings }
-cmd-reference-surface-left-out-too-short = Mfuatano { $string } umeachwa nje: una vipeo tofauti chini ya viwili, kwenye ({ $x }, { $y })
+cmd-reference-surface-left-out-other-string = mstari wa pointi nyingi { $string }
+cmd-reference-surface-left-out-other-strings = mistari ya pointi nyingi { $strings }
+cmd-reference-surface-left-out-too-short = Mstari wa pointi nyingi { $string } umeachwa nje: una vipeo tofauti chini ya viwili, kwenye ({ $x }, { $y })
 cmd-reference-surface-no-memory-points = Kumbukumbu haitoshi kwa vidokezo vya uso
 cmd-reference-surface-no-memory-outline = Kumbukumbu haitoshi kwa muhtasari
 cmd-reference-surface-no-memory-nodes = Kumbukumbu haitoshi kwa nodi za uso
@@ -1013,16 +1013,16 @@ cmd-reference-surface-grid-spans-over-budget = Gridi inaenea nodi { $columns } x
 cmd-reference-surface-grid-runs-mismatch = Mikimbio ya gridi haifanani na safu za gridi
 cmd-reference-surface-grid-runs-out-of-order = Mikimbio ya gridi haiko kwa mpangilio katika safu { $row }
 cmd-reference-surface-grid-nodes-over-budget = Gridi inahitaji nodi { $count } ndani ya wigo, zaidi ya kikomo cha { $budget }; nafasi ya m { $spacing } au zaidi inatosha
-cmd-reference-surface-left-out-ends-where-it-starts = Mfuatano { $string } umeachwa nje: unaishia pale unapoanzia, kwenye ({ $x }, { $y })
-cmd-reference-surface-left-out-turns-back = Mfuatano { $string } umeachwa nje: unageuka nyuma kwenye ({ $x }, { $y })
-cmd-reference-surface-left-out-crosses-itself = Mfuatano { $string } umeachwa nje: unajikatiza wenyewe kwenye ({ $x }, { $y })
-cmd-reference-surface-left-out-points-disagree = Mfuatano { $string } umeachwa nje: vidokezo vyake viwili mahali pamoja kwenye mpango vinatofautiana kwa kimo cha m { $miss }, kwenye ({ $x }, { $y })
-cmd-reference-surface-left-out-none-left = Kuacha nje mifuatano inayogongana au yenye umbo baya kungebaki bila mfuatano wowote wa udhibiti, kwa hivyo hakuna kinachojengwa
-cmd-reference-surface-thinned = Mifuatano ya udhibiti ilikuwa na vidokezo vingi mno kwa uso mmoja, kwa hivyo ujenzi ulipunguza nakala yake: vidokezo { $kept } vimehifadhiwa, kwenye ncha zake, inapokutana na kwenye kila kipeo kilicho zaidi ya m { $tolerance } kutoka mfuatano bila kipeo hicho, kwenye mpango au kimo{ $raised }, na vidokezo vimewekwa kando yake kila m { $spacing }; vidokezo { $used } vimetumika kati ya bajeti ya { $budget }
+cmd-reference-surface-left-out-ends-where-it-starts = Mstari wa pointi nyingi { $string } umeachwa nje: unaishia pale unapoanzia, kwenye ({ $x }, { $y })
+cmd-reference-surface-left-out-turns-back = Mstari wa pointi nyingi { $string } umeachwa nje: unageuka nyuma kwenye ({ $x }, { $y })
+cmd-reference-surface-left-out-crosses-itself = Mstari wa pointi nyingi { $string } umeachwa nje: unajikatiza wenyewe kwenye ({ $x }, { $y })
+cmd-reference-surface-left-out-points-disagree = Mstari wa pointi nyingi { $string } umeachwa nje: vidokezo vyake viwili mahali pamoja kwenye mpango vinatofautiana kwa kimo cha m { $miss }, kwenye ({ $x }, { $y })
+cmd-reference-surface-left-out-none-left = Kuacha nje mistari ya pointi nyingi inayogongana au yenye umbo baya kungebaki bila mstari wowote wa pointi nyingi wa udhibiti, kwa hivyo hakuna kinachojengwa
+cmd-reference-surface-thinned = Mistari ya pointi nyingi ya udhibiti ilikuwa na vidokezo vingi mno kwa uso mmoja, kwa hivyo ujenzi ulipunguza nakala yake: vidokezo { $kept } vimehifadhiwa, kwenye ncha zake, inapokutana na kwenye kila kipeo kilicho zaidi ya m { $tolerance } kutoka mstari wa pointi nyingi bila kipeo hicho, kwenye mpango au kimo{ $raised }, na vidokezo vimewekwa kando yake kila m { $spacing }; vidokezo { $used } vimetumika kati ya bajeti ya { $budget }
 cmd-reference-surface-thinned-raised = (imeongezwa kutoka m { $first }, kwa kuwa chache zaidi zisingetosha)
-cmd-reference-surface-thin-refused = Mifuatano ya udhibiti haitoshi katika bajeti ya vidokezo { $budget } kwa uso mmoja: hata ikihifadhi ncha zake tu, makutano yake na vipeo vilivyo zaidi ya m { $tolerance } kutoka mfuatano bila vipeo hivyo, inatoa vidokezo { $kept }, { $total } pamoja na chaguo { $picks }; hakuna kinachojengwa
-cmd-reference-surface-picks-over-budget = Chaguo { $picks } zilizotolewa, zilizohesabiwa kabla marudio hayajaunganishwa, haziachii mifuatano ya udhibiti nafasi katika bajeti ya vidokezo { $budget } kwa uso mmoja; hakuna kinachojengwa
-cmd-reference-surface-count-refused-strings-selected = Mifuatano { $count } ya udhibiti iliyokataliwa sasa imechaguliwa
+cmd-reference-surface-thin-refused = Mistari ya pointi nyingi ya udhibiti haitoshi katika bajeti ya vidokezo { $budget } kwa uso mmoja: hata ikihifadhi ncha zake tu, makutano yake na vipeo vilivyo zaidi ya m { $tolerance } kutoka mstari wa pointi nyingi bila vipeo hivyo, inatoa vidokezo { $kept }, { $total } pamoja na chaguo { $picks }; hakuna kinachojengwa
+cmd-reference-surface-picks-over-budget = Chaguo { $picks } zilizotolewa, zilizohesabiwa kabla marudio hayajaunganishwa, haziachii mistari ya pointi nyingi ya udhibiti nafasi katika bajeti ya vidokezo { $budget } kwa uso mmoja; hakuna kinachojengwa
+cmd-reference-surface-count-refused-strings-selected = Mistari { $count } ya pointi nyingi ya udhibiti iliyokataliwa sasa imechaguliwa
 cmd-reference-surface-meeting-count-crossing-s = zinakutana kwenye makutano { $count }
 cmd-reference-surface-and-more = , … na { $more } zaidi
 cmd-reference-surface-no-mask-selected-surface-outline = Hakuna kinyago kilichochaguliwa; uso umekatwa kwa muhtasari wa vidokezo pamoja na m { $buffer }
@@ -1030,9 +1030,9 @@ cmd-reference-surface-no-part-surface-falls-inside = Hakuna sehemu ya uso iliyo 
 cmd-reference-surface-open-project-before-building-surface = Fungua mradi kabla ya kujenga uso
 cmd-reference-surface-selected-point-has-non-finite = Kidokezo kilichochaguliwa kina kuratibu zisizo kamili
 cmd-reference-surface-selected-points-span-count-layers = Vidokezo vilivyochaguliwa vinahusu tabaka { $count }; uso umewekwa chini ya { $section }
-cmd-reference-surface-control-string-index-has-two = Mfuatano wa udhibiti { $index } una vipeo viwili ndani ya m { $distance } kutoka ({ $x }, { $y }) kwenye mpango kwa vimo tofauti
+cmd-reference-surface-control-string-index-has-two = Mstari wa pointi nyingi wa udhibiti { $index } una vipeo viwili ndani ya m { $distance } kutoka ({ $x }, { $y }) kwenye mpango kwa vimo tofauti
 cmd-reference-surface-control-strings-b-cross-near = Mistari ya udhibiti { $a } na { $b } inakata udhibiti mingine ndani ya { $distance } m ya ({ $x }, { $y }) kwenye mpango, katika { $za } m na { $zb } m: urefu umetofautiana mno kuwa nukta moja
-cmd-reference-surface-run-record-used-point = Rekodi ya mchakato: vidokezo { $used } vilitumika kati ya chaguo { $picks } zilizotolewa, { $merged } viliunganishwa, { $left_out } chini ya mifuatano ya udhibiti viliachwa ({ $overridden } kwa kimo kingine); { $method }, nafasi ya m { $spacing }; na { $author } tarehe { $date }
+cmd-reference-surface-run-record-used-point = Rekodi ya mchakato: vidokezo { $used } vilitumika kati ya chaguo { $picks } zilizotolewa, { $merged } viliunganishwa, { $left_out } chini ya mistari ya pointi nyingi ya udhibiti viliachwa ({ $overridden } kwa kimo kingine); { $method }, nafasi ya m { $spacing }; na { $author } tarehe { $date }
 cmd-reference-surface-count-pair-s-points-closer = Jozi { $count } za vidokezo vilivyo karibu kuliko m { $spacing } kwenye mpango zina mteremko mkali kuliko digrii { $degrees }; gridi haiwezi kuzifuata bila mawimbi:
 cmd-reference-surface-steep-pair = ({ $ax }, { $ay }, { $az }) na ({ $bx }, { $by }, { $bz }): umbali wa m { $distance }, tofauti ya kimo m { $rise }, digrii { $slope }
 cmd-reference-surface-surface-could-not-cut = Uso haukuweza kukatwa kando ya wigo karibu na ({ $x }, { $y })
@@ -1055,55 +1055,55 @@ cmd-strat-import-filled-groups = Safu wima ya stratigrafia imejazwa kwa { $field
 cmd-string-clean-and = na
 cmd-string-clean-checks-pass = Ukaguzi wa Jenga Uso unapita kwenye tabaka { $layer }
 cmd-string-clean-checks-pass-joined = Ukaguzi wa Jenga Uso unapita kwenye tabaka { $layer } baada ya kuunganisha makutano { $joins } ya { $limit } m au chini katika nakala yake yenyewe
-cmd-string-clean-build-would-leave-out = Jenga Uso ingeacha nje mifuatano { $strings } ya tabaka { $layer } na kujenga kutoka iliyobaki
+cmd-string-clean-build-would-leave-out = Jenga Uso ingeacha nje mistari ya pointi nyingi { $strings } ya tabaka { $layer } na kujenga kutoka iliyobaki
 cmd-string-clean-checks-refuse = Ukaguzi wa Jenga Uso bado unakataa tabaka { $layer }: maeneo { $count } yamewekewa duara
 cmd-string-clean-checks-refuse-joined = Ukaguzi wa Jenga Uso bado unakataa tabaka { $layer } baada ya kuunganisha makutano { $joins } ya { $limit } m au chini katika nakala yake yenyewe: maeneo { $count } yamewekewa duara
-cmd-string-clean-clean-strings = Safisha Mifuatano
-cmd-string-clean-clean-this-string = Safisha mfuatano huu
-cmd-string-clean-cleaning-strings = Inasafisha mifuatano…
-cmd-string-clean-hand-along = Kurekebisha kwa mkono: mifuatano { $strings } inapita kando ya kila mmoja kwenye ({ $x }, { $y })
-cmd-string-clean-hand-build-refuses = Kurekebisha kwa mkono: Jenga Uso bado inakataa mifuatano isiyotajwa hapo juu: { $refusal }
-cmd-string-clean-hand-crosses-itself = Kurekebisha kwa mkono: mfuatano { $string } unajikatiza wenyewe kwenye ({ $x }, { $y })
-cmd-string-clean-hand-crossing = Kurekebisha kwa mkono: mifuatano { $strings } inatofautiana kwa m { $miss } kwenye ({ $x }, { $y })
-cmd-string-clean-hand-ends-where-it-starts = Kurekebisha kwa mkono: mfuatano { $string } unaishia pale unapoanzia kwenye ({ $x }, { $y })
-cmd-string-clean-hand-near-miss = Kurekebisha kwa mkono: mifuatano { $strings } inapita karibu bila kukutana, ikitofautiana kwa m { $miss }, kwenye ({ $x }, { $y })
-cmd-string-clean-hand-points-disagree = Kurekebisha kwa mkono: mfuatano { $string } una vidokezo viwili mahali pamoja kwenye mpango, vikitofautiana kwa kimo cha m { $miss }, kwenye ({ $x }, { $y })
-cmd-string-clean-hand-too-short = Kurekebisha kwa mkono: mfuatano { $string } una vipeo tofauti chini ya viwili, kwenye ({ $x }, { $y })
-cmd-string-clean-hand-turns-back = Kurekebisha kwa mkono: mfuatano { $string } unageuka nyuma kwenye ({ $x }, { $y })
-cmd-string-clean-height-dropped = Mfuatano { $string }: kimo kilicho m { $offset } mbali na majirani kimeondolewa kwenye ({ $x }, { $y }, { $z })
+cmd-string-clean-clean-strings = Safisha Mistari ya Pointi Nyingi
+cmd-string-clean-clean-this-string = Safisha mstari huu wa pointi nyingi
+cmd-string-clean-cleaning-strings = Inasafisha mistari ya pointi nyingi…
+cmd-string-clean-hand-along = Kurekebisha kwa mkono: mistari ya pointi nyingi { $strings } inapita kando ya kila mmoja kwenye ({ $x }, { $y })
+cmd-string-clean-hand-build-refuses = Kurekebisha kwa mkono: Jenga Uso bado inakataa mistari ya pointi nyingi isiyotajwa hapo juu: { $refusal }
+cmd-string-clean-hand-crosses-itself = Kurekebisha kwa mkono: mstari wa pointi nyingi { $string } unajikatiza wenyewe kwenye ({ $x }, { $y })
+cmd-string-clean-hand-crossing = Kurekebisha kwa mkono: mistari ya pointi nyingi { $strings } inatofautiana kwa m { $miss } kwenye ({ $x }, { $y })
+cmd-string-clean-hand-ends-where-it-starts = Kurekebisha kwa mkono: mstari wa pointi nyingi { $string } unaishia pale unapoanzia kwenye ({ $x }, { $y })
+cmd-string-clean-hand-near-miss = Kurekebisha kwa mkono: mistari ya pointi nyingi { $strings } inapita karibu bila kukutana, ikitofautiana kwa m { $miss }, kwenye ({ $x }, { $y })
+cmd-string-clean-hand-points-disagree = Kurekebisha kwa mkono: mstari wa pointi nyingi { $string } una vidokezo viwili mahali pamoja kwenye mpango, vikitofautiana kwa kimo cha m { $miss }, kwenye ({ $x }, { $y })
+cmd-string-clean-hand-too-short = Kurekebisha kwa mkono: mstari wa pointi nyingi { $string } una vipeo tofauti chini ya viwili, kwenye ({ $x }, { $y })
+cmd-string-clean-hand-turns-back = Kurekebisha kwa mkono: mstari wa pointi nyingi { $string } unageuka nyuma kwenye ({ $x }, { $y })
+cmd-string-clean-height-dropped = Mstari wa pointi nyingi { $string }: kimo kilicho m { $offset } mbali na majirani kimeondolewa kwenye ({ $x }, { $y }, { $z })
 cmd-string-clean-join-all-at-halfway = Unganisha Yote kwenye Kimo cha Kati
 cmd-string-clean-clear-rings = Ondoa Duara
-cmd-string-clean-join-all-crossing = Kwa Unganisha Yote kwenye Kimo cha Kati: mifuatano { $strings } inatofautiana kwa m { $miss } kwenye ({ $x }, { $y })
+cmd-string-clean-join-all-crossing = Kwa Unganisha Yote kwenye Kimo cha Kati: mistari ya pointi nyingi { $strings } inatofautiana kwa m { $miss } kwenye ({ $x }, { $y })
 cmd-string-clean-join-here-at-halfway = Unganisha Hapa kwenye Kimo cha Kati
-cmd-string-clean-join-strings-here-at-halfway = Unganisha Mifuatano { $strings } Hapa kwenye Kimo cha Kati
-cmd-string-clean-joining-strings = Inaunganisha mifuatano kwenye kimo cha kati…
-cmd-string-clean-joined = Mifuatano { $strings }: imeunganishwa kwenye kimo cha kati { $z } kwenye ({ $x }, { $y }), ilitofautiana kwa m { $miss }
-cmd-string-clean-layer = Tabaka { $layer }: mifuatano { $strings }
-cmd-string-clean-left-hidden-locked = Mifuatano { $count } iliyochaguliwa imeachwa nje: imefichwa au imefungwa
-cmd-string-clean-left-arcs = Mfuatano { $string } umeachwa kama ulivyochorwa: una tao
-cmd-string-clean-left-not-finite = Mfuatano { $string } umeachwa kama ulivyochorwa: una viwianishi visivyo na kikomo
-cmd-string-clean-loop-cut = Mfuatano { $string }: kitanzi cha vipeo { $count } kimeondolewa pale unapojikatiza, kwenye ({ $x }, { $y }, { $z })
-cmd-string-clean-no-strings-hidden-locked = Hakuna mfuatano uliochaguliwa unaoweza kusafishwa (umefichwa au umefungwa)
-cmd-string-clean-run-refused-locked = Mfuatano ulifungwa au kufichwa wakati zoezi likifanya kazi, kwa hiyo hakuna kilichobadilishwa
-cmd-string-clean-nothing-to-clean = Hakuna cha kusafisha katika mifuatano iliyochaguliwa
+cmd-string-clean-join-strings-here-at-halfway = Unganisha Mistari ya Pointi Nyingi { $strings } Hapa kwenye Kimo cha Kati
+cmd-string-clean-joining-strings = Inaunganisha mistari ya pointi nyingi kwenye kimo cha kati…
+cmd-string-clean-joined = Mistari ya pointi nyingi { $strings }: imeunganishwa kwenye kimo cha kati { $z } kwenye ({ $x }, { $y }), ilitofautiana kwa m { $miss }
+cmd-string-clean-layer = Tabaka { $layer }: mistari ya pointi nyingi { $strings }
+cmd-string-clean-left-hidden-locked = Mistari { $count } ya pointi nyingi iliyochaguliwa imeachwa nje: imefichwa au imefungwa
+cmd-string-clean-left-arcs = Mstari wa pointi nyingi { $string } umeachwa kama ulivyochorwa: una tao
+cmd-string-clean-left-not-finite = Mstari wa pointi nyingi { $string } umeachwa kama ulivyochorwa: una viwianishi visivyo na kikomo
+cmd-string-clean-loop-cut = Mstari wa pointi nyingi { $string }: kitanzi cha vipeo { $count } kimeondolewa pale unapojikatiza, kwenye ({ $x }, { $y }, { $z })
+cmd-string-clean-no-strings-hidden-locked = Hakuna mstari wa pointi nyingi uliochaguliwa unaoweza kusafishwa (umefichwa au umefungwa)
+cmd-string-clean-run-refused-locked = Mstari wa pointi nyingi ulifungwa au kufichwa wakati zoezi likifanya kazi, kwa hiyo hakuna kilichobadilishwa
+cmd-string-clean-nothing-to-clean = Hakuna cha kusafisha katika mistari ya pointi nyingi iliyochaguliwa
 cmd-string-clean-nothing-to-clean-pass = Hakuna cha kusafisha: ukaguzi wa Jenga Uso unapita kwenye tabaka { $layers }
-cmd-string-clean-nothing-to-clean-pass-string = Hakuna cha kusafisha: ukaguzi wa Jenga Uso unapita kwenye mfuatano { $string } wa tabaka { $layer }
-cmd-string-clean-odd-above-every = Mfuatano { $string } uko m { $low } hadi { $high } juu ya kila mfuatano unaoukata (makutano { $count } kati ya { $total })
-cmd-string-clean-odd-above-misses = Mfuatano { $string } uko m { $low } hadi { $high } juu ya kila mfuatano unaotofautiana nao kwa zaidi ya m { $limit } (makutano { $count } kati ya { $total })
-cmd-string-clean-odd-below-every = Mfuatano { $string } uko m { $low } hadi { $high } chini ya kila mfuatano unaoukata (makutano { $count } kati ya { $total })
-cmd-string-clean-odd-below-misses = Mfuatano { $string } uko m { $low } hadi { $high } chini ya kila mfuatano unaotofautiana nao kwa zaidi ya m { $limit } (makutano { $count } kati ya { $total })
-cmd-string-clean-removed = Mfuatano { $string }: umeondolewa, ulipita kando ya mfuatano { $kept } kwa urefu wake wote
-cmd-string-clean-repeats-merged = Mfuatano { $string }: vidokezo { $count } vilivyorudiwa vimeunganishwa kuwa kimoja kwenye ({ $x }, { $y }, { $z })
-cmd-string-clean-retrace-dropped = Mfuatano { $string }: vipeo { $count } vilivyorudi juu ya mfuatano vimekatwa, kwenye ({ $x }, { $y }, { $z })
-cmd-string-clean-ring-title = Mifuatano { $strings }
-cmd-string-clean-ring-title-miss = Mifuatano { $strings }, m { $miss } mbali
-cmd-string-clean-rings = Mifuatano yenye duara
+cmd-string-clean-nothing-to-clean-pass-string = Hakuna cha kusafisha: ukaguzi wa Jenga Uso unapita kwenye mstari wa pointi nyingi { $string } wa tabaka { $layer }
+cmd-string-clean-odd-above-every = Mstari wa pointi nyingi { $string } uko m { $low } hadi { $high } juu ya kila mstari wa pointi nyingi unaoukata (makutano { $count } kati ya { $total })
+cmd-string-clean-odd-above-misses = Mstari wa pointi nyingi { $string } uko m { $low } hadi { $high } juu ya kila mstari wa pointi nyingi unaotofautiana nao kwa zaidi ya m { $limit } (makutano { $count } kati ya { $total })
+cmd-string-clean-odd-below-every = Mstari wa pointi nyingi { $string } uko m { $low } hadi { $high } chini ya kila mstari wa pointi nyingi unaoukata (makutano { $count } kati ya { $total })
+cmd-string-clean-odd-below-misses = Mstari wa pointi nyingi { $string } uko m { $low } hadi { $high } chini ya kila mstari wa pointi nyingi unaotofautiana nao kwa zaidi ya m { $limit } (makutano { $count } kati ya { $total })
+cmd-string-clean-removed = Mstari wa pointi nyingi { $string }: umeondolewa, ulipita kando ya mstari wa pointi nyingi { $kept } kwa urefu wake wote
+cmd-string-clean-repeats-merged = Mstari wa pointi nyingi { $string }: vidokezo { $count } vilivyorudiwa vimeunganishwa kuwa kimoja kwenye ({ $x }, { $y }, { $z })
+cmd-string-clean-retrace-dropped = Mstari wa pointi nyingi { $string }: vipeo { $count } vilivyorudi juu ya mstari wa pointi nyingi vimekatwa, kwenye ({ $x }, { $y }, { $z })
+cmd-string-clean-ring-title = Mistari ya pointi nyingi { $strings }
+cmd-string-clean-ring-title-miss = Mistari ya pointi nyingi { $strings }, m { $miss } mbali
+cmd-string-clean-rings = Mistari ya pointi nyingi yenye duara
 cmd-string-clean-run-finished = { $label }: imekamilika, mabadiliko { $edits }, maeneo { $rings } yamewekewa duara
-cmd-string-clean-run-started = { $label }: mifuatano { $strings } kwenye tabaka { $layers }
-cmd-string-clean-shared-cut = Mfuatano { $string }: m { $length } ulizoshiriki na mfuatano { $kept } zimekatwa, kwenye ({ $x }, { $y }, { $z })
-cmd-string-clean-spike-dropped = Mfuatano { $string }: mwiba umeondolewa kwenye ({ $x }, { $y }, { $z })
-cmd-string-clean-vertex-shared = Mifuatano { $strings }: kipeo cha pamoja kimeingizwa kwenye ({ $x }, { $y }), inatofautiana kwa m { $miss }
-cmd-string-clean-zero-dropped = Mfuatano { $string }: kipeo kwenye z = 0 kimeondolewa kwenye ({ $x }, { $y })
+cmd-string-clean-run-started = { $label }: mistari ya pointi nyingi { $strings } kwenye tabaka { $layers }
+cmd-string-clean-shared-cut = Mstari wa pointi nyingi { $string }: m { $length } ulizoshiriki na mstari wa pointi nyingi { $kept } zimekatwa, kwenye ({ $x }, { $y }, { $z })
+cmd-string-clean-spike-dropped = Mstari wa pointi nyingi { $string }: mwiba umeondolewa kwenye ({ $x }, { $y }, { $z })
+cmd-string-clean-vertex-shared = Mistari ya pointi nyingi { $strings }: kipeo cha pamoja kimeingizwa kwenye ({ $x }, { $y }), inatofautiana kwa m { $miss }
+cmd-string-clean-zero-dropped = Mstari wa pointi nyingi { $string }: kipeo kwenye z = 0 kimeondolewa kwenye ({ $x }, { $y })
 cmd-selection-duplicate-selection = Nakili Uteuzi
 cmd-selection-duplicated-count-object-s = Vitu { $count } vimenakiliwa
 cmd-seam-surface-clash = { $first } (m { $first_thickness }) na { $second } (m { $second_thickness })
@@ -1159,15 +1159,15 @@ cmd-slice-reset-section-view-fit-extents = Rejesha mwonekano wa sehemu (oanisha 
 cmd-slice-save-surface-lines-off = Washa mistari ya uso kwenye sehemu ukiwa na sehemu imefunguliwa kabla ya kuihifadhi
 cmd-slice-surface-lines-still-preparing = Mistari ya uso bado inaandaliwa; ihifadhi mara itakapochorwa
 cmd-slice-indexing-surfaces-section-lines = Inaorodhesha nyuso kwa mistari ya sehemu…
-cmd-slice-saved-surface-lines = Imehifadhi mistari { $count } kutoka nyuso { $surfaces } hadi { $layer }
+cmd-slice-saved-surface-lines = Imehifadhi mistari { $count } ya pointi nyingi kutoka nyuso { $surfaces } hadi { $layer }
 cmd-slice-section-lines-layer = Mistari ya Sehemu
 cmd-slice-set-section-grid-enabled = Weka gridi ya sehemu = { $enabled }
 cmd-slice-set-surface-lines = Weka mistari ya uso kwenye sehemu = { $enabled }
-cmd-smooth-count-corners = Pembe { $corners } kwenye mistari { $count }
+cmd-smooth-count-corners = Pembe { $corners } kwenye mistari { $count } ya pointi nyingi
 cmd-smooth-nothing-changed = Hakuna pembe ya kuzungusha; hakuna kilicholainishwa
-cmd-smooth-select-strings = Chagua mstari mmoja au zaidi unaoonekana na usiofungwa kabla ya kulainisha
-cmd-smooth-smooth-strings = Lainisha Mistari
-cmd-smooth-smoothed-count = Mistari { $count } imelainishwa, pembe { $corners } zimezungushwa
+cmd-smooth-select-strings = Chagua mstari mmoja wa pointi nyingi au zaidi unaoonekana na usiofungwa kabla ya kulainisha
+cmd-smooth-smooth-strings = Lainisha Mistari ya Pointi Nyingi
+cmd-smooth-smoothed-count = Mistari { $count } ya pointi nyingi imelainishwa, pembe { $corners } zimezungushwa
 cmd-clean-surface-cleaned = Uso '{ $surface }' umesafishwa: pointi { $welded } zimeunganishwa, sura { $collapsed } zilizobanwa zimeondolewa, mikunjo au nyufa zimerekebishwa: { $repaired ->
     [yes] ndiyo
    *[no] hapana
@@ -1184,7 +1184,7 @@ cmd-smooth-surface-smoothed = Uso '{ $surface }' umelainishwa kwa mizunguko { $p
 cmd-difference-surface-made = Urefu wa '{ $upper }' juu ya '{ $lower }' umetengenezwa kama uso: unene kutoka { $min } hadi { $max } m
 cmd-difference-surface-making = Inatafuta tofauti kati ya nyuso…
 cmd-smooth-surface-smoothing = Inalainisha uso…
-cmd-smooth-tolerance-must-be-positive = Kulainisha mistari kunahitaji ustahimilivu mkubwa kuliko sifuri
+cmd-smooth-tolerance-must-be-positive = Kulainisha mistari ya pointi nyingi kunahitaji ustahimilivu mkubwa kuliko sifuri
 cmd-split-created-2-open-polylines = Mistari 2 ya pointi nyingi iliyo wazi imeundwa
 cmd-split-line = Gawanya Mstari
 cmd-split-points-needs-interior-vertex = Gawanya kwa Vidokezo: chagua kipeo cha ndani cha mstari ulio wazi
@@ -1192,19 +1192,19 @@ cmd-split-polyline-into-two = Mstari wa chanzo wa pointi nyingi umegawanywa kuwa
 cmd-text-edit-finished = Umemaliza kuhariri maandishi ya kitu { $object_id }
 cmd-text-updated = Umesasisha maandishi kwenye kitu { $object_id }
 cmd-thin-nothing-removed = Hakuna kipeo ndani ya { $tolerance } m; hakuna kilichopunguzwa
-cmd-thin-thin-strings = Punguza Mistari
+cmd-thin-thin-strings = Punguza Mistari ya Pointi Nyingi
 cmd-thin-count-removed =
     { $removed ->
         [one] Kipeo { $removed }
        *[other] Vipeo { $removed }
     } kutoka { $count ->
-        [one] mstari { $count }
-       *[other] mistari { $count }
+        [one] mstari { $count } wa pointi nyingi
+       *[other] mistari { $count } ya pointi nyingi
     }
 cmd-thin-thinned-count =
     { $count ->
-        [one] Mstari { $count } umepunguzwa
-       *[other] Mistari { $count } imepunguzwa
+        [one] Mstari { $count } wa pointi nyingi umepunguzwa
+       *[other] Mistari { $count } ya pointi nyingi imepunguzwa
     }, { $removed ->
         [one] kipeo { $removed } kimeondolewa
        *[other] vipeo { $removed } vimeondolewa
@@ -1744,7 +1744,7 @@ edit-absolute-rl = RL Kamili
 edit-action = Kitendo
 edit-angle = Pembe
 edit-delete-vertex-number = Futa kipeo { $number }
-edit-delete-string-vertex-number = Futa kipeo { $number } cha mfuatano { $string }
+edit-delete-string-vertex-number = Futa kipeo { $number } cha mstari wa pointi nyingi { $string }
 edit-dip-help = Pembe kutoka mlalo, hasi chini: -90 ni shimo wima.
 edit-app-web-not-recommended-production = { $app } Web haipendekezwi kwa matumizi ya uzalishaji. Itumie kama onyesho tu.
 edit-application = Programu
@@ -1816,10 +1816,10 @@ edit-fill-segment-spacing = Nafasi
 edit-fill-segment-spacing-help = Umbali mkubwa zaidi kati ya vipeo vipya, kwa mita, unaopimwa katika 3D. Sehemu hugawanywa katika sehemu sawa.
 edit-next-vertex-add = Ongeza Kipeo
 edit-next-vertex-blocked-not-ready = Fungua mradi na utoke kwenye hali ya kuruka ili kuongeza kipeo
-edit-next-vertex-blocked-finish-dialog = Maliza au ghairi mstari kwanza
+edit-next-vertex-blocked-finish-dialog = Maliza au ghairi mstari wa pointi nyingi kwanza
 edit-next-vertex-blocked-no-layer = Chagua safu hai inayoonekana kwanza
-edit-next-vertex-blocked-picking = Chagua mstari wa kuendelezwa au kuchorwa upya kwanza
-edit-next-vertex-blocked-no-start = Ongeza kipeo cha kwanza cha mstari kwanza
+edit-next-vertex-blocked-picking = Chagua mstari wa pointi nyingi wa kuendelezwa au kuchorwa upya kwanza
+edit-next-vertex-blocked-no-start = Ongeza kipeo cha kwanza cha mstari wa pointi nyingi kwanza
 edit-next-vertex-blocked-not-finite = Nukta si nambari
 edit-next-vertex-blocked-on-last = Kipeo cha mwisho tayari kiko hapo
 edit-next-vertex-axis-help = Mahali kipeo kinachofuata kitakapokuwa kwenye { $axis }, kwa mita.
@@ -1856,21 +1856,21 @@ edit-selected-start-end-point-moves = Kidokezo cha mwanzo au mwisho kilichochagu
 edit-set-axis = Weka { $axis }
 edit-shortest = Fupi zaidi
 edit-show-vertex-number-in-table = Onyesha kipeo { $number } kwenye jedwali
-edit-show-string-vertex-number-in-table = Onyesha kipeo { $number } cha mfuatano { $string } kwenye jedwali
+edit-show-string-vertex-number-in-table = Onyesha kipeo { $number } cha mstari wa pointi nyingi { $string } kwenye jedwali
 edit-slope-angle-offset-positive-negative = Pembe ya mteremko wa mkabala. Pembe chanya na hasi huhamisha nakala juu au chini ya chanzo inaposogea kando.
-edit-smooth-strings = Lainisha Mistari
+edit-smooth-strings = Lainisha Mistari ya Pointi Nyingi
 edit-smooth-tolerance = Ustahimilivu
-edit-smooth-tolerance-help = Umbali mkubwa zaidi ambao mstari uliolainishwa unaweza kuwa mbali na wa awali, ukipimwa katika 3D. Ncha za mistari iliyo wazi na safu hubaki mahali zilipo.
+edit-smooth-tolerance-help = Umbali mkubwa zaidi ambao mstari wa pointi nyingi uliolainishwa unaweza kuwa mbali na wa awali, ukipimwa katika 3D. Ncha za mistari ya pointi nyingi iliyo wazi na safu hubaki mahali zilipo.
 edit-smooth-polylines-help = Mistari ya pointi nyingi inayolainishwa. Chagua huichagua kwenye mwonekano.
 edit-spacing = Nafasi
-edit-spacing-help = Umbali mkubwa zaidi kati ya vipeo, kando ya mstari
+edit-spacing-help = Umbali mkubwa zaidi kati ya vipeo, kando ya mstari wa pointi nyingi
 edit-speed = Kasi
 edit-start = Mwanzo
 edit-stop-generated-offset-where-its = Simamisha mkabala uliozalishwa pale njia yake inapokutana kwa mara ya kwanza na mtandao wa pembetatu unaoonekana.
 edit-target-rl = RL Lengwa
-edit-thin-strings = Punguza Mistari
+edit-thin-strings = Punguza Mistari ya Pointi Nyingi
 edit-thin-tolerance = Ustahimilivu
-edit-thin-tolerance-help = Kipeo huondolewa ikiwa mstari bila hicho unabaki ndani ya umbali huu kutoka kwake, ukipimwa katika 3D.
+edit-thin-tolerance-help = Kipeo huondolewa ikiwa mstari wa pointi nyingi bila hicho unabaki ndani ya umbali huu kutoka kwake, ukipimwa katika 3D.
 edit-thin-vertex-count = Vipeo: sasa { $before }, baada ya { $after }
 edit-thin-polylines-help = Mistari ya pointi nyingi inayopunguzwa. Chagua huichagua kwenye mwonekano.
 edit-type = Aina
@@ -2214,9 +2214,9 @@ object-edit-move-up = Hamisha juu
 object-edit-object-has-no-arc-segments = Kitu hiki hakina sehemu za mviringo.
 object-edit-object-has-single-position = Kitu hiki kina nafasi moja.
 object-edit-object-needs-least-required-vertices = Kitu hiki kinahitaji angalau vipeo { $required }
-object-edit-ring-vertex-gone = Kipeo hicho hakipo tena kwenye mstari
-object-edit-ring-string-locked = Mstari huu umefungwa, kwa hivyo kipeo chake hakiwezi kufutwa
-object-edit-ring-string-hidden = Mstari huu umefichwa, kwa hivyo kipeo chake hakiwezi kufutwa
+object-edit-ring-vertex-gone = Kipeo hicho hakipo tena kwenye mstari wa pointi nyingi
+object-edit-ring-string-locked = Mstari huu wa pointi nyingi umefungwa, kwa hivyo kipeo chake hakiwezi kufutwa
+object-edit-ring-string-hidden = Mstari huu wa pointi nyingi umefichwa, kwa hivyo kipeo chake hakiwezi kufutwa
 object-edit-one-more-properties-not-valid = Sifa moja au zaidi si nambari sahihi
 object-edit-perimeter-area = Mzingo m{ $length }, eneo m²{ $area }
 object-edit-reverse = Geuza
@@ -2454,7 +2454,7 @@ state-count-object-s-axis-value = vitu { $count } · { $axis } { $value }
 state-count-object-s-closed = vitu { $count } · { $closed }
 state-count-object-s-spacing = vitu { $count } · nafasi { $spacing } m
 state-count-object-s-tolerance = vitu { $count } · ustahimilivu { $tolerance } m
-state-points-controls-outline = vidokezo { $count } · mifuatano { $controls } ya udhibiti · imekatwa kwa muhtasari wa vidokezo
+state-points-controls-outline = vidokezo { $count } · mstari/mistari { $controls } ya udhibiti · imekatwa kwa muhtasari wa vidokezo
 state-count-object-s-weight = vitu { $count } · { $weight }
 state-count-object-s-z-elevation = vitu { $count } · Z { $elevation }
 state-create-collection = Unda Mkusanyiko
@@ -2486,7 +2486,7 @@ state-finish-open-polyline = Maliza mstari wa pointi nyingi ulio wazi
 state-fit-extents = Oanisha na wigo
 state-fix-release-centre-both-views = Funga au achilia kitovu ambacho mionekano yote miwili inazunguka
 state-show-hide-section-surface-lines = Onyesha au ficha mistari ya uso kwenye sehemu
-state-save-section-surface-lines-as-strings = Hifadhi mistari ya uso ya sehemu kama mifuatano
+state-save-section-surface-lines-as-strings = Hifadhi mistari ya uso ya sehemu kama mistari ya pointi nyingi
 state-generate-contours = Zalisha Mistari ya Mwinuko
 state-hidden = Imefichwa
 state-import-drillholes = Ingiza Mashimo ya Uchimbaji
@@ -2497,9 +2497,9 @@ state-import-raster = Ingiza Rasta
 state-import-triangulation = Ingiza Mtandao wa pembetatu
 state-insert-intersection-points = Ingiza Vidokezo vya Makutano
 state-insert-points-elevation = Ingiza Vidokezo kwenye Kimo
-state-thin-strings = Punguza Mistari
+state-thin-strings = Punguza Mistari ya Pointi Nyingi
 state-insert-points-spacing = Ingiza Vidokezo kwa Nafasi
-state-smooth-strings = Lainisha Mistari
+state-smooth-strings = Lainisha Mistari ya Pointi Nyingi
 state-keep-inside = Weka ndani
 state-keep-outside = Weka nje
 state-kriged-block-model = Mfano wa Vitalu wa Kriging
@@ -2736,10 +2736,10 @@ toolbars-explode-polyline-lines = Vunja Mstari wa Pointi Nyingi kuwa Mistari
 toolbars-insert-points-crossings = Ingiza Vidokezo kwenye Makutano
 toolbars-measure-distance = Pima Umbali
 toolbars-new-layer = Tabaka Jipya
-toolbars-reverse-strings = Geuza Mwelekeo wa Mstari
+toolbars-reverse-strings = Geuza Mwelekeo wa Mstari wa Pointi Nyingi
 toolbars-split-polyline-points = Gawanya Mstari wa Pointi Nyingi kwa Vidokezo
 toolbars-strike-dip = Mwelekeo na Mteremko
-toolbars-thin-strings = Punguza Mistari
+toolbars-thin-strings = Punguza Mistari ya Pointi Nyingi
 toolbars-tool-not-available-section-view = { $tool } - hakipatikani kwenye mwonekano wa sehemu
 
 ## Tri strings
@@ -2978,14 +2978,14 @@ ui-click-circle-centre = Bofya kitovu cha duara
 ui-click-closed-polyline-use-blast = Bofya mstari wa pointi nyingi uliofungwa wa kutumia kama umbo la ulipuaji
 ui-click-collar-add-edit-initiation = Bofya kola ili kuongeza au kuhariri kidokezo cha kuanzia
 ui-click-copy-first-vertex = Bofya kipeo ambapo nakala inaanzia
-ui-click-copy-last-vertex = Bofya kipeo ambapo nakala inaishia, kwenye mfuatano uleule
-ui-click-string-end = Bofya karibu na mwisho wa mfuatano
+ui-click-copy-last-vertex = Bofya kipeo ambapo nakala inaishia, kwenye mstari uleule wa pointi nyingi
+ui-click-string-end = Bofya karibu na mwisho wa mstari wa pointi nyingi
 ui-click-redraw-first-vertex = Bofya kipeo ambapo uchoraji upya unaanzia
 ui-click-redraw-last-vertex = Chora sehemu mpya, kisha bofya kipeo ambapo inaishia
-ui-click-string-insert-point = Bofya mstari mahali nukta inapoenda
+ui-click-string-insert-point = Bofya mstari wa pointi nyingi mahali nukta inapoenda
 ui-click-segment-fill = Bofya sehemu ya kujaza
-ui-click-string-to-split = Bofya mfuatano wa kugawanya
-ui-click-crossing-string = Bofya mfuatano unaoukatiza
+ui-click-string-to-split = Bofya mstari wa pointi nyingi wa kugawanya
+ui-click-crossing-string = Bofya mstari wa pointi nyingi unaoukatiza
 ui-click-piece-remove = Bofya kipande cha kuondoa
 ui-click-first-vertex = Bofya kipeo cha kwanza
 ui-click-perimeter-point-type-radius = Bofya kidokezo cha mzunguko au andika radiasi
@@ -3005,7 +3005,7 @@ ui-right-click-delay-palette-heading = bofya kulia kichwa cha Pala ya Muda wa Ku
 ui-select-designs = Chagua miundo
 ui-select-endpoint-join = Chagua ncha ya kuunganisha
 ui-pick-first-plane-point = Chagua kidokezo cha kwanza kwenye ndege
-ui-drape-follows-triangles = Mistari itafuata uso kati ya vipeo vyake
+ui-drape-follows-triangles = Mistari ya pointi nyingi itafuata uso kati ya vipeo vyake
 ui-pick-second-plane-point = Chagua kidokezo cha pili kwenye ndege
 ui-pick-third-plane-point = Chagua kidokezo cha tatu kwenye ndege, nje ya mstari wa viwili vya kwanza
 ui-select-first-crest-toe-point = Chagua kidokezo cha kwanza cha kilele/mguu
@@ -4035,7 +4035,7 @@ cmd-reference-surface-extent-string-crosses-itself-plan = Mstari wa pointi nying
 cmd-reference-surface-extent-string-has-non-finite = Mstari wa pointi nyingi wa mipaka una viwianishi visivyo na kikomo
 cmd-reference-surface-extent-string-needs-least-three = Mstari wa pointi nyingi wa mipaka unahitaji angalau vipeo vitatu tofauti
 cmd-reference-surface-extent-string-no-longer-available = Mstari wa pointi nyingi wa mipaka haupatikani tena
-cmd-reference-surface-extent-outside-envelope = Mstari wa eneo unatoka nje ya { $envelope }; uchore ndani yake
+cmd-reference-surface-extent-outside-envelope = Mstari wa pointi nyingi wa eneo unatoka nje ya { $envelope }; uchore ndani yake
 cmd-reference-surface-points-outside-envelope = Pointi { $count } ziko nje ya { $envelope }; chora eneo ndani yake ili kuzitumia kama tegemeo
 cmd-reference-surface-heights-outside-envelope = Gridi inafika RL { $height }, nje ya RL { $base } hadi { $top } ya bahasha ya modeli
 cmd-reference-surface-mixed-qualities = Pointi zina ubora { $count } tofauti, au pointi za ubora na za urefu pamoja: jenga ubora mmoja kwa wakati

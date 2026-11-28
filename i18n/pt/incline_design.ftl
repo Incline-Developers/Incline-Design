@@ -58,8 +58,8 @@ ws-menubar-geology-edit = Editar
 ws-menubar-geology-insert-at-elevation = Inserir pontos à cota...
 ws-menubar-geology-insert-at-spacing = Inserir pontos em intervalos...
 ws-menubar-geology-join-split = Unir e dividir
-ws-menubar-geology-copy-along-string = Copiar ao longo de uma cadeia
-ws-menubar-geology-carry-on-string = Continuar uma cadeia
+ws-menubar-geology-copy-along-string = Copiar ao longo de uma polilinha
+ws-menubar-geology-carry-on-string = Continuar uma polilinha
 ws-menubar-geology-redraw-run = Redesenhar entre vértices
 ws-menubar-geology-insert-point = Inserir ponto
 ws-menubar-geology-fill-segment = Preencher segmento...
@@ -69,13 +69,13 @@ ws-menubar-geology-explode-to-points = Explodir polilinha em pontos
 ws-menubar-geology-drag-vertex = Arrastar um vértice
 ws-menubar-geology-nudge-rl = Ajustar cota...
 ws-menubar-geology-surface-lines = Linhas de superfície na secção
-ws-menubar-geology-save-surface-lines = Guardar linhas de superfície como linhas
+ws-menubar-geology-save-surface-lines = Guardar linhas de superfície como polilinhas
 ws-menubar-geology-next-vertex = Próximo vértice...
 ws-menubar-geology-remove-last-vertex = Remover último vértice
 ws-menubar-geology-surface = Superfície
 ws-menubar-geology-new-layer = Nova camada...
-ws-menubar-geology-thin = Simplificar linhas...
-ws-menubar-geology-smooth = Suavizar linhas...
+ws-menubar-geology-thin = Simplificar polilinhas...
+ws-menubar-geology-smooth = Suavizar polilinhas...
 ws-menubar-geology-smooth-surface = Suavizar superfície...
 ws-menubar-geology-difference-surfaces = Diferença entre superfícies...
 ws-menubar-geology-clean-surface = Limpar superfície...
@@ -674,9 +674,9 @@ cmd-move-tool-moved-collars = Deslocamento aplicado ({ $delta }) a { $count } bo
 cmd-move-tool-moved-objects = Deslocamento ({ $delta }) aplicado a { $count } objeto(s)
 cmd-move-tool-count-hole-s = { $count } furo(s)
 cmd-next-vertex-moved-onto-section = Movido { $distance } m para a secção
-cmd-next-vertex-copied-vertices = Copiados { $count } vértices ao longo da cadeia
-cmd-string-rework-closed = Uma cadeia fechada não tem extremidade a partir da qual continuar
-cmd-string-rework-changed = A cadeia mudou, selecione-a novamente
+cmd-next-vertex-copied-vertices = Copiados { $count } vértices ao longo da polilinha
+cmd-string-rework-closed = Uma polilinha fechada não tem extremidade a partir da qual continuar
+cmd-string-rework-changed = A polilinha mudou, selecione-a novamente
 cmd-string-rework-dropped = A continuação ou o redesenho terminou quando o espaço de trabalho mudou; os seus { $count } pontos desenhados não foram guardados
 cmd-string-rework-redrew =
     Trecho redesenhado: { $removed ->
@@ -693,45 +693,45 @@ cmd-string-fill-added =
        *[other] O segmento foi preenchido com { $count } novos vértices
     }
 cmd-string-fill-too-many = Isso adicionaria { $count } vértices; o máximo é { $most }. Use um espaçamento maior, ou divida o segmento com Inserir ponto e preencha cada parte
-cmd-string-split-into = Dividida em { $count } cadeias
-cmd-string-split-opened = O anel foi aberto onde a cadeia o cruza
-cmd-string-split-no-crossing = Não há cruzamento nessa cadeia
+cmd-string-split-into = Dividida em { $count } polilinhas
+cmd-string-split-opened = O anel foi aberto onde a polilinha o cruza
+cmd-string-split-no-crossing = Não há cruzamento nessa polilinha
 cmd-string-trim-removed = Foi removido um trecho entre cruzamentos
-cmd-string-click-missed = Nenhuma linha visível e desbloqueada sob o cursor
-cmd-string-click-missed-vertex = Nenhum vértice de linha visível e desbloqueada sob o cursor
+cmd-string-click-missed = Nenhuma polilinha visível e desbloqueada sob o cursor
+cmd-string-click-missed-vertex = Nenhum vértice de polilinha visível e desbloqueada sob o cursor
 cmd-string-click-by-vertex = Muito perto de um vértice: clique no segmento longe das extremidades
-cmd-string-nudge-locked = O vértice retido está numa linha oculta ou bloqueada, por isso fica onde está
+cmd-string-nudge-locked = O vértice retido está numa polilinha oculta ou bloqueada, por isso fica onde está
 cmd-object-edit-edited-kind = { $kind } editado
 cmd-object-edit-edited-kind-count-vertices = { $kind } editado ({ $count } vértices)
 cmd-object-edit-no-changes-apply = Sem alterações a aplicar
 cmd-object-edit-object-changed-since-editor-opened = Este objeto mudou desde que o editor foi aberto; reabra-o para editar a versão atual
 cmd-object-edit-target-changed = O objeto em edição mudou; a edição foi descartada
 cmd-object-edit-object-no-longer-exists-document = Esse objeto já não existe no documento
-cmd-object-edit-no-strings-reverse = Nenhuma linha selecionada foi invertida
+cmd-object-edit-no-strings-reverse = Nenhuma polilinha selecionada foi invertida
 cmd-object-edit-strings-read-same-reversed =
     { $count ->
-        [one] { $count } linha mantida como estava: lida ao contrário, é igual
-       *[other] { $count } linhas mantidas como estavam: lidas ao contrário, são iguais
+        [one] { $count } polilinha mantida como estava: lida ao contrário, é igual
+       *[other] { $count } polilinhas mantidas como estavam: lidas ao contrário, são iguais
     }
 cmd-object-edit-reversed-strings =
     { $count ->
-        [one] { $count } linha invertida
-       *[other] { $count } linhas invertidas
+        [one] { $count } polilinha invertida
+       *[other] { $count } polilinhas invertidas
     }
 cmd-object-edit-reverse-left-layer-locked =
     { $count ->
-        [one] { $count } linha numa camada bloqueada mantida como estava
-       *[other] { $count } linhas em camadas bloqueadas mantidas como estavam
+        [one] { $count } polilinha numa camada bloqueada mantida como estava
+       *[other] { $count } polilinhas em camadas bloqueadas mantidas como estavam
     }
 cmd-object-edit-reverse-left-locked =
     { $count ->
-        [one] { $count } linha bloqueada mantida como estava
-       *[other] { $count } linhas bloqueadas mantidas como estavam
+        [one] { $count } polilinha bloqueada mantida como estava
+       *[other] { $count } polilinhas bloqueadas mantidas como estavam
     }
 cmd-object-edit-reverse-left-hidden =
     { $count ->
-        [one] { $count } linha oculta mantida como estava
-       *[other] { $count } linhas ocultas mantidas como estavam
+        [one] { $count } polilinha oculta mantida como estava
+       *[other] { $count } polilinhas ocultas mantidas como estavam
     }
 cmd-object-edit-select-single-design-object-edit = Selecione um único objeto de desenho para editar
 cmd-object-edit-unassigned = Não atribuído
@@ -848,10 +848,10 @@ cmd-prismoid-grid-unmask-discarded = O desmascaramento da grade de prismoides '{
 cmd-prismoid-grid-mask-rederive = Use Criar modelo de blocos a partir de grade de prismoides novamente para levar a máscara a um modelo de blocos
 cmd-prismoid-grid-unmask-nothing = Nenhum prismoide de '{ $grid }' precisava ser desmascarado
 cmd-prismoid-grid-trimming = Aparando grades de prismoides…
-cmd-prismoid-grid-trim-name-below = { $grid } abaixo de { $surface }
-cmd-prismoid-grid-trim-name-above = { $grid } acima de { $surface }
-cmd-prismoid-grid-trim-strata-name-below = { $strata } abaixo de { $surface }
-cmd-prismoid-grid-trim-strata-name-above = { $strata } acima de { $surface }
+cmd-prismoid-grid-trim-name-below = { $grid } Abaixo de { $surface }
+cmd-prismoid-grid-trim-name-above = { $grid } Acima de { $surface }
+cmd-prismoid-grid-trim-strata-name-below = { $strata } Abaixo de { $surface }
+cmd-prismoid-grid-trim-strata-name-above = { $strata } Acima de { $surface }
 cmd-prismoid-grid-trimmed = '{ $grid }' aparada a '{ $surface }', mantendo o terreno { $relation } dela. Prismoides inteiros: { $whole }, cortados: { $cut }, removidos: { $gone }
 cmd-prismoid-grid-trimmed-off = Aparado: { $volume } m³
 cmd-prismoid-grid-trimmed-off-tonnes = Aparado: { $volume } m³, { $tonnes } t
@@ -870,8 +870,8 @@ cmd-prismoid-grid-trim-too-many-cuts = Cortar '{ $grid }' ao longo de '{ $surfac
 cmd-prismoid-grid-changed-while-trimming = A grade de prismoides '{ $grid }' mudou enquanto era aparada; nenhuma grade foi criada a partir dela. Apare-a novamente.
 cmd-prismoid-grid-trim-reaches-none = '{ $surface }' não alcança nenhuma das grades de prismoides marcadas; nada foi aparado.
 cmd-prismoid-grid-trim-subcrop-layer = Subafloramento de { $surface }
-cmd-prismoid-grid-trim-subcrop = Linhas de subafloramento na camada '{ $layer }': { $roof } onde '{ $surface }' encontra um teto e { $floor } onde encontra um muro
-cmd-prismoid-grid-trim-subcrop-discarded-project-closed = As linhas de subafloramento de '{ $surface }' foram descartadas: o projeto foi fechado
+cmd-prismoid-grid-trim-subcrop = Polilinhas de subafloramento na camada '{ $layer }': { $roof } onde '{ $surface }' encontra um teto e { $floor } onde encontra um muro
+cmd-prismoid-grid-trim-subcrop-discarded-project-closed = As polilinhas de subafloramento de '{ $surface }' foram descartadas: o projeto foi fechado
 cmd-prismoid-grid-making-surface = Criando uma superfície a partir da grade de prismoides…
 cmd-prismoid-grid-surface-made = '{ $name }' criada a partir da grade de prismoides '{ $grid }': { $quantity } em { $nodes } nós. Para traçar as suas curvas, mude para o espaço de trabalho Produção, selecione a superfície e execute ali Gerar linhas de curva de nível a partir do menu Triangulação
 cmd-prismoid-grid-surface-empty = Nenhuma superfície para { $quantity } na grade de prismoides '{ $grid }': nenhum grupo de quatro prismoides vizinhos tem todos um valor
@@ -941,37 +941,37 @@ cmd-raster-undraped = Rasters removidos de { $count } triangulação(ões)
 cmd-reference-surface-build-surface-failed-error = Falha ao construir a superfície: { $error }
 cmd-reference-surface-building-surface = A construir superfície…
 cmd-reference-surface-built-surface-name-inside-grid = Superfície { $name } construída sobre { $inside } nó(s) da grelha dentro da extensão, em { $vertex_count } nó(s) e { $face_count } face(s), caixa z de { $low } a { $high }{ $support }{ $controls }
-cmd-reference-surface-count-control-string-s-entered = ; { $count } linha(s) de controlo introduzida(s) como { $points } ponto(s){ $crossings }
-cmd-reference-surface-count-other-strings-hidden = As outras { $count } linha(s) de controlo estão ocultas; Mostrar tudo na barra de vista volta a mostrá-las
+cmd-reference-surface-count-control-string-s-entered = ; { $count } polilinha(s) de controlo introduzida(s) como { $points } ponto(s){ $crossings }
+cmd-reference-surface-count-other-strings-hidden = As outras { $count } polilinha(s) de controlo estão ocultas; Mostrar tudo na barra de vista volta a mostrá-las
 cmd-unhide-all-count = { $count } objeto(s) oculto(s) voltaram a ser mostrados
 cmd-unhide-all-objects-items-count = { $objects } objeto(s) oculto(s) e { $items } item(ns) voltaram a ser mostrados
 cmd-unhide-all-nothing-hidden = Não há objetos ocultos nas camadas carregadas
 cmd-reference-surface-count-point-s-inside-extent = { $count } ponto(s) dentro da extensão; uma superfície precisa de pelo menos { $minimum }
 cmd-reference-surface-count-point-s-outside-extent = ; { $count } ponto(s) fora da extensão moldaram-na como apoio
 cmd-reference-surface-count-point-s-selected-surface = { $count } ponto(s) selecionado(s); uma superfície precisa de pelo menos { $minimum }
-cmd-reference-surface-picks-and-vertices-selected-surface = { $picks } ponto(s) e { $vertices } vértice(s) de linhas de controlo selecionado(s); uma superfície precisa de pelo menos { $minimum } no total
-cmd-reference-surface-count-places-stop-build = { $count } local(is) nas linhas de controlo impedem a construção, cada um assinalado com um círculo:
-cmd-reference-surface-cleaned-heading = Construir superfície limpou a sua própria cópia das linhas de controlo, como fariam Limpar linhas e Unir tudo à altura média; as linhas no projeto ficam inalteradas:
+cmd-reference-surface-picks-and-vertices-selected-surface = { $picks } ponto(s) e { $vertices } vértice(s) de polilinhas de controlo selecionado(s); uma superfície precisa de pelo menos { $minimum } no total
+cmd-reference-surface-count-places-stop-build = { $count } local(is) nas polilinhas de controlo impedem a construção, cada um assinalado com um círculo:
+cmd-reference-surface-cleaned-heading = Construir superfície limpou a sua própria cópia das polilinhas de controlo, como fariam Limpar polilinhas e Unir tudo à altura média; as polilinhas no projeto ficam inalteradas:
 cmd-reference-surface-cleaned-repeats = { $count } local(is) onde pontos repetidos foram fundidos num só, em { $places }
 cmd-reference-surface-cleaned-spikes = { $count } pico(s) removido(s), em { $places }
-cmd-reference-surface-cleaned-retraces = { $count } troço(s) que voltam sobre uma linha cortado(s), em { $places }
-cmd-reference-surface-cleaned-loops = { $count } laço(s) onde uma linha se cruza a si mesma removido(s), em { $places }
+cmd-reference-surface-cleaned-retraces = { $count } troço(s) que voltam sobre uma polilinha cortado(s), em { $places }
+cmd-reference-surface-cleaned-loops = { $count } laço(s) onde uma polilinha se cruza a si mesma removido(s), em { $places }
 cmd-reference-surface-cleaned-zeros = { $count } vértice(s) em z = 0 removido(s), em { $places }
 cmd-reference-surface-cleaned-heights = { $count } altura(s) isolada(s) muito afastada(s) das vizinhas removida(s), em { $places }
-cmd-reference-surface-cleaned-shared-cut = { $count } troço(s) partilhado(s) por duas linhas retirado(s) da mais curta, em { $places }
-cmd-reference-surface-cleaned-removed = { $count } linha(s) que correm ao longo de outra em todo o comprimento retirada(s) da cópia, em { $places }
+cmd-reference-surface-cleaned-shared-cut = { $count } troço(s) partilhado(s) por duas polilinhas retirado(s) da mais curta, em { $places }
+cmd-reference-surface-cleaned-removed = { $count } polilinha(s) que correm ao longo de outra em todo o comprimento retirada(s) da cópia, em { $places }
 cmd-reference-surface-cleaned-joined-small = { $count } cruzamento(s) com diferença de { $limit } m ou menos unido(s) à altura média, em { $places }
 cmd-reference-surface-cleaned-joined-on-request = { $count } cruzamento(s) com diferença de mais de { $low } m e até { $high } m unido(s) à altura média, em { $places }
-cmd-reference-surface-cleaned-vertex-shared = { $count } vértice(s) partilhado(s) inserido(s) onde as linhas diferem mais de { $limit } m, em { $places }
-cmd-reference-surface-left-out-count = { $count } linha(s) de controlo deixada(s) de fora desta construção, cada uma assinalada com um círculo e selecionada; a superfície é construída com as restantes:
-cmd-reference-surface-left-out-below = Linha { $string } deixada de fora: fica { $amount } m abaixo de { $others } em { $places }
-cmd-reference-surface-left-out-above = Linha { $string } deixada de fora: fica { $amount } m acima de { $others } em { $places }
-cmd-reference-surface-left-out-above-and-below = Linha { $string } deixada de fora: fica { $amount } m acima e abaixo de { $others } em { $places }
-cmd-reference-surface-left-out-along = Linha { $string } deixada de fora: corre ao longo de { $others } em { $places }
+cmd-reference-surface-cleaned-vertex-shared = { $count } vértice(s) partilhado(s) inserido(s) onde as polilinhas diferem mais de { $limit } m, em { $places }
+cmd-reference-surface-left-out-count = { $count } polilinha(s) de controlo deixada(s) de fora desta construção, cada uma assinalada com um círculo e selecionada; a superfície é construída com as restantes:
+cmd-reference-surface-left-out-below = Polilinha { $string } deixada de fora: fica { $amount } m abaixo de { $others } em { $places }
+cmd-reference-surface-left-out-above = Polilinha { $string } deixada de fora: fica { $amount } m acima de { $others } em { $places }
+cmd-reference-surface-left-out-above-and-below = Polilinha { $string } deixada de fora: fica { $amount } m acima e abaixo de { $others } em { $places }
+cmd-reference-surface-left-out-along = Polilinha { $string } deixada de fora: corre ao longo de { $others } em { $places }
 cmd-reference-surface-left-out-range = { $low } a { $high }
-cmd-reference-surface-left-out-other-string = a linha { $string }
-cmd-reference-surface-left-out-other-strings = as linhas { $strings }
-cmd-reference-surface-left-out-too-short = Linha { $string } deixada de fora: tem menos de dois vértices distintos, em ({ $x }, { $y })
+cmd-reference-surface-left-out-other-string = a polilinha { $string }
+cmd-reference-surface-left-out-other-strings = as polilinhas { $strings }
+cmd-reference-surface-left-out-too-short = Polilinha { $string } deixada de fora: tem menos de dois vértices distintos, em ({ $x }, { $y })
 cmd-reference-surface-no-memory-points = Memória insuficiente para os pontos da superfície
 cmd-reference-surface-no-memory-outline = Memória insuficiente para o contorno
 cmd-reference-surface-no-memory-nodes = Memória insuficiente para os nós da superfície
@@ -987,16 +987,16 @@ cmd-reference-surface-grid-spans-over-budget = A grade abrange { $columns } x { 
 cmd-reference-surface-grid-runs-mismatch = Os trechos da grade não correspondem às linhas da grade
 cmd-reference-surface-grid-runs-out-of-order = Os trechos da grade estão fora de ordem na linha { $row }
 cmd-reference-surface-grid-nodes-over-budget = A grade precisa de { $count } nós dentro da extensão, acima do limite de { $budget }; um espaçamento de { $spacing } m ou mais cabe
-cmd-reference-surface-left-out-ends-where-it-starts = Linha { $string } deixada de fora: termina onde começa, em ({ $x }, { $y })
-cmd-reference-surface-left-out-turns-back = Linha { $string } deixada de fora: volta atrás em ({ $x }, { $y })
-cmd-reference-surface-left-out-crosses-itself = Linha { $string } deixada de fora: cruza-se a si mesma em ({ $x }, { $y })
-cmd-reference-surface-left-out-points-disagree = Linha { $string } deixada de fora: dois dos seus pontos no mesmo local em planta estão a { $miss } m de altura entre si, em ({ $x }, { $y })
-cmd-reference-surface-left-out-none-left = Deixar de fora as linhas em conflito ou malformadas não deixaria nenhuma linha de controlo, por isso nada é construído
-cmd-reference-surface-thinned = As linhas de controlo davam demasiados pontos para uma superfície, por isso a construção desbastou a sua cópia: { $kept } ponto(s) mantido(s), nas extremidades, onde se cruzam e em cada vértice a mais de { $tolerance } m da linha sem ele, em planta ou em altura{ $raised }, e pontos colocados ao longo delas a cada { $spacing } m; { $used } ponto(s) usado(s) de um orçamento de { $budget }
+cmd-reference-surface-left-out-ends-where-it-starts = Polilinha { $string } deixada de fora: termina onde começa, em ({ $x }, { $y })
+cmd-reference-surface-left-out-turns-back = Polilinha { $string } deixada de fora: volta atrás em ({ $x }, { $y })
+cmd-reference-surface-left-out-crosses-itself = Polilinha { $string } deixada de fora: cruza-se a si mesma em ({ $x }, { $y })
+cmd-reference-surface-left-out-points-disagree = Polilinha { $string } deixada de fora: dois dos seus pontos no mesmo local em planta estão a { $miss } m de altura entre si, em ({ $x }, { $y })
+cmd-reference-surface-left-out-none-left = Deixar de fora as polilinhas em conflito ou malformadas não deixaria nenhuma polilinha de controlo, por isso nada é construído
+cmd-reference-surface-thinned = As polilinhas de controlo davam demasiados pontos para uma superfície, por isso a construção desbastou a sua cópia: { $kept } ponto(s) mantido(s), nas extremidades, onde se cruzam e em cada vértice a mais de { $tolerance } m da polilinha sem ele, em planta ou em altura{ $raised }, e pontos colocados ao longo delas a cada { $spacing } m; { $used } ponto(s) usado(s) de um orçamento de { $budget }
 cmd-reference-surface-thinned-raised = (subida de { $first } m, porque menos não caberia)
-cmd-reference-surface-thin-refused = As linhas de controlo não cabem no orçamento de { $budget } pontos para uma superfície: mesmo mantendo só as extremidades, os cruzamentos e os vértices a mais de { $tolerance } m da linha sem eles, dão { $kept } ponto(s), { $total } com os { $picks } ponto(s) escolhido(s); nada é construído
-cmd-reference-surface-picks-over-budget = Os { $picks } ponto(s) escolhido(s) fornecidos, contados antes de fundir os repetidos, não deixam espaço às linhas de controlo no orçamento de { $budget } pontos para uma superfície; nada é construído
-cmd-reference-surface-count-refused-strings-selected = { $count } linha(s) de controlo recusada(s) estão agora selecionada(s)
+cmd-reference-surface-thin-refused = As polilinhas de controlo não cabem no orçamento de { $budget } pontos para uma superfície: mesmo mantendo só as extremidades, os cruzamentos e os vértices a mais de { $tolerance } m da polilinha sem eles, dão { $kept } ponto(s), { $total } com os { $picks } ponto(s) escolhido(s); nada é construído
+cmd-reference-surface-picks-over-budget = Os { $picks } ponto(s) escolhido(s) fornecidos, contados antes de fundir os repetidos, não deixam espaço às polilinhas de controlo no orçamento de { $budget } pontos para uma superfície; nada é construído
+cmd-reference-surface-count-refused-strings-selected = { $count } polilinha(s) de controlo recusada(s) estão agora selecionada(s)
 cmd-reference-surface-meeting-count-crossing-s = encontrando-se em { $count } cruzamento(s)
 cmd-reference-surface-and-more = , … e mais { $more }
 cmd-reference-surface-no-mask-selected-surface-outline = Nenhuma máscara selecionada; a superfície é recortada pelo contorno dos pontos mais { $buffer } m
@@ -1004,9 +1004,9 @@ cmd-reference-surface-no-part-surface-falls-inside = Nenhuma parte da superfíci
 cmd-reference-surface-open-project-before-building-surface = Abra um projeto antes de construir uma superfície
 cmd-reference-surface-selected-point-has-non-finite = Um ponto selecionado tem coordenadas não finitas
 cmd-reference-surface-selected-points-span-count-layers = Os pontos selecionados abrangem { $count } camadas; a superfície é colocada em { $section }
-cmd-reference-surface-control-string-index-has-two = A linha de controlo { $index } tem dois vértices a menos de { $distance } m de ({ $x }, { $y }) em planta a alturas diferentes
+cmd-reference-surface-control-string-index-has-two = A polilinha de controlo { $index } tem dois vértices a menos de { $distance } m de ({ $x }, { $y }) em planta a alturas diferentes
 cmd-reference-surface-control-strings-b-cross-near = As polilinhas de controlo { $a } e { $b } cruzam outros controlos a menos de { $distance } m de ({ $x }, { $y }) em planta, a { $za } m e { $zb } m: demasiado afastadas em altura para serem um só ponto
-cmd-reference-surface-run-record-used-point = Registo de execução: { $used } ponto(s) usado(s) de { $picks } escolhido(s), { $merged } fundidos, { $left_out } sob linhas de controlo excluídos ({ $overridden } a outra altura); { $method }, espaçamento de { $spacing } m; por { $author } em { $date }
+cmd-reference-surface-run-record-used-point = Registo de execução: { $used } ponto(s) usado(s) de { $picks } escolhido(s), { $merged } fundidos, { $left_out } sob polilinhas de controlo excluídos ({ $overridden } a outra altura); { $method }, espaçamento de { $spacing } m; por { $author } em { $date }
 cmd-reference-surface-count-pair-s-points-closer = { $count } par(es) de pontos a menos de { $spacing } m em planta são mais íngremes que { $degrees } graus; a grelha não os consegue seguir sem ondulações:
 cmd-reference-surface-steep-pair = ({ $ax }, { $ay }, { $az }) e ({ $bx }, { $by }, { $bz }): { $distance } m de distância, { $rise } m de altura, { $slope } graus
 cmd-reference-surface-surface-could-not-cut = Não foi possível cortar a superfície ao longo da extensão perto de ({ $x }, { $y })
@@ -1029,55 +1029,55 @@ cmd-strat-import-filled-groups = Coluna estratigráfica preenchida para { $field
 cmd-string-clean-and = e
 cmd-string-clean-checks-pass = As verificações de Construir superfície passam na camada { $layer }
 cmd-string-clean-checks-pass-joined = As verificações de Construir superfície passam na camada { $layer } depois de unir { $joins } cruzamento(s) de { $limit } m ou menos na sua própria cópia
-cmd-string-clean-build-would-leave-out = Construir superfície deixaria de fora a(s) linha(s) { $strings } da camada { $layer } e construiria com as restantes
+cmd-string-clean-build-would-leave-out = Construir superfície deixaria de fora a(s) polilinha(s) { $strings } da camada { $layer } e construiria com as restantes
 cmd-string-clean-checks-refuse = As verificações de Construir superfície ainda recusam a camada { $layer }: { $count } local(is) assinalado(s) com um círculo
 cmd-string-clean-checks-refuse-joined = As verificações de Construir superfície ainda recusam a camada { $layer } depois de unir { $joins } cruzamento(s) de { $limit } m ou menos na sua própria cópia: { $count } local(is) assinalado(s) com um círculo
-cmd-string-clean-clean-strings = Limpar linhas
-cmd-string-clean-clean-this-string = Limpar esta linha
-cmd-string-clean-cleaning-strings = Limpando linhas…
-cmd-string-clean-hand-along = Para corrigir à mão: as linhas { $strings } correm uma ao longo da outra em ({ $x }, { $y })
-cmd-string-clean-hand-build-refuses = Para corrigir à mão: Construir superfície ainda recusa as linhas que nada acima nomeia: { $refusal }
-cmd-string-clean-hand-crosses-itself = Para corrigir à mão: a linha { $string } cruza-se a si mesma em ({ $x }, { $y })
-cmd-string-clean-hand-crossing = Para corrigir à mão: as linhas { $strings } diferem { $miss } m em ({ $x }, { $y })
-cmd-string-clean-hand-ends-where-it-starts = Para corrigir à mão: a linha { $string } termina onde começa em ({ $x }, { $y })
-cmd-string-clean-hand-near-miss = Para corrigir à mão: as linhas { $strings } passam perto sem se encontrarem, com diferença de { $miss } m, em ({ $x }, { $y })
-cmd-string-clean-hand-points-disagree = Para corrigir à mão: a linha { $string } tem dois pontos no mesmo local em planta, a { $miss } m de altura entre si, em ({ $x }, { $y })
-cmd-string-clean-hand-too-short = Para corrigir à mão: a linha { $string } tem menos de dois vértices distintos, em ({ $x }, { $y })
-cmd-string-clean-hand-turns-back = Para corrigir à mão: a linha { $string } volta atrás em ({ $x }, { $y })
-cmd-string-clean-height-dropped = Linha { $string }: removida uma altura a { $offset } m das vizinhas em ({ $x }, { $y }, { $z })
+cmd-string-clean-clean-strings = Limpar polilinhas
+cmd-string-clean-clean-this-string = Limpar esta polilinha
+cmd-string-clean-cleaning-strings = Limpando polilinhas…
+cmd-string-clean-hand-along = Para corrigir à mão: as polilinhas { $strings } correm uma ao longo da outra em ({ $x }, { $y })
+cmd-string-clean-hand-build-refuses = Para corrigir à mão: Construir superfície ainda recusa as polilinhas que nada acima nomeia: { $refusal }
+cmd-string-clean-hand-crosses-itself = Para corrigir à mão: a polilinha { $string } cruza-se a si mesma em ({ $x }, { $y })
+cmd-string-clean-hand-crossing = Para corrigir à mão: as polilinhas { $strings } diferem { $miss } m em ({ $x }, { $y })
+cmd-string-clean-hand-ends-where-it-starts = Para corrigir à mão: a polilinha { $string } termina onde começa em ({ $x }, { $y })
+cmd-string-clean-hand-near-miss = Para corrigir à mão: as polilinhas { $strings } passam perto sem se encontrarem, com diferença de { $miss } m, em ({ $x }, { $y })
+cmd-string-clean-hand-points-disagree = Para corrigir à mão: a polilinha { $string } tem dois pontos no mesmo local em planta, a { $miss } m de altura entre si, em ({ $x }, { $y })
+cmd-string-clean-hand-too-short = Para corrigir à mão: a polilinha { $string } tem menos de dois vértices distintos, em ({ $x }, { $y })
+cmd-string-clean-hand-turns-back = Para corrigir à mão: a polilinha { $string } volta atrás em ({ $x }, { $y })
+cmd-string-clean-height-dropped = Polilinha { $string }: removida uma altura a { $offset } m das vizinhas em ({ $x }, { $y }, { $z })
 cmd-string-clean-join-all-at-halfway = Unir tudo à altura média
 cmd-string-clean-clear-rings = Limpar círculos
-cmd-string-clean-join-all-crossing = Para Unir tudo à altura média: as linhas { $strings } diferem { $miss } m em ({ $x }, { $y })
+cmd-string-clean-join-all-crossing = Para Unir tudo à altura média: as polilinhas { $strings } diferem { $miss } m em ({ $x }, { $y })
 cmd-string-clean-join-here-at-halfway = Unir aqui à altura média
-cmd-string-clean-join-strings-here-at-halfway = Unir as linhas { $strings } aqui à altura média
-cmd-string-clean-joining-strings = Unindo linhas à altura média…
-cmd-string-clean-joined = Linhas { $strings }: unidas à altura média { $z } em ({ $x }, { $y }), diferiam { $miss } m
-cmd-string-clean-layer = Camada { $layer }: { $strings } linha(s)
-cmd-string-clean-left-hidden-locked = { $count } linha(s) selecionada(s) deixada(s) de fora: oculta(s) ou bloqueada(s)
-cmd-string-clean-left-arcs = Linha { $string } deixada como desenhada: tem arcos
-cmd-string-clean-left-not-finite = Linha { $string } deixada como desenhada: tem coordenadas não finitas
-cmd-string-clean-loop-cut = Linha { $string }: removido um laço de { $count } vértices onde se cruza a si mesma, em ({ $x }, { $y }, { $z })
-cmd-string-clean-no-strings-hidden-locked = Nenhuma linha selecionada pode ser limpa (oculta ou bloqueada)
-cmd-string-clean-run-refused-locked = Uma linha foi bloqueada ou ocultada durante a execução, por isso nada foi alterado
-cmd-string-clean-nothing-to-clean = Nada a limpar nas linhas selecionadas
+cmd-string-clean-join-strings-here-at-halfway = Unir as polilinhas { $strings } aqui à altura média
+cmd-string-clean-joining-strings = Unindo polilinhas à altura média…
+cmd-string-clean-joined = Polilinhas { $strings }: unidas à altura média { $z } em ({ $x }, { $y }), diferiam { $miss } m
+cmd-string-clean-layer = Camada { $layer }: { $strings } polilinha(s)
+cmd-string-clean-left-hidden-locked = { $count } polilinha(s) selecionada(s) deixada(s) de fora: oculta(s) ou bloqueada(s)
+cmd-string-clean-left-arcs = Polilinha { $string } deixada como desenhada: tem arcos
+cmd-string-clean-left-not-finite = Polilinha { $string } deixada como desenhada: tem coordenadas não finitas
+cmd-string-clean-loop-cut = Polilinha { $string }: removido um laço de { $count } vértices onde se cruza a si mesma, em ({ $x }, { $y }, { $z })
+cmd-string-clean-no-strings-hidden-locked = Nenhuma polilinha selecionada pode ser limpa (oculta ou bloqueada)
+cmd-string-clean-run-refused-locked = Uma polilinha foi bloqueada ou ocultada durante a execução, por isso nada foi alterado
+cmd-string-clean-nothing-to-clean = Nada a limpar nas polilinhas selecionadas
 cmd-string-clean-nothing-to-clean-pass = Nada a limpar: as verificações de Construir superfície passam na(s) camada(s) { $layers }
-cmd-string-clean-nothing-to-clean-pass-string = Nada a limpar: as verificações de Construir superfície passam na linha { $string } da camada { $layer }
-cmd-string-clean-odd-above-every = A linha { $string } fica { $low } a { $high } m acima de cada linha que cruza ({ $count } de { $total } cruzamentos)
-cmd-string-clean-odd-above-misses = A linha { $string } fica { $low } a { $high } m acima de cada linha de que difere mais de { $limit } m ({ $count } de { $total } cruzamentos)
-cmd-string-clean-odd-below-every = A linha { $string } fica { $low } a { $high } m abaixo de cada linha que cruza ({ $count } de { $total } cruzamentos)
-cmd-string-clean-odd-below-misses = A linha { $string } fica { $low } a { $high } m abaixo de cada linha de que difere mais de { $limit } m ({ $count } de { $total } cruzamentos)
-cmd-string-clean-removed = Linha { $string }: retirada, corria ao longo da linha { $kept } em todo o comprimento
-cmd-string-clean-repeats-merged = Linha { $string }: fundidos { $count } pontos repetidos num só em ({ $x }, { $y }, { $z })
-cmd-string-clean-retrace-dropped = Linha { $string }: cortados { $count } vértices que voltavam sobre a linha, em ({ $x }, { $y }, { $z })
-cmd-string-clean-ring-title = Linhas { $strings }
-cmd-string-clean-ring-title-miss = Linhas { $strings }, a { $miss } m entre si
-cmd-string-clean-rings = Linhas com círculos
+cmd-string-clean-nothing-to-clean-pass-string = Nada a limpar: as verificações de Construir superfície passam na polilinha { $string } da camada { $layer }
+cmd-string-clean-odd-above-every = A polilinha { $string } fica { $low } a { $high } m acima de cada polilinha que cruza ({ $count } de { $total } cruzamentos)
+cmd-string-clean-odd-above-misses = A polilinha { $string } fica { $low } a { $high } m acima de cada polilinha de que difere mais de { $limit } m ({ $count } de { $total } cruzamentos)
+cmd-string-clean-odd-below-every = A polilinha { $string } fica { $low } a { $high } m abaixo de cada polilinha que cruza ({ $count } de { $total } cruzamentos)
+cmd-string-clean-odd-below-misses = A polilinha { $string } fica { $low } a { $high } m abaixo de cada polilinha de que difere mais de { $limit } m ({ $count } de { $total } cruzamentos)
+cmd-string-clean-removed = Polilinha { $string }: retirada, corria ao longo da polilinha { $kept } em todo o comprimento
+cmd-string-clean-repeats-merged = Polilinha { $string }: fundidos { $count } pontos repetidos num só em ({ $x }, { $y }, { $z })
+cmd-string-clean-retrace-dropped = Polilinha { $string }: cortados { $count } vértices que voltavam sobre a polilinha, em ({ $x }, { $y }, { $z })
+cmd-string-clean-ring-title = Polilinhas { $strings }
+cmd-string-clean-ring-title-miss = Polilinhas { $strings }, a { $miss } m entre si
+cmd-string-clean-rings = Polilinhas com círculos
 cmd-string-clean-run-finished = { $label }: concluído, { $edits } alteração(ões), { $rings } local(is) assinalado(s) com um círculo
-cmd-string-clean-run-started = { $label }: { $strings } linha(s) em { $layers } camada(s)
-cmd-string-clean-shared-cut = Linha { $string }: retirados { $length } m partilhados com a linha { $kept }, em ({ $x }, { $y }, { $z })
-cmd-string-clean-spike-dropped = Linha { $string }: removido o pico em ({ $x }, { $y }, { $z })
-cmd-string-clean-vertex-shared = Linhas { $strings }: vértice partilhado inserido em ({ $x }, { $y }), diferem { $miss } m
-cmd-string-clean-zero-dropped = Linha { $string }: removido um vértice em z = 0 em ({ $x }, { $y })
+cmd-string-clean-run-started = { $label }: { $strings } polilinha(s) em { $layers } camada(s)
+cmd-string-clean-shared-cut = Polilinha { $string }: retirados { $length } m partilhados com a polilinha { $kept }, em ({ $x }, { $y }, { $z })
+cmd-string-clean-spike-dropped = Polilinha { $string }: removido o pico em ({ $x }, { $y }, { $z })
+cmd-string-clean-vertex-shared = Polilinhas { $strings }: vértice partilhado inserido em ({ $x }, { $y }), diferem { $miss } m
+cmd-string-clean-zero-dropped = Polilinha { $string }: removido um vértice em z = 0 em ({ $x }, { $y })
 cmd-selection-duplicate-selection = Duplicar seleção
 cmd-selection-duplicated-count-object-s = { $count } objeto(s) duplicado(s)
 cmd-seam-surface-clash = { $first } ({ $first_thickness } m) e { $second } ({ $second_thickness } m)
@@ -1109,7 +1109,7 @@ cmd-cuts-to-surface-solid-refused = { $surface }: não foi criado nenhum sólido
 cmd-seam-surface-held-edge = { $count } nó(s) a mais de { $reach } m para lá do contorno dos pontos de espessura mantiveram a espessura aí atingida
 cmd-seam-surface-making = A criar a superfície de espessura…
 cmd-seam-surface-name = { $seam } { $side }
-cmd-seam-surface-points-layer = { $seam } { $side } pontos
+cmd-seam-surface-points-layer = { $seam } { $side } Pontos
 cmd-seam-surface-no-memory = Memória insuficiente para a grelha de espessura
 cmd-seam-surface-no-run = { $name } ainda não tem pontos de espessura: crie primeiro os seus pontos de espessura
 cmd-seam-surface-run = { $name }, { $count } ponto(s)
@@ -1133,15 +1133,15 @@ cmd-slice-reset-section-view-fit-extents = Repor a vista em secção (ajustar à
 cmd-slice-save-surface-lines-off = Ative as Linhas de superfície na secção com uma secção aberta antes de as guardar
 cmd-slice-surface-lines-still-preparing = As linhas de superfície ainda estão a ser preparadas; guarde-as quando estiverem desenhadas
 cmd-slice-indexing-surfaces-section-lines = A indexar superfícies para as linhas da secção…
-cmd-slice-saved-surface-lines = Guardadas { $count } linha(s) de { $surfaces } superfície(s) em { $layer }
+cmd-slice-saved-surface-lines = Guardadas { $count } polilinha(s) de { $surfaces } superfície(s) em { $layer }
 cmd-slice-section-lines-layer = Linhas de secção
 cmd-slice-set-section-grid-enabled = Grelha da secção ativada = { $enabled }
 cmd-slice-set-surface-lines = Linhas de superfície na secção ativadas = { $enabled }
-cmd-smooth-count-corners = { $corners } canto(s) em { $count } linha(s)
+cmd-smooth-count-corners = { $corners } canto(s) em { $count } polilinha(s)
 cmd-smooth-nothing-changed = Nenhum canto para arredondar; nada foi suavizado
-cmd-smooth-select-strings = Selecione uma ou mais linhas visíveis e desbloqueadas antes de suavizar
-cmd-smooth-smooth-strings = Suavizar linhas
-cmd-smooth-smoothed-count = { $count } linha(s) suavizada(s), { $corners } canto(s) arredondado(s)
+cmd-smooth-select-strings = Selecione uma ou mais polilinhas visíveis e desbloqueadas antes de suavizar
+cmd-smooth-smooth-strings = Suavizar polilinhas
+cmd-smooth-smoothed-count = { $count } polilinha(s) suavizada(s), { $corners } canto(s) arredondado(s)
 cmd-clean-surface-cleaned = Superfície '{ $surface }' limpa: { $welded } pontos soldados, { $collapsed } faces colapsadas removidas, dobras ou fendas reparadas: { $repaired ->
     [yes] sim
    *[no] não
@@ -1158,7 +1158,7 @@ cmd-smooth-surface-smoothed = Superfície '{ $surface }' suavizada em { $passes 
 cmd-difference-surface-made = Criada como superfície a altura de '{ $upper }' acima de '{ $lower }': espessura de { $min } a { $max } m
 cmd-difference-surface-making = A calcular a diferença entre superfícies…
 cmd-smooth-surface-smoothing = A suavizar superfície…
-cmd-smooth-tolerance-must-be-positive = Suavizar linhas exige uma tolerância maior que zero
+cmd-smooth-tolerance-must-be-positive = Suavizar polilinhas exige uma tolerância maior que zero
 cmd-split-created-2-open-polylines = 2 polilinhas abertas criadas
 cmd-split-line = Dividir linha
 cmd-split-points-needs-interior-vertex = Dividir nos pontos: escolha um vértice interior da linha aberta
@@ -1166,19 +1166,19 @@ cmd-split-polyline-into-two = Polilinha de origem dividida em duas polilinhas ab
 cmd-text-edit-finished = Edição de texto concluída no objeto { $object_id }
 cmd-text-updated = Texto atualizado no objeto { $object_id }
 cmd-thin-nothing-removed = Nenhum vértice está dentro de { $tolerance } m; nada foi simplificado
-cmd-thin-thin-strings = Simplificar linhas
+cmd-thin-thin-strings = Simplificar polilinhas
 cmd-thin-count-removed =
     { $removed ->
         [one] { $removed } vértice
        *[other] { $removed } vértices
     } de { $count ->
-        [one] { $count } linha
-       *[other] { $count } linhas
+        [one] { $count } polilinha
+       *[other] { $count } polilinhas
     }
 cmd-thin-thinned-count =
     { $count ->
-        [one] { $count } linha simplificada
-       *[other] { $count } linhas simplificadas
+        [one] { $count } polilinha simplificada
+       *[other] { $count } polilinhas simplificadas
     }, { $removed ->
         [one] { $removed } vértice removido
        *[other] { $removed } vértices removidos
@@ -1192,7 +1192,7 @@ cmd-thickness-points-checking-grid = A verificar a superfície…
 cmd-thickness-points-column-clash = { $dataset } já tem uma coluna "{ $column }" que veio com os dados, por isso nenhuma espessura foi guardada nela. Os pontos foram criados na mesma.
 cmd-thickness-points-dialog-closed = A caixa de diálogo de pontos de espessura fechou antes de o ficheiro ser escolhido
 cmd-thickness-points-failed = Os pontos de espessura falharam: { $error }
-cmd-thickness-points-layer = { $seam } pontos de espessura
+cmd-thickness-points-layer = { $seam } Pontos de Espessura
 cmd-thickness-points-left-out-heading = Excluídos ({ $count }):
 cmd-thickness-points-left-out-hole = sondagem { $hole }: { $reason }
 cmd-thickness-points-left-out-measured = medido { $id }, linha { $line }: { $reason }
@@ -1216,7 +1216,7 @@ cmd-hole-misfit-measure = { $measure }: média { $mean }, maior { $largest } em 
 cmd-hole-misfit-not-read = Não lidos: { $holes } furo(s) cujo conjunto não está mais carregado, { $points } ponto(s) de qualidade que não existem mais
 cmd-hole-misfit-none = Nada foi comparado com '{ $grid }': a tabela dá o motivo de cada linha
 cmd-hole-misfit-grid-gone = A grade de prismoides não está mais carregada
-cmd-hole-misfit-layer = { $grid } desvio de { $measure }
+cmd-hole-misfit-layer = { $grid } Desvio de { $measure }
 cmd-hole-misfit-layers-made = Diferenças mapeadas como { $count } camada(s) de pontos rotulados, z igual à diferença: { $layers }
 cmd-thickness-points-saved = Guardada(s) { $count } espessura(s) verdadeira(s) na coluna "{ $column }" de { $dataset }, em cada intervalo de teto
 cmd-thickness-points-saved-cleared = Apagado(s) { $count } valor(es) anterior(es) em sondagens excluídas nesta execução
@@ -1718,7 +1718,7 @@ edit-absolute-rl = RL absoluto
 edit-action = Ação
 edit-angle = Ângulo
 edit-delete-vertex-number = Eliminar vértice { $number }
-edit-delete-string-vertex-number = Eliminar o vértice { $number } da linha { $string }
+edit-delete-string-vertex-number = Eliminar o vértice { $number } da polilinha { $string }
 edit-dip-help = Ângulo a partir da horizontal, negativo para baixo: -90 é um furo vertical.
 edit-app-web-not-recommended-production = O { $app } Web não é recomendado para produção. Use-o apenas como demonstração.
 edit-application = Aplicação
@@ -1790,10 +1790,10 @@ edit-fill-segment-spacing = Espaçamento
 edit-fill-segment-spacing-help = A maior distância entre os novos vértices, em metros, medida em 3D. O segmento é dividido em partes iguais.
 edit-next-vertex-add = Adicionar vértice
 edit-next-vertex-blocked-not-ready = Abra um projeto e saia do modo de voo para adicionar um vértice
-edit-next-vertex-blocked-finish-dialog = Termine ou cancele a linha primeiro
+edit-next-vertex-blocked-finish-dialog = Termine ou cancele a polilinha primeiro
 edit-next-vertex-blocked-no-layer = Escolha primeiro uma camada ativa visível
-edit-next-vertex-blocked-picking = Escolha primeiro a linha a continuar ou redesenhar
-edit-next-vertex-blocked-no-start = Adicione primeiro o primeiro vértice da linha
+edit-next-vertex-blocked-picking = Escolha primeiro a polilinha a continuar ou redesenhar
+edit-next-vertex-blocked-no-start = Adicione primeiro o primeiro vértice da polilinha
 edit-next-vertex-blocked-not-finite = O ponto não é um número
 edit-next-vertex-blocked-on-last = O último vértice já está aí
 edit-next-vertex-axis-help = Onde o próximo vértice fica em { $axis }, em metros.
@@ -1830,21 +1830,21 @@ edit-selected-start-end-point-moves = O ponto inicial ou final selecionado move-
 edit-set-axis = Definir { $axis }
 edit-shortest = Mais curto
 edit-show-vertex-number-in-table = Mostrar o vértice { $number } na tabela
-edit-show-string-vertex-number-in-table = Mostrar o vértice { $number } da linha { $string } na tabela
+edit-show-string-vertex-number-in-table = Mostrar o vértice { $number } da polilinha { $string } na tabela
 edit-slope-angle-offset-positive-negative = Ângulo de inclinação do deslocamento. Ângulos positivos e negativos movem a cópia acima ou abaixo da origem durante o movimento lateral.
-edit-smooth-strings = Suavizar linhas
+edit-smooth-strings = Suavizar polilinhas
 edit-smooth-tolerance = Tolerância
-edit-smooth-tolerance-help = A distância máxima que a linha suavizada pode ficar da original, medida em 3D. As extremidades das linhas abertas e os arcos permanecem onde estão.
+edit-smooth-tolerance-help = A distância máxima que a polilinha suavizada pode ficar da original, medida em 3D. As extremidades das polilinhas abertas e os arcos permanecem onde estão.
 edit-smooth-polylines-help = As polilinhas suavizadas. Escolher seleciona-as na janela de visualização.
 edit-spacing = Intervalo
-edit-spacing-help = Distância máxima entre vértices, ao longo da linha
+edit-spacing-help = Distância máxima entre vértices, ao longo da polilinha
 edit-speed = Velocidade
 edit-start = Início
 edit-stop-generated-offset-where-its = Parar o deslocamento gerado quando o seu caminho primeiro encontrar uma triangulação visível.
 edit-target-rl = Cota-alvo
-edit-thin-strings = Simplificar linhas
+edit-thin-strings = Simplificar polilinhas
 edit-thin-tolerance = Tolerância
-edit-thin-tolerance-help = Um vértice é removido quando a linha sem ele permanece dentro desta distância dele, medida em 3D.
+edit-thin-tolerance-help = Um vértice é removido quando a polilinha sem ele permanece dentro desta distância dele, medida em 3D.
 edit-thin-vertex-count = Vértices: { $before } agora, { $after } depois
 edit-thin-polylines-help = As polilinhas simplificadas. Escolher seleciona-as na janela de visualização.
 edit-type = Tipo
@@ -2188,9 +2188,9 @@ object-edit-move-up = Mover para cima
 object-edit-object-has-no-arc-segments = Este objeto não tem segmentos de arco.
 object-edit-object-has-single-position = Este objeto tem uma única posição.
 object-edit-object-needs-least-required-vertices = Este objeto precisa de pelo menos { $required } vértices
-object-edit-ring-vertex-gone = Esse vértice já não está na linha
-object-edit-ring-string-locked = Esta linha está bloqueada, por isso o seu vértice não pode ser apagado
-object-edit-ring-string-hidden = Esta linha está oculta, por isso o seu vértice não pode ser apagado
+object-edit-ring-vertex-gone = Esse vértice já não está na polilinha
+object-edit-ring-string-locked = Esta polilinha está bloqueada, por isso o seu vértice não pode ser apagado
+object-edit-ring-string-hidden = Esta polilinha está oculta, por isso o seu vértice não pode ser apagado
 object-edit-one-more-properties-not-valid = Uma ou mais propriedades não são um número válido
 object-edit-perimeter-area = Perímetro { $length } m, área { $area } m²
 object-edit-reverse = Inverter
@@ -2428,7 +2428,7 @@ state-count-object-s-axis-value = { $count } objeto(s) · { $axis } { $value }
 state-count-object-s-closed = { $count } objeto(s) · { $closed }
 state-count-object-s-spacing = { $count } objeto(s) · intervalo { $spacing } m
 state-count-object-s-tolerance = { $count } objeto(s) · tolerância { $tolerance } m
-state-points-controls-outline = { $count } ponto(s) · { $controls } linha(s) de controlo · recortado pelo contorno dos pontos
+state-points-controls-outline = { $count } ponto(s) · { $controls } polilinha(s) de controlo · recortado pelo contorno dos pontos
 state-count-object-s-weight = { $count } objeto(s) · { $weight }
 state-count-object-s-z-elevation = { $count } objeto(s) · Z { $elevation }
 state-create-collection = Criar coleção
@@ -2460,7 +2460,7 @@ state-finish-open-polyline = Terminar polilinha aberta
 state-fit-extents = Ajustar às extensões
 state-fix-release-centre-both-views = Fixa ou liberta o centro em torno do qual ambas as vistas orbitam
 state-show-hide-section-surface-lines = Mostra ou oculta as linhas de superfície na seção
-state-save-section-surface-lines-as-strings = Guarda as linhas de superfície da seção como linhas
+state-save-section-surface-lines-as-strings = Guarda as linhas de superfície da seção como polilinhas
 state-generate-contours = Gerar curvas de nível
 state-hidden = Oculto
 state-import-drillholes = Importar furos de sondagem
@@ -2471,9 +2471,9 @@ state-import-raster = Importar raster
 state-import-triangulation = Importar triangulação
 state-insert-intersection-points = Inserir pontos de interseção
 state-insert-points-elevation = Inserir pontos na elevação
-state-thin-strings = Simplificar linhas
+state-thin-strings = Simplificar polilinhas
 state-insert-points-spacing = Inserir pontos em intervalos
-state-smooth-strings = Suavizar linhas
+state-smooth-strings = Suavizar polilinhas
 state-keep-inside = Manter dentro
 state-keep-outside = Manter fora
 state-kriged-block-model = Modelo de blocos por krigagem
@@ -2710,10 +2710,10 @@ toolbars-explode-polyline-lines = Explodir polilinha em linhas
 toolbars-insert-points-crossings = Inserir pontos nos cruzamentos
 toolbars-measure-distance = Medir distância
 toolbars-new-layer = Nova camada
-toolbars-reverse-strings = Inverter direção da linha
+toolbars-reverse-strings = Inverter direção da polilinha
 toolbars-split-polyline-points = Dividir polilinha nos pontos
 toolbars-strike-dip = Direção e mergulho
-toolbars-thin-strings = Simplificar linhas
+toolbars-thin-strings = Simplificar polilinhas
 toolbars-tool-not-available-section-view = { $tool } - não disponível na vista em secção
 
 ## Tri strings
@@ -2952,14 +2952,14 @@ ui-click-circle-centre = Clique no centro do círculo
 ui-click-closed-polyline-use-blast = Clique numa polilinha fechada para a usar como contorno de desmonte
 ui-click-collar-add-edit-initiation = Clique numa boca de furo para adicionar ou editar um ponto de iniciação
 ui-click-copy-first-vertex = Clique no vértice onde a cópia começa
-ui-click-copy-last-vertex = Clique no vértice onde a cópia termina, na mesma cadeia
-ui-click-string-end = Clique perto da extremidade de uma cadeia
+ui-click-copy-last-vertex = Clique no vértice onde a cópia termina, na mesma polilinha
+ui-click-string-end = Clique perto da extremidade de uma polilinha
 ui-click-redraw-first-vertex = Clique no vértice onde o redesenho começa
 ui-click-redraw-last-vertex = Desenhe a parte nova e clique no vértice onde ela termina
-ui-click-string-insert-point = Clique na linha onde vai o ponto
+ui-click-string-insert-point = Clique na polilinha onde vai o ponto
 ui-click-segment-fill = Clique no segmento a preencher
-ui-click-string-to-split = Clique na cadeia a dividir
-ui-click-crossing-string = Clique na cadeia que a cruza
+ui-click-string-to-split = Clique na polilinha a dividir
+ui-click-crossing-string = Clique na polilinha que a cruza
 ui-click-piece-remove = Clique no trecho a remover
 ui-click-first-vertex = Clique no primeiro vértice
 ui-click-perimeter-point-type-radius = Clique em um ponto de perímetro ou digite um raio
@@ -2979,7 +2979,7 @@ ui-right-click-delay-palette-heading = clique com o botão direito no cabeçalho
 ui-select-designs = Selecionar desenhos
 ui-select-endpoint-join = Selecione o ponto final para unir
 ui-pick-first-plane-point = Escolha o primeiro ponto no plano
-ui-drape-follows-triangles = As linhas seguirão a superfície entre os seus vértices
+ui-drape-follows-triangles = As polilinhas seguirão a superfície entre os seus vértices
 ui-pick-second-plane-point = Escolha o segundo ponto no plano
 ui-pick-third-plane-point = Escolha um terceiro ponto no plano, fora da linha dos dois primeiros
 ui-select-first-crest-toe-point = Selecione o primeiro ponto crista/pé
@@ -4009,7 +4009,7 @@ cmd-reference-surface-extent-string-crosses-itself-plan = A polilinha de extens�
 cmd-reference-surface-extent-string-has-non-finite = A polilinha de extensão tem coordenadas não finitas
 cmd-reference-surface-extent-string-needs-least-three = A polilinha de extensão precisa de pelo menos três vértices distintos
 cmd-reference-surface-extent-string-no-longer-available = A polilinha de extensão já não está disponível
-cmd-reference-surface-extent-outside-envelope = A linha de extensão sai do { $envelope }; desenhe-a dentro
+cmd-reference-surface-extent-outside-envelope = A polilinha de extensão sai do { $envelope }; desenhe-a dentro
 cmd-reference-surface-points-outside-envelope = { $count } ponto(s) ficam fora do { $envelope }; desenhe uma extensão dentro para usá-los como apoio
 cmd-reference-surface-heights-outside-envelope = A grade chega à cota { $height }, fora da cota { $base } a { $top } do envelope do modelo
 cmd-reference-surface-mixed-qualities = Os pontos trazem { $count } qualidades diferentes, ou pontos de qualidade e de altura juntos: construa uma qualidade de cada vez

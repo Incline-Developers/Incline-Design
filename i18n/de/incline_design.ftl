@@ -71,8 +71,8 @@ ws-menubar-geology-edit = Bearbeiten
 ws-menubar-geology-insert-at-elevation = Punkte auf Höhe einfügen...
 ws-menubar-geology-insert-at-spacing = Punkte im Abstand einfügen...
 ws-menubar-geology-join-split = Verbinden und Teilen
-ws-menubar-geology-copy-along-string = Entlang einer Linie kopieren
-ws-menubar-geology-carry-on-string = Linie fortsetzen
+ws-menubar-geology-copy-along-string = Entlang einer Polylinie kopieren
+ws-menubar-geology-carry-on-string = Polylinie fortsetzen
 ws-menubar-geology-redraw-run = Zwischen Eckpunkten neu zeichnen
 ws-menubar-geology-insert-point = Punkt einfügen
 ws-menubar-geology-fill-segment = Segment füllen...
@@ -82,13 +82,13 @@ ws-menubar-geology-explode-to-points = Polylinie in Punkte auflösen
 ws-menubar-geology-drag-vertex = Eckpunkt ziehen
 ws-menubar-geology-nudge-rl = Höhe verschieben...
 ws-menubar-geology-surface-lines = Oberflächenlinien im Schnitt
-ws-menubar-geology-save-surface-lines = Oberflächenlinien als Linien speichern
+ws-menubar-geology-save-surface-lines = Oberflächenlinien als Polylinien speichern
 ws-menubar-geology-next-vertex = Nächster Eckpunkt...
 ws-menubar-geology-remove-last-vertex = Letzten Eckpunkt entfernen
 ws-menubar-geology-surface = Oberfläche
 ws-menubar-geology-new-layer = Neue Ebene...
-ws-menubar-geology-thin = Linien ausdünnen...
-ws-menubar-geology-smooth = Linien glätten...
+ws-menubar-geology-thin = Polylinien ausdünnen...
+ws-menubar-geology-smooth = Polylinien glätten...
 ws-menubar-geology-smooth-surface = Oberfläche glätten...
 ws-menubar-geology-difference-surfaces = Differenz zwischen Oberflächen...
 ws-menubar-geology-clean-surface = Oberfläche bereinigen...
@@ -537,7 +537,7 @@ cmd-block-model-loading-name = { $name } wird geladen
 cmd-block-model-loading-name-ellipsis = { $name } wird geladen…
 cmd-chamfer-applied = Ecke { $corner } mit Radius { $radius } und { $segments } Segmenten gefast
 cmd-chamfer-radius = Radius { $radius }
-cmd-chamfer-no-corner-on-section = Diese Ecke kann im Schnitt nicht gefast werden: der Linienzug muss im Schnitt liegen und an der Ecke abknicken
+cmd-chamfer-no-corner-on-section = Diese Ecke kann im Schnitt nicht gefast werden: die Polylinie muss im Schnitt liegen und an der Ecke abknicken
 cmd-commands-clipped = Beschnitten
 cmd-commands-command-failed-error = Befehl fehlgeschlagen: { $error }
 cmd-commands-count-point-s-across-layers = { $count } Punkt(e) in { $layers } Ebenen
@@ -717,9 +717,9 @@ cmd-move-tool-moved-collars = Verschiebung ({ $delta }) auf { $count } Bohrloch-
 cmd-move-tool-moved-objects = Verschiebung ({ $delta }) auf { $count } Objekt(e) angewendet
 cmd-move-tool-count-hole-s = { $count } Loch/Löcher
 cmd-next-vertex-moved-onto-section = { $distance } m auf den Schnitt verschoben
-cmd-next-vertex-copied-vertices = { $count } Eckpunkte entlang der Linie kopiert
-cmd-string-rework-closed = Eine geschlossene Linie hat kein Ende zum Fortsetzen
-cmd-string-rework-changed = Die Linie hat sich geändert, bitte erneut wählen
+cmd-next-vertex-copied-vertices = { $count } Eckpunkte entlang der Polylinie kopiert
+cmd-string-rework-closed = Eine geschlossene Polylinie hat kein Ende zum Fortsetzen
+cmd-string-rework-changed = Die Polylinie hat sich geändert, bitte erneut wählen
 cmd-string-rework-dropped = Das Fortsetzen oder Neuzeichnen der Linie endete mit dem Wechsel des Arbeitsbereichs; { $count } gezeichnete Punkte wurden nicht gespeichert
 cmd-string-rework-redrew =
     Abschnitt neu gezeichnet: { $removed ->
@@ -736,45 +736,45 @@ cmd-string-fill-added =
        *[other] Das Segment wurde mit { $count } neuen Eckpunkten gefüllt
     }
 cmd-string-fill-too-many = Das würde { $count } Eckpunkte hinzufügen; höchstens { $most } sind erlaubt. Wähle einen größeren Abstand oder teile das Segment mit Punkt einfügen und fülle jeden Teil
-cmd-string-split-into = In { $count } Linien geteilt
-cmd-string-split-opened = Der Ring wurde dort geöffnet, wo die Linie ihn kreuzt
-cmd-string-split-no-crossing = Keine Kreuzung auf dieser Linie
+cmd-string-split-into = In { $count } Polylinien geteilt
+cmd-string-split-opened = Der Ring wurde dort geöffnet, wo die Polylinie ihn kreuzt
+cmd-string-split-no-crossing = Keine Kreuzung auf dieser Polylinie
 cmd-string-trim-removed = Ein Stück zwischen Kreuzungen wurde entfernt
-cmd-string-click-missed = Keine sichtbare, nicht gesperrte Linie unter dem Cursor
-cmd-string-click-missed-vertex = Kein Eckpunkt einer sichtbaren, nicht gesperrten Linie unter dem Cursor
+cmd-string-click-missed = Keine sichtbare, nicht gesperrte Polylinie unter dem Cursor
+cmd-string-click-missed-vertex = Kein Eckpunkt einer sichtbaren, nicht gesperrten Polylinie unter dem Cursor
 cmd-string-click-by-vertex = Zu nah an einem Eckpunkt: auf das Segment abseits seiner Enden klicken
-cmd-string-nudge-locked = Der gehaltene Eckpunkt liegt auf einer ausgeblendeten oder gesperrten Linie und bleibt deshalb, wo er ist
+cmd-string-nudge-locked = Der gehaltene Eckpunkt liegt auf einer ausgeblendeten oder gesperrten Polylinie und bleibt deshalb, wo er ist
 cmd-object-edit-edited-kind = { $kind } bearbeitet
 cmd-object-edit-edited-kind-count-vertices = { $kind } bearbeitet ({ $count } Scheitelpunkte)
 cmd-object-edit-no-changes-apply = Keine Änderungen anzuwenden
 cmd-object-edit-object-changed-since-editor-opened = Dieses Objekt hat sich geändert, seit der Editor geöffnet wurde; erneut öffnen, um die aktuelle Version zu bearbeiten
 cmd-object-edit-target-changed = Bearbeitetes Objekt hat sich geändert; Bearbeitung wird verworfen
 cmd-object-edit-object-no-longer-exists-document = Dieses Objekt existiert im Dokument nicht mehr
-cmd-object-edit-no-strings-reverse = Keine ausgewählte Linie wurde umgekehrt
+cmd-object-edit-no-strings-reverse = Keine ausgewählte Polylinie wurde umgekehrt
 cmd-object-edit-strings-read-same-reversed =
     { $count ->
-        [one] { $count } Linie blieb unverändert: Sie liest sich umgekehrt gleich
-       *[other] { $count } Linien blieben unverändert: Sie lesen sich umgekehrt gleich
+        [one] { $count } Polylinie blieb unverändert: Sie liest sich umgekehrt gleich
+       *[other] { $count } Polylinien blieben unverändert: Sie lesen sich umgekehrt gleich
     }
 cmd-object-edit-reversed-strings =
     { $count ->
-        [one] { $count } Linie umgekehrt
-       *[other] { $count } Linien umgekehrt
+        [one] { $count } Polylinie umgekehrt
+       *[other] { $count } Polylinien umgekehrt
     }
 cmd-object-edit-reverse-left-layer-locked =
     { $count ->
-        [one] { $count } Linie auf einer gesperrten Ebene blieb unverändert
-       *[other] { $count } Linien auf gesperrten Ebenen blieben unverändert
+        [one] { $count } Polylinie auf einer gesperrten Ebene blieb unverändert
+       *[other] { $count } Polylinien auf gesperrten Ebenen blieben unverändert
     }
 cmd-object-edit-reverse-left-locked =
     { $count ->
-        [one] { $count } gesperrte Linie blieb unverändert
-       *[other] { $count } gesperrte Linien blieben unverändert
+        [one] { $count } gesperrte Polylinie blieb unverändert
+       *[other] { $count } gesperrte Polylinien blieben unverändert
     }
 cmd-object-edit-reverse-left-hidden =
     { $count ->
-        [one] { $count } ausgeblendete Linie blieb unverändert
-       *[other] { $count } ausgeblendete Linien blieben unverändert
+        [one] { $count } ausgeblendete Polylinie blieb unverändert
+       *[other] { $count } ausgeblendete Polylinien blieben unverändert
     }
 cmd-object-edit-select-single-design-object-edit = Ein einzelnes Design-Objekt zum Bearbeiten auswählen
 cmd-object-edit-unassigned = Nicht zugewiesen
@@ -782,7 +782,7 @@ cmd-offset-create-offset = Versatz erstellen
 cmd-offset-created-offset-count-object-s = Versatz von { $count } Objekt(en) erstellt
 cmd-offset-distance-must-be-positive = Versatzabstand muss größer als null sein
 cmd-offset-circle-on-section = Ein Kreis kann im Schnitt nicht versetzt werden
-cmd-offset-off-section = Ein Linienzug, der nicht im Schnitt liegt, kann dort nicht versetzt werden
+cmd-offset-off-section = Eine Polylinie, die nicht im Schnitt liegt, kann dort nicht versetzt werden
 cmd-offset-skipped-collapsed-polylines = { $count } geschlossene Polylinie(n) übersprungen: Der Versatzabstand reicht über den Punkt hinaus, an dem sie auf nichts schrumpfen
 cmd-offset-skipped-count-circle-s-offset = { $count } Kreis(e) übersprungen: Der Versatzabstand ist größer als der Radius
 cmd-omf-could-not-open-project-source = Projekt { $source_name } konnte nicht geöffnet werden: { $error }
@@ -891,10 +891,10 @@ cmd-prismoid-grid-unmask-discarded = Das Demaskieren des Prismoidgitters '{ $gri
 cmd-prismoid-grid-mask-rederive = Erstellen Sie das Blockmodell aus dem Prismoidgitter erneut, um die Maske in ein Blockmodell zu übernehmen
 cmd-prismoid-grid-unmask-nothing = Kein Prismoid von '{ $grid }' musste demaskiert werden
 cmd-prismoid-grid-trimming = Prismoidgitter werden gekappt…
-cmd-prismoid-grid-trim-name-below = { $grid } unter { $surface }
-cmd-prismoid-grid-trim-name-above = { $grid } über { $surface }
-cmd-prismoid-grid-trim-strata-name-below = { $strata } unter { $surface }
-cmd-prismoid-grid-trim-strata-name-above = { $strata } über { $surface }
+cmd-prismoid-grid-trim-name-below = { $grid } Unter { $surface }
+cmd-prismoid-grid-trim-name-above = { $grid } Über { $surface }
+cmd-prismoid-grid-trim-strata-name-below = { $strata } Unter { $surface }
+cmd-prismoid-grid-trim-strata-name-above = { $strata } Über { $surface }
 cmd-prismoid-grid-trimmed = '{ $grid }' an '{ $surface }' gekappt, das Gebirge { $relation } ihr behalten. Prismoide ganz: { $whole }, geschnitten: { $cut }, entfallen: { $gone }
 cmd-prismoid-grid-trimmed-off = Abgeschnitten: { $volume } m³
 cmd-prismoid-grid-trimmed-off-tonnes = Abgeschnitten: { $volume } m³, { $tonnes } t
@@ -913,8 +913,8 @@ cmd-prismoid-grid-trim-too-many-cuts = Das Schneiden von '{ $grid }' entlang '{ 
 cmd-prismoid-grid-changed-while-trimming = Prismoidgitter '{ $grid }' hat sich beim Kappen geändert; kein Gitter wurde daraus erstellt. Kappen Sie es erneut.
 cmd-prismoid-grid-trim-reaches-none = '{ $surface }' erreicht keines der angehakten Prismoidgitter; nichts wurde gekappt.
 cmd-prismoid-grid-trim-subcrop-layer = Ausbiss von { $surface }
-cmd-prismoid-grid-trim-subcrop = Ausbisslinien in Ebene '{ $layer }': { $roof }, wo '{ $surface }' auf ein Hangendes trifft, und { $floor }, wo sie auf ein Liegendes trifft
-cmd-prismoid-grid-trim-subcrop-discarded-project-closed = Ausbisslinien für '{ $surface }' wurden verworfen: das Projekt wurde geschlossen
+cmd-prismoid-grid-trim-subcrop = Ausbisspolylinien in Ebene '{ $layer }': { $roof }, wo '{ $surface }' auf ein Hangendes trifft, und { $floor }, wo sie auf ein Liegendes trifft
+cmd-prismoid-grid-trim-subcrop-discarded-project-closed = Ausbisspolylinien für '{ $surface }' wurden verworfen: das Projekt wurde geschlossen
 cmd-prismoid-grid-making-surface = Oberfläche wird aus dem Prismoidgitter erstellt…
 cmd-prismoid-grid-surface-made = '{ $name }' aus Prismoidgitter '{ $grid }' erstellt: { $quantity } an { $nodes } Knoten. Zum Konturieren in den Arbeitsbereich Produktion wechseln, die Oberfläche auswählen und dort Höhenlinien erzeugen aus dem Menü Triangulation ausführen
 cmd-prismoid-grid-surface-empty = Keine Oberfläche für { $quantity } aus Prismoidgitter '{ $grid }': Keine vier benachbarten Prismoide haben alle einen Wert
@@ -984,37 +984,37 @@ cmd-raster-undraped = Rasterdrapierungen von { $count } Triangulation(en) entfer
 cmd-reference-surface-build-surface-failed-error = Oberfläche erstellen fehlgeschlagen: { $error }
 cmd-reference-surface-building-surface = Oberfläche wird erstellt…
 cmd-reference-surface-built-surface-name-inside-grid = Oberfläche { $name } auf { $inside } Rasterknoten innerhalb der Ausdehnung zu { $vertex_count } Knoten und { $face_count } Fläche(n) erstellt, Box-Z { $low } bis { $high }{ $support }{ $controls }
-cmd-reference-surface-count-control-string-s-entered = ; { $count } Kontrolllinienzug/-züge als { $points } Punkt(e) eingegeben{ $crossings }
-cmd-reference-surface-count-other-strings-hidden = Die übrigen { $count } Kontrolllinienzug/-züge sind ausgeblendet; Alles einblenden in der Ansichtsleiste holt sie zurück
+cmd-reference-surface-count-control-string-s-entered = ; { $count } Kontrollpolylinie(n) als { $points } Punkt(e) eingegeben{ $crossings }
+cmd-reference-surface-count-other-strings-hidden = Die übrigen { $count } Kontrollpolylinie(n) sind ausgeblendet; Alles einblenden in der Ansichtsleiste holt sie zurück
 cmd-unhide-all-count = { $count } ausgeblendete(s) Objekt(e) wieder eingeblendet
 cmd-unhide-all-objects-items-count = { $objects } ausgeblendete(s) Objekt(e) und { $items } Element(e) wieder eingeblendet
 cmd-unhide-all-nothing-hidden = Keine ausgeblendeten Objekte in geladenen Ebenen
 cmd-reference-surface-count-point-s-inside-extent = { $count } Punkt(e) innerhalb der Ausdehnung; eine Oberfläche benötigt mindestens { $minimum }
 cmd-reference-surface-count-point-s-outside-extent = ; { $count } Punkt(e) außerhalb der Ausdehnung formten sie als Stützpunkte
 cmd-reference-surface-count-point-s-selected-surface = { $count } Punkt(e) ausgewählt; eine Oberfläche benötigt mindestens { $minimum }
-cmd-reference-surface-picks-and-vertices-selected-surface = { $picks } Punkt(e) und { $vertices } Eckpunkt(e) von Kontrolllinienzügen ausgewählt; eine Oberfläche benötigt zusammen mindestens { $minimum }
-cmd-reference-surface-count-places-stop-build = { $count } Stelle(n) in den Kontrolllinienzügen verhindern die Erstellung, jede eingekreist:
-cmd-reference-surface-cleaned-heading = Oberfläche erstellen hat seine eigene Kopie der Kontrolllinienzüge bereinigt, wie Linienzüge bereinigen und Alle auf mittlerer Höhe verbinden es täten; die Linienzüge im Projekt bleiben unverändert:
+cmd-reference-surface-picks-and-vertices-selected-surface = { $picks } Punkt(e) und { $vertices } Eckpunkt(e) von Kontrollpolylinien ausgewählt; eine Oberfläche benötigt zusammen mindestens { $minimum }
+cmd-reference-surface-count-places-stop-build = { $count } Stelle(n) in den Kontrollpolylinien verhindern die Erstellung, jede eingekreist:
+cmd-reference-surface-cleaned-heading = Oberfläche erstellen hat seine eigene Kopie der Kontrollpolylinien bereinigt, wie Polylinien bereinigen und Alle auf mittlerer Höhe verbinden es täten; die Polylinien im Projekt bleiben unverändert:
 cmd-reference-surface-cleaned-repeats = { $count } Stelle(n), an denen wiederholte Punkte zu einem zusammengeführt wurden, bei { $places }
 cmd-reference-surface-cleaned-spikes = { $count } Spitze(n) entfernt, bei { $places }
-cmd-reference-surface-cleaned-retraces = { $count } Abschnitt(e), die über einen Linienzug zurücklaufen, zurückgeschnitten, bei { $places }
-cmd-reference-surface-cleaned-loops = { $count } Schleife(n), wo sich ein Linienzug selbst kreuzt, herausgeschnitten, bei { $places }
+cmd-reference-surface-cleaned-retraces = { $count } Abschnitt(e), die über eine Polylinie zurücklaufen, zurückgeschnitten, bei { $places }
+cmd-reference-surface-cleaned-loops = { $count } Schleife(n), wo sich eine Polylinie selbst kreuzt, herausgeschnitten, bei { $places }
 cmd-reference-surface-cleaned-zeros = { $count } Eckpunkt(e) bei z = 0 entfernt, bei { $places }
 cmd-reference-surface-cleaned-heights = { $count } einzelne Höhe(n) weit abseits ihrer Nachbarn entfernt, bei { $places }
-cmd-reference-surface-cleaned-shared-cut = { $count } Abschnitt(e), die zwei Linienzüge teilten, aus dem kürzeren herausgeschnitten, bei { $places }
-cmd-reference-surface-cleaned-removed = { $count } Linienzug/-züge, die auf ganzer Länge entlang eines anderen verlaufen, aus der Kopie entfernt, bei { $places }
+cmd-reference-surface-cleaned-shared-cut = { $count } Abschnitt(e), die zwei Polylinien teilten, aus der kürzeren herausgeschnitten, bei { $places }
+cmd-reference-surface-cleaned-removed = { $count } Polylinie(n), die auf ganzer Länge entlang einer anderen verlaufen, aus der Kopie entfernt, bei { $places }
 cmd-reference-surface-cleaned-joined-small = { $count } Kreuzung(en) mit { $limit } m Abweichung oder weniger auf mittlerer Höhe verbunden, bei { $places }
 cmd-reference-surface-cleaned-joined-on-request = { $count } Kreuzung(en) mit mehr als { $low } m und bis zu { $high } m Abweichung auf mittlerer Höhe verbunden, bei { $places }
-cmd-reference-surface-cleaned-vertex-shared = { $count } gemeinsame(r) Eckpunkt(e) eingefügt, wo Linienzüge um mehr als { $limit } m abweichen, bei { $places }
-cmd-reference-surface-left-out-count = { $count } Kontrolllinienzug/-züge bei dieser Erstellung ausgelassen, jeder eingekreist und ausgewählt; die Oberfläche wird aus den übrigen erstellt:
-cmd-reference-surface-left-out-below = Linienzug { $string } ausgelassen: er liegt { $amount } m unter { $others } bei { $places }
-cmd-reference-surface-left-out-above = Linienzug { $string } ausgelassen: er liegt { $amount } m über { $others } bei { $places }
-cmd-reference-surface-left-out-above-and-below = Linienzug { $string } ausgelassen: er liegt { $amount } m über und unter { $others } bei { $places }
-cmd-reference-surface-left-out-along = Linienzug { $string } ausgelassen: er verläuft entlang { $others } bei { $places }
+cmd-reference-surface-cleaned-vertex-shared = { $count } gemeinsame(r) Eckpunkt(e) eingefügt, wo Polylinien um mehr als { $limit } m abweichen, bei { $places }
+cmd-reference-surface-left-out-count = { $count } Kontrollpolylinie(n) bei dieser Erstellung ausgelassen, jeder eingekreist und ausgewählt; die Oberfläche wird aus den übrigen erstellt:
+cmd-reference-surface-left-out-below = Polylinie { $string } ausgelassen: sie liegt { $amount } m unter { $others } bei { $places }
+cmd-reference-surface-left-out-above = Polylinie { $string } ausgelassen: sie liegt { $amount } m über { $others } bei { $places }
+cmd-reference-surface-left-out-above-and-below = Polylinie { $string } ausgelassen: sie liegt { $amount } m über und unter { $others } bei { $places }
+cmd-reference-surface-left-out-along = Polylinie { $string } ausgelassen: sie verläuft entlang { $others } bei { $places }
 cmd-reference-surface-left-out-range = { $low } bis { $high }
-cmd-reference-surface-left-out-other-string = Linienzug { $string }
-cmd-reference-surface-left-out-other-strings = Linienzügen { $strings }
-cmd-reference-surface-left-out-too-short = Linienzug { $string } ausgelassen: er hat weniger als zwei verschiedene Eckpunkte, bei ({ $x }, { $y })
+cmd-reference-surface-left-out-other-string = Polylinie { $string }
+cmd-reference-surface-left-out-other-strings = Polylinien { $strings }
+cmd-reference-surface-left-out-too-short = Polylinie { $string } ausgelassen: sie hat weniger als zwei verschiedene Eckpunkte, bei ({ $x }, { $y })
 cmd-reference-surface-no-memory-points = Nicht genug Speicher für die Flächenpunkte
 cmd-reference-surface-no-memory-outline = Nicht genug Speicher für den Umriss
 cmd-reference-surface-no-memory-nodes = Nicht genug Speicher für die Flächenknoten
@@ -1030,16 +1030,16 @@ cmd-reference-surface-grid-spans-over-budget = Das Gitter umfasst { $columns } x
 cmd-reference-surface-grid-runs-mismatch = Die Gitterabschnitte passen nicht zu den Zeilen des Gitters
 cmd-reference-surface-grid-runs-out-of-order = Die Gitterabschnitte in Zeile { $row } sind nicht in der richtigen Reihenfolge
 cmd-reference-surface-grid-nodes-over-budget = Das Gitter braucht { $count } Knoten innerhalb der Ausdehnung, über dem Limit von { $budget }; ein Abstand von { $spacing } m oder mehr passt
-cmd-reference-surface-left-out-ends-where-it-starts = Linienzug { $string } ausgelassen: er endet, wo er beginnt, bei ({ $x }, { $y })
-cmd-reference-surface-left-out-turns-back = Linienzug { $string } ausgelassen: er kehrt bei ({ $x }, { $y }) um
-cmd-reference-surface-left-out-crosses-itself = Linienzug { $string } ausgelassen: er kreuzt sich selbst bei ({ $x }, { $y })
-cmd-reference-surface-left-out-points-disagree = Linienzug { $string } ausgelassen: zwei seiner Punkte an einer Stelle im Grundriss liegen { $miss } m in der Höhe auseinander, bei ({ $x }, { $y })
-cmd-reference-surface-left-out-none-left = Das Auslassen der Linienzüge, die kollidieren oder fehlgeformt sind, ließe keinen Kontrolllinienzug übrig, daher wird nichts erstellt
-cmd-reference-surface-thinned = Die Kontrolllinienzüge ergaben zu viele Punkte für eine Oberfläche, daher hat die Erstellung ihre Kopie davon ausgedünnt: { $kept } Punkt(e) behalten, an ihren Enden, wo sie sich kreuzen und an jedem Eckpunkt, der mehr als { $tolerance } m im Grundriss oder in der Höhe vom Linienzug ohne ihn abweicht{ $raised }, und Punkte alle { $spacing } m entlang gesetzt; { $used } Punkt(e) von einem Budget von { $budget } verwendet
+cmd-reference-surface-left-out-ends-where-it-starts = Polylinie { $string } ausgelassen: sie endet, wo sie beginnt, bei ({ $x }, { $y })
+cmd-reference-surface-left-out-turns-back = Polylinie { $string } ausgelassen: sie kehrt bei ({ $x }, { $y }) um
+cmd-reference-surface-left-out-crosses-itself = Polylinie { $string } ausgelassen: sie kreuzt sich selbst bei ({ $x }, { $y })
+cmd-reference-surface-left-out-points-disagree = Polylinie { $string } ausgelassen: zwei ihrer Punkte an einer Stelle im Grundriss liegen { $miss } m in der Höhe auseinander, bei ({ $x }, { $y })
+cmd-reference-surface-left-out-none-left = Das Auslassen der Polylinien, die kollidieren oder fehlgeformt sind, ließe keine Kontrollpolylinie übrig, daher wird nichts erstellt
+cmd-reference-surface-thinned = Die Kontrollpolylinien ergaben zu viele Punkte für eine Oberfläche, daher hat die Erstellung ihre Kopie davon ausgedünnt: { $kept } Punkt(e) behalten, an ihren Enden, wo sie sich kreuzen und an jedem Eckpunkt, der mehr als { $tolerance } m im Grundriss oder in der Höhe von der Polylinie ohne ihn abweicht{ $raised }, und Punkte alle { $spacing } m entlang gesetzt; { $used } Punkt(e) von einem Budget von { $budget } verwendet
 cmd-reference-surface-thinned-raised = (erhöht von { $first } m, da weniger nicht passen würde)
-cmd-reference-surface-thin-refused = Die Kontrolllinienzüge passen nicht in das Budget von { $budget } Punkten für eine Oberfläche: selbst wenn nur ihre Enden, ihre Kreuzungen und die Eckpunkte behalten werden, die mehr als { $tolerance } m vom Linienzug ohne sie abweichen, ergeben sie { $kept } Punkt(e), { $total } mit den { $picks } gewählten Punkt(en); nichts wird erstellt
-cmd-reference-surface-picks-over-budget = Die { $picks } gegebenen gewählten Punkte, gezählt bevor Wiederholungen zusammengeführt werden, lassen den Kontrolllinienzügen keinen Platz im Budget von { $budget } Punkten für eine Oberfläche; nichts wird erstellt
-cmd-reference-surface-count-refused-strings-selected = { $count } abgelehnte(r) Kontrolllinienzug/-züge sind jetzt ausgewählt
+cmd-reference-surface-thin-refused = Die Kontrollpolylinien passen nicht in das Budget von { $budget } Punkten für eine Oberfläche: selbst wenn nur ihre Enden, ihre Kreuzungen und die Eckpunkte behalten werden, die mehr als { $tolerance } m von der Polylinie ohne sie abweichen, ergeben sie { $kept } Punkt(e), { $total } mit den { $picks } gewählten Punkt(en); nichts wird erstellt
+cmd-reference-surface-picks-over-budget = Die { $picks } gegebenen gewählten Punkte, gezählt bevor Wiederholungen zusammengeführt werden, lassen den Kontrollpolylinien keinen Platz im Budget von { $budget } Punkten für eine Oberfläche; nichts wird erstellt
+cmd-reference-surface-count-refused-strings-selected = { $count } abgelehnte(r) Kontrollpolylinie(n) sind jetzt ausgewählt
 cmd-reference-surface-meeting-count-crossing-s = treffen sich an { $count } Kreuzung(en)
 cmd-reference-surface-and-more = , … und { $more } weitere
 cmd-reference-surface-no-mask-selected-surface-outline = Keine Maske ausgewählt; die Oberfläche wird auf den Umriss der Punkte plus { $buffer } m beschnitten
@@ -1047,9 +1047,9 @@ cmd-reference-surface-no-part-surface-falls-inside = Kein Teil der Oberfläche l
 cmd-reference-surface-open-project-before-building-surface = Öffnen Sie ein Projekt, bevor Sie eine Oberfläche erstellen
 cmd-reference-surface-selected-point-has-non-finite = Ein ausgewählter Punkt hat nicht endliche Koordinaten
 cmd-reference-surface-selected-points-span-count-layers = Die ausgewählten Punkte erstrecken sich über { $count } Ebenen; die Oberfläche wird unter { $section } abgelegt
-cmd-reference-surface-control-string-index-has-two = Kontrolllinienzug { $index } hat zwei Eckpunkte innerhalb von { $distance } m um ({ $x }, { $y }) im Grundriss in unterschiedlicher Höhe
+cmd-reference-surface-control-string-index-has-two = Kontrollpolylinie { $index } hat zwei Eckpunkte innerhalb von { $distance } m um ({ $x }, { $y }) im Grundriss in unterschiedlicher Höhe
 cmd-reference-surface-control-strings-b-cross-near = Kontrollpolylinien { $a } und { $b } kreuzen andere Kontrollen innerhalb von { $distance } m um ({ $x }, { $y }) im Grundriss, bei { $za } m und { $zb } m: in der Höhe zu weit auseinander für einen Punkt
-cmd-reference-surface-run-record-used-point = Laufprotokoll: { $used } Punkt(e) verwendet von { $picks } angegebenen, { $merged } zusammengeführt, { $left_out } unter Kontrolllinienzügen ausgelassen ({ $overridden } in anderer Höhe); { $method }, { $spacing } m Abstand; von { $author } am { $date }
+cmd-reference-surface-run-record-used-point = Laufprotokoll: { $used } Punkt(e) verwendet von { $picks } angegebenen, { $merged } zusammengeführt, { $left_out } unter Kontrollpolylinien ausgelassen ({ $overridden } in anderer Höhe); { $method }, { $spacing } m Abstand; von { $author } am { $date }
 cmd-reference-surface-count-pair-s-points-closer = { $count } Punktepaar(e) mit weniger als { $spacing } m Abstand im Grundriss sind steiler als { $degrees } Grad; das Raster kann ihnen nur mit Wellen folgen:
 cmd-reference-surface-steep-pair = ({ $ax }, { $ay }, { $az }) und ({ $bx }, { $by }, { $bz }): { $distance } m Abstand, { $rise } m Höhenunterschied, { $slope } Grad
 cmd-reference-surface-surface-could-not-cut = Die Oberfläche konnte nicht entlang der Ausdehnung nahe ({ $x }, { $y }) geschnitten werden
@@ -1072,55 +1072,55 @@ cmd-strat-import-filled-groups = Strat-Säule für { $field } gefüllt: { $names
 cmd-string-clean-and = und
 cmd-string-clean-checks-pass = Die Prüfungen von Oberfläche erstellen bestehen auf Ebene { $layer }
 cmd-string-clean-checks-pass-joined = Die Prüfungen von Oberfläche erstellen bestehen auf Ebene { $layer }, sobald es in seiner eigenen Kopie { $joins } Kreuzung(en) von höchstens { $limit } m verbindet
-cmd-string-clean-build-would-leave-out = Oberfläche erstellen würde Linienzug/-züge { $strings } der Ebene { $layer } auslassen und aus den übrigen erstellen
+cmd-string-clean-build-would-leave-out = Oberfläche erstellen würde Polylinie(n) { $strings } der Ebene { $layer } auslassen und aus den übrigen erstellen
 cmd-string-clean-checks-refuse = Die Prüfungen von Oberfläche erstellen lehnen Ebene { $layer } weiterhin ab: { $count } Stelle(n) eingekreist
 cmd-string-clean-checks-refuse-joined = Die Prüfungen von Oberfläche erstellen lehnen Ebene { $layer } weiterhin ab, nachdem es in seiner eigenen Kopie { $joins } Kreuzung(en) von höchstens { $limit } m verbindet: { $count } Stelle(n) eingekreist
-cmd-string-clean-clean-strings = Linienzüge bereinigen
-cmd-string-clean-clean-this-string = Diesen Linienzug bereinigen
-cmd-string-clean-cleaning-strings = Linienzüge werden bereinigt…
-cmd-string-clean-hand-along = Von Hand zu beheben: Linienzüge { $strings } verlaufen entlang einander bei ({ $x }, { $y })
-cmd-string-clean-hand-build-refuses = Von Hand zu beheben: Oberfläche erstellen lehnt weiterhin die Linienzüge ab, die oben nicht genannt sind: { $refusal }
-cmd-string-clean-hand-crosses-itself = Von Hand zu beheben: Linienzug { $string } kreuzt sich selbst bei ({ $x }, { $y })
-cmd-string-clean-hand-crossing = Von Hand zu beheben: Linienzüge { $strings } weichen um { $miss } m ab bei ({ $x }, { $y })
-cmd-string-clean-hand-ends-where-it-starts = Von Hand zu beheben: Linienzug { $string } endet, wo er beginnt, bei ({ $x }, { $y })
-cmd-string-clean-hand-near-miss = Von Hand zu beheben: Linienzüge { $strings } verlaufen dicht aneinander vorbei, ohne sich zu treffen, mit { $miss } m Abweichung, bei ({ $x }, { $y })
-cmd-string-clean-hand-points-disagree = Von Hand zu beheben: Linienzug { $string } hat zwei Punkte an einer Stelle im Grundriss, { $miss } m in der Höhe auseinander, bei ({ $x }, { $y })
-cmd-string-clean-hand-too-short = Von Hand zu beheben: Linienzug { $string } hat weniger als zwei verschiedene Eckpunkte, bei ({ $x }, { $y })
-cmd-string-clean-hand-turns-back = Von Hand zu beheben: Linienzug { $string } kehrt bei ({ $x }, { $y }) um
-cmd-string-clean-height-dropped = Linienzug { $string }: eine Höhe { $offset } m abseits ihrer Nachbarn entfernt bei ({ $x }, { $y }, { $z })
+cmd-string-clean-clean-strings = Polylinien bereinigen
+cmd-string-clean-clean-this-string = Diese Polylinie bereinigen
+cmd-string-clean-cleaning-strings = Polylinien werden bereinigt…
+cmd-string-clean-hand-along = Von Hand zu beheben: Polylinien { $strings } verlaufen entlang einander bei ({ $x }, { $y })
+cmd-string-clean-hand-build-refuses = Von Hand zu beheben: Oberfläche erstellen lehnt weiterhin die Polylinien ab, die oben nicht genannt sind: { $refusal }
+cmd-string-clean-hand-crosses-itself = Von Hand zu beheben: Polylinie { $string } kreuzt sich selbst bei ({ $x }, { $y })
+cmd-string-clean-hand-crossing = Von Hand zu beheben: Polylinien { $strings } weichen um { $miss } m ab bei ({ $x }, { $y })
+cmd-string-clean-hand-ends-where-it-starts = Von Hand zu beheben: Polylinie { $string } endet, wo sie beginnt, bei ({ $x }, { $y })
+cmd-string-clean-hand-near-miss = Von Hand zu beheben: Polylinien { $strings } verlaufen dicht aneinander vorbei, ohne sich zu treffen, mit { $miss } m Abweichung, bei ({ $x }, { $y })
+cmd-string-clean-hand-points-disagree = Von Hand zu beheben: Polylinie { $string } hat zwei Punkte an einer Stelle im Grundriss, { $miss } m in der Höhe auseinander, bei ({ $x }, { $y })
+cmd-string-clean-hand-too-short = Von Hand zu beheben: Polylinie { $string } hat weniger als zwei verschiedene Eckpunkte, bei ({ $x }, { $y })
+cmd-string-clean-hand-turns-back = Von Hand zu beheben: Polylinie { $string } kehrt bei ({ $x }, { $y }) um
+cmd-string-clean-height-dropped = Polylinie { $string }: eine Höhe { $offset } m abseits ihrer Nachbarn entfernt bei ({ $x }, { $y }, { $z })
 cmd-string-clean-join-all-at-halfway = Alle auf mittlerer Höhe verbinden
 cmd-string-clean-clear-rings = Ringe entfernen
-cmd-string-clean-join-all-crossing = Für Alle auf mittlerer Höhe verbinden: Linienzüge { $strings } weichen um { $miss } m ab bei ({ $x }, { $y })
+cmd-string-clean-join-all-crossing = Für Alle auf mittlerer Höhe verbinden: Polylinien { $strings } weichen um { $miss } m ab bei ({ $x }, { $y })
 cmd-string-clean-join-here-at-halfway = Hier auf mittlerer Höhe verbinden
-cmd-string-clean-join-strings-here-at-halfway = Linienzüge { $strings } hier auf mittlerer Höhe verbinden
-cmd-string-clean-joining-strings = Linienzüge werden auf mittlerer Höhe verbunden…
-cmd-string-clean-joined = Linienzüge { $strings }: auf der mittleren Höhe { $z } bei ({ $x }, { $y }) verbunden, sie wichen um { $miss } m ab
-cmd-string-clean-layer = Ebene { $layer }: { $strings } Linienzug/-züge
-cmd-string-clean-left-hidden-locked = { $count } ausgewählte(r) Linienzug/-züge ausgelassen: ausgeblendet oder gesperrt
-cmd-string-clean-left-arcs = Linienzug { $string } bleibt wie gezeichnet: er hat Bögen
-cmd-string-clean-left-not-finite = Linienzug { $string } bleibt wie gezeichnet: er hat nicht endliche Koordinaten
-cmd-string-clean-loop-cut = Linienzug { $string }: eine Schleife aus { $count } Eckpunkten herausgeschnitten, wo er sich selbst kreuzt, bei ({ $x }, { $y }, { $z })
-cmd-string-clean-no-strings-hidden-locked = Kein ausgewählter Linienzug kann bereinigt werden (ausgeblendet oder gesperrt)
-cmd-string-clean-run-refused-locked = Ein Linienzug wurde während des Laufs gesperrt oder ausgeblendet, daher wurde nichts geändert
-cmd-string-clean-nothing-to-clean = In den ausgewählten Linienzügen gibt es nichts zu bereinigen
+cmd-string-clean-join-strings-here-at-halfway = Polylinien { $strings } hier auf mittlerer Höhe verbinden
+cmd-string-clean-joining-strings = Polylinien werden auf mittlerer Höhe verbunden…
+cmd-string-clean-joined = Polylinien { $strings }: auf der mittleren Höhe { $z } bei ({ $x }, { $y }) verbunden, sie wichen um { $miss } m ab
+cmd-string-clean-layer = Ebene { $layer }: { $strings } Polylinie(n)
+cmd-string-clean-left-hidden-locked = { $count } ausgewählte Polylinie(n) ausgelassen: ausgeblendet oder gesperrt
+cmd-string-clean-left-arcs = Polylinie { $string } bleibt wie gezeichnet: sie hat Bögen
+cmd-string-clean-left-not-finite = Polylinie { $string } bleibt wie gezeichnet: sie hat nicht endliche Koordinaten
+cmd-string-clean-loop-cut = Polylinie { $string }: eine Schleife aus { $count } Eckpunkten herausgeschnitten, wo sie sich selbst kreuzt, bei ({ $x }, { $y }, { $z })
+cmd-string-clean-no-strings-hidden-locked = Keine ausgewählte Polylinie kann bereinigt werden (ausgeblendet oder gesperrt)
+cmd-string-clean-run-refused-locked = Eine Polylinie wurde während des Laufs gesperrt oder ausgeblendet, daher wurde nichts geändert
+cmd-string-clean-nothing-to-clean = In den ausgewählten Polylinien gibt es nichts zu bereinigen
 cmd-string-clean-nothing-to-clean-pass = Nichts zu bereinigen: Die Prüfungen von Oberfläche erstellen bestehen auf Ebene(n) { $layers }
-cmd-string-clean-nothing-to-clean-pass-string = Nichts zu bereinigen: Die Prüfungen von Oberfläche erstellen bestehen auf Linienzug { $string } der Ebene { $layer }
-cmd-string-clean-odd-above-every = Linienzug { $string } liegt { $low } bis { $high } m über jedem Linienzug, den er kreuzt ({ $count } von { $total } Kreuzungen)
-cmd-string-clean-odd-above-misses = Linienzug { $string } liegt { $low } bis { $high } m über jedem Linienzug, von dem er um mehr als { $limit } m abweicht ({ $count } von { $total } Kreuzungen)
-cmd-string-clean-odd-below-every = Linienzug { $string } liegt { $low } bis { $high } m unter jedem Linienzug, den er kreuzt ({ $count } von { $total } Kreuzungen)
-cmd-string-clean-odd-below-misses = Linienzug { $string } liegt { $low } bis { $high } m unter jedem Linienzug, von dem er um mehr als { $limit } m abweicht ({ $count } von { $total } Kreuzungen)
-cmd-string-clean-removed = Linienzug { $string }: entfernt, er verlief auf ganzer Länge entlang Linienzug { $kept }
-cmd-string-clean-repeats-merged = Linienzug { $string }: { $count } wiederholte Punkte zu einem zusammengeführt bei ({ $x }, { $y }, { $z })
-cmd-string-clean-retrace-dropped = Linienzug { $string }: { $count } Eckpunkte zurückgeschnitten, die über den Linienzug zurückliefen, bei ({ $x }, { $y }, { $z })
-cmd-string-clean-ring-title = Linienzüge { $strings }
-cmd-string-clean-ring-title-miss = Linienzüge { $strings }, { $miss } m auseinander
-cmd-string-clean-rings = Linienzüge mit Ringen
+cmd-string-clean-nothing-to-clean-pass-string = Nichts zu bereinigen: Die Prüfungen von Oberfläche erstellen bestehen auf Polylinie { $string } der Ebene { $layer }
+cmd-string-clean-odd-above-every = Polylinie { $string } liegt { $low } bis { $high } m über jeder Polylinie, die sie kreuzt ({ $count } von { $total } Kreuzungen)
+cmd-string-clean-odd-above-misses = Polylinie { $string } liegt { $low } bis { $high } m über jeder Polylinie, von der sie um mehr als { $limit } m abweicht ({ $count } von { $total } Kreuzungen)
+cmd-string-clean-odd-below-every = Polylinie { $string } liegt { $low } bis { $high } m unter jeder Polylinie, die sie kreuzt ({ $count } von { $total } Kreuzungen)
+cmd-string-clean-odd-below-misses = Polylinie { $string } liegt { $low } bis { $high } m unter jeder Polylinie, von der sie um mehr als { $limit } m abweicht ({ $count } von { $total } Kreuzungen)
+cmd-string-clean-removed = Polylinie { $string }: entfernt, sie verlief auf ganzer Länge entlang Polylinie { $kept }
+cmd-string-clean-repeats-merged = Polylinie { $string }: { $count } wiederholte Punkte zu einem zusammengeführt bei ({ $x }, { $y }, { $z })
+cmd-string-clean-retrace-dropped = Polylinie { $string }: { $count } Eckpunkte zurückgeschnitten, die über die Polylinie zurückliefen, bei ({ $x }, { $y }, { $z })
+cmd-string-clean-ring-title = Polylinien { $strings }
+cmd-string-clean-ring-title-miss = Polylinien { $strings }, { $miss } m auseinander
+cmd-string-clean-rings = Polylinien mit Ringen
 cmd-string-clean-run-finished = { $label }: abgeschlossen, { $edits } Änderung(en), { $rings } Stelle(n) eingekreist
-cmd-string-clean-run-started = { $label }: { $strings } Linienzug/-züge auf { $layers } Ebene(n)
-cmd-string-clean-shared-cut = Linienzug { $string }: { $length } m herausgeschnitten, die er mit Linienzug { $kept } teilte, bei ({ $x }, { $y }, { $z })
-cmd-string-clean-spike-dropped = Linienzug { $string }: Spitze entfernt bei ({ $x }, { $y }, { $z })
-cmd-string-clean-vertex-shared = Linienzüge { $strings }: gemeinsamer Eckpunkt eingefügt bei ({ $x }, { $y }), sie weichen um { $miss } m ab
-cmd-string-clean-zero-dropped = Linienzug { $string }: einen Eckpunkt bei z = 0 entfernt bei ({ $x }, { $y })
+cmd-string-clean-run-started = { $label }: { $strings } Polylinie(n) auf { $layers } Ebene(n)
+cmd-string-clean-shared-cut = Polylinie { $string }: { $length } m herausgeschnitten, die sie mit Polylinie { $kept } teilte, bei ({ $x }, { $y }, { $z })
+cmd-string-clean-spike-dropped = Polylinie { $string }: Spitze entfernt bei ({ $x }, { $y }, { $z })
+cmd-string-clean-vertex-shared = Polylinien { $strings }: gemeinsamer Eckpunkt eingefügt bei ({ $x }, { $y }), sie weichen um { $miss } m ab
+cmd-string-clean-zero-dropped = Polylinie { $string }: einen Eckpunkt bei z = 0 entfernt bei ({ $x }, { $y })
 cmd-selection-duplicate-selection = Auswahl duplizieren
 cmd-selection-duplicated-count-object-s = { $count } Objekt(e) dupliziert
 cmd-seam-surface-clash = { $first } ({ $first_thickness } m) und { $second } ({ $second_thickness } m)
@@ -1176,15 +1176,15 @@ cmd-slice-reset-section-view-fit-extents = Schnittansicht zurücksetzen (an Ausd
 cmd-slice-save-surface-lines-off = Aktivieren Sie Oberflächenlinien im Schnitt bei geöffnetem Schnitt, bevor Sie sie speichern
 cmd-slice-surface-lines-still-preparing = Die Oberflächenlinien werden noch vorbereitet; speichern Sie sie, sobald sie gezeichnet sind
 cmd-slice-indexing-surfaces-section-lines = Oberflächen für Schnittlinien werden indiziert…
-cmd-slice-saved-surface-lines = { $count } Linie(n) aus { $surfaces } Oberfläche(n) in { $layer } gespeichert
+cmd-slice-saved-surface-lines = { $count } Polylinie(n) aus { $surfaces } Oberfläche(n) in { $layer } gespeichert
 cmd-slice-section-lines-layer = Schnittlinien
 cmd-slice-set-section-grid-enabled = Schnittraster aktiviert = { $enabled }
 cmd-slice-set-surface-lines = Oberflächenlinien im Schnitt aktiviert = { $enabled }
-cmd-smooth-count-corners = { $corners } Ecke(n) in { $count } Linie(n)
+cmd-smooth-count-corners = { $corners } Ecke(n) in { $count } Polylinie(n)
 cmd-smooth-nothing-changed = Keine Ecke zum Runden; nichts geglättet
-cmd-smooth-select-strings = Vor dem Glätten eine oder mehrere sichtbare, nicht gesperrte Linien wählen
-cmd-smooth-smooth-strings = Linien glätten
-cmd-smooth-smoothed-count = { $count } Linie(n) geglättet, { $corners } Ecke(n) gerundet
+cmd-smooth-select-strings = Vor dem Glätten eine oder mehrere sichtbare, nicht gesperrte Polylinien wählen
+cmd-smooth-smooth-strings = Polylinien glätten
+cmd-smooth-smoothed-count = { $count } Polylinie(n) geglättet, { $corners } Ecke(n) gerundet
 cmd-clean-surface-cleaned = Oberfläche '{ $surface }' bereinigt: { $welded } Punkte verschweißt, { $collapsed } zusammengefallene Flächen entfernt, Falten oder Risse repariert: { $repaired ->
     [yes] ja
    *[no] nein
@@ -1201,7 +1201,7 @@ cmd-smooth-surface-smoothed = Oberfläche '{ $surface }' in { $passes } Durchgan
 cmd-difference-surface-made = Höhe von '{ $upper }' über '{ $lower }' als Oberfläche erstellt: Mächtigkeit von { $min } bis { $max } m
 cmd-difference-surface-making = Differenz zwischen Oberflächen wird ermittelt…
 cmd-smooth-surface-smoothing = Oberfläche wird geglättet…
-cmd-smooth-tolerance-must-be-positive = Linien glätten erfordert eine Toleranz größer als null
+cmd-smooth-tolerance-must-be-positive = Polylinien glätten erfordert eine Toleranz größer als null
 cmd-split-created-2-open-polylines = 2 offene Polylinien erstellt
 cmd-split-line = Linie teilen
 cmd-split-points-needs-interior-vertex = An Punkten teilen: Wählen Sie einen inneren Eckpunkt der offenen Linie
@@ -1209,19 +1209,19 @@ cmd-split-polyline-into-two = Quellpolylinie in zwei offene Polylinien geteilt
 cmd-text-edit-finished = Textbearbeitung für Objekt { $object_id } abgeschlossen
 cmd-text-updated = Text auf Objekt { $object_id } aktualisiert
 cmd-thin-nothing-removed = Kein Stützpunkt liegt innerhalb von { $tolerance } m; nichts ausgedünnt
-cmd-thin-thin-strings = Linien ausdünnen
+cmd-thin-thin-strings = Polylinien ausdünnen
 cmd-thin-count-removed =
     { $removed ->
         [one] { $removed } Stützpunkt
        *[other] { $removed } Stützpunkte
     } aus { $count ->
-        [one] { $count } Linie
-       *[other] { $count } Linien
+        [one] { $count } Polylinie
+       *[other] { $count } Polylinien
     }
 cmd-thin-thinned-count =
     { $count ->
-        [one] { $count } Linie
-       *[other] { $count } Linien
+        [one] { $count } Polylinie
+       *[other] { $count } Polylinien
     } ausgedünnt, { $removed ->
         [one] { $removed } Stützpunkt
        *[other] { $removed } Stützpunkte
@@ -1761,7 +1761,7 @@ edit-absolute-rl = Absolute Höhenkote
 edit-action = Aktion
 edit-angle = Winkel
 edit-delete-vertex-number = Eckpunkt { $number } löschen
-edit-delete-string-vertex-number = Eckpunkt { $number } von Linienzug { $string } löschen
+edit-delete-string-vertex-number = Eckpunkt { $number } von Polylinie { $string } löschen
 edit-dip-help = Winkel von der Horizontalen, negativ nach unten: -90 ist ein vertikales Loch.
 edit-app-web-not-recommended-production = { $app } Web wird für den Produktiveinsatz nicht empfohlen. Verwenden Sie es nur als Demo.
 edit-application = Anwendung
@@ -1775,7 +1775,7 @@ edit-choose-layer = Wählen Sie eine Ebene
 edit-measure-help = Wählen Sie, ob der eingegebene Wert der Abstand entlang der Böschung, die horizontale Breite oder die vertikale Höhe ist.
 edit-choose-which-two-polyline-paths = Wählen Sie, welcher der beiden Polylinienpfade zwischen den ausgewählten Eckpunkten ersetzt wird. Die Länge berücksichtigt Höhenkote und gekrümmte Kanten.
 edit-click-corner-closed-polyline = Klicken Sie eine Ecke auf einer geschlossenen Polylinie an.
-edit-click-corner-section = Klicken Sie im Schnitt auf eine Ecke eines Linienzugs.
+edit-click-corner-section = Klicken Sie im Schnitt auf eine Ecke einer Polylinie.
 edit-click-open-closed-polyline-begin = Klicken Sie eine offene oder geschlossene Polylinie an, um zu beginnen.
 edit-click-second-vertex-replacement-span = Klicken Sie den zweiten Eckpunkt des Ersetzungsbereichs an.
 edit-click-vertex-start-replacement-span = Klicken Sie einen Eckpunkt an, um den Ersetzungsbereich zu beginnen.
@@ -1833,10 +1833,10 @@ edit-fill-segment-spacing = Abstand
 edit-fill-segment-spacing-help = Der größte Abstand der neuen Eckpunkte in Metern, in 3D gemessen. Das Segment wird in gleiche Teile geteilt.
 edit-next-vertex-add = Eckpunkt hinzufügen
 edit-next-vertex-blocked-not-ready = Öffnen Sie ein Projekt und verlassen Sie den Flugmodus, um einen Eckpunkt hinzuzufügen
-edit-next-vertex-blocked-finish-dialog = Beenden oder verwerfen Sie zuerst die Linie
+edit-next-vertex-blocked-finish-dialog = Beenden oder verwerfen Sie zuerst die Polylinie
 edit-next-vertex-blocked-no-layer = Wählen Sie zuerst eine sichtbare aktive Ebene
-edit-next-vertex-blocked-picking = Wählen Sie zuerst die Linie zum Fortsetzen oder Neuzeichnen
-edit-next-vertex-blocked-no-start = Fügen Sie zuerst den ersten Eckpunkt der Linie hinzu
+edit-next-vertex-blocked-picking = Wählen Sie zuerst die Polylinie zum Fortsetzen oder Neuzeichnen
+edit-next-vertex-blocked-no-start = Fügen Sie zuerst den ersten Eckpunkt der Polylinie hinzu
 edit-next-vertex-blocked-not-finite = Der Punkt ist keine Zahl
 edit-next-vertex-blocked-on-last = Dort liegt der letzte Eckpunkt bereits
 edit-next-vertex-axis-help = Wo der nächste Eckpunkt auf { $axis } liegt, in Metern.
@@ -1850,8 +1850,8 @@ edit-bezier-segments-help = Anzahl der Liniensegmente zur Annäherung der Kurve 
 edit-chamfer-segments-help = Anzahl der geraden Segmente zur Annäherung der abgerundeten Ecke. Verwenden Sie 1 für eine gerade Fase.
 edit-object = Objekt
 edit-offset-element = Element versetzen
-edit-offset-section-distance = Abstand rechtwinklig zum Linienzug
-edit-offset-section-distance-help = Im Schnitt bleibt der Versatz in dessen Ebene, so weit vom Linienzug entfernt, rechtwinklig dazu gemessen.
+edit-offset-section-distance = Abstand rechtwinklig zur Polylinie
+edit-offset-section-distance-help = Im Schnitt bleibt der Versatz in dessen Ebene, so weit von der Polylinie entfernt, rechtwinklig dazu gemessen.
 edit-pick-side = Seite auswählen
 edit-pit = Tagebau
 edit-project-name = Projektname
@@ -1873,21 +1873,21 @@ edit-selected-start-end-point-moves = Der ausgewählte Start- oder Endpunkt bewe
 edit-set-axis = { $axis } festlegen
 edit-shortest = Kürzeste
 edit-show-vertex-number-in-table = Eckpunkt { $number } in der Tabelle zeigen
-edit-show-string-vertex-number-in-table = Eckpunkt { $number } von Linienzug { $string } in der Tabelle zeigen
+edit-show-string-vertex-number-in-table = Eckpunkt { $number } von Polylinie { $string } in der Tabelle zeigen
 edit-slope-angle-offset-positive-negative = Neigungswinkel des Versatzes. Positive und negative Winkel bewegen die Kopie beim seitlichen Versetzen über oder unter die Quelle.
-edit-smooth-strings = Linien glätten
+edit-smooth-strings = Polylinien glätten
 edit-smooth-tolerance = Toleranz
-edit-smooth-tolerance-help = Der größte Abstand, den die geglättete Linie vom Original haben darf, in 3D gemessen. Enden offener Linien und Bögen bleiben, wo sie sind.
+edit-smooth-tolerance-help = Der größte Abstand, den die geglättete Polylinie vom Original haben darf, in 3D gemessen. Enden offener Polylinien und Bögen bleiben, wo sie sind.
 edit-smooth-polylines-help = Die geglätteten Polylinien. „Auswählen“ wählt sie im Ansichtsfenster aus.
 edit-spacing = Abstand
-edit-spacing-help = Größter Abstand zwischen Stützpunkten, entlang der Linie
+edit-spacing-help = Größter Abstand zwischen Stützpunkten, entlang der Polylinie
 edit-speed = Geschwindigkeit
 edit-start = Start
 edit-stop-generated-offset-where-its = Den erzeugten Versatz dort stoppen, wo sein Verlauf zuerst auf eine sichtbare Triangulation trifft.
 edit-target-rl = Zielhöhenkote
-edit-thin-strings = Linien ausdünnen
+edit-thin-strings = Polylinien ausdünnen
 edit-thin-tolerance = Toleranz
-edit-thin-tolerance-help = Ein Stützpunkt entfällt, wenn die Linie ohne ihn innerhalb dieses Abstands bleibt, in 3D gemessen.
+edit-thin-tolerance-help = Ein Stützpunkt entfällt, wenn die Polylinie ohne ihn innerhalb dieses Abstands bleibt, in 3D gemessen.
 edit-thin-vertex-count = Stützpunkte: { $before } jetzt, { $after } danach
 edit-thin-polylines-help = Die ausgedünnten Polylinien. „Auswählen“ wählt sie im Ansichtsfenster aus.
 edit-type = Typ
@@ -2231,9 +2231,9 @@ object-edit-move-up = Nach oben verschieben
 object-edit-object-has-no-arc-segments = Dieses Objekt hat keine Bogensegmente.
 object-edit-object-has-single-position = Dieses Objekt hat eine einzelne Position.
 object-edit-object-needs-least-required-vertices = Dieses Objekt benötigt mindestens { $required } Scheitelpunkte
-object-edit-ring-vertex-gone = Dieser Stützpunkt liegt nicht mehr auf dem Strang
-object-edit-ring-string-locked = Dieser Strang ist gesperrt, sein Stützpunkt kann nicht gelöscht werden
-object-edit-ring-string-hidden = Dieser Strang ist ausgeblendet, sein Stützpunkt kann nicht gelöscht werden
+object-edit-ring-vertex-gone = Dieser Stützpunkt liegt nicht mehr auf der Polylinie
+object-edit-ring-string-locked = Diese Polylinie ist gesperrt, ihr Stützpunkt kann nicht gelöscht werden
+object-edit-ring-string-hidden = Diese Polylinie ist ausgeblendet, ihr Stützpunkt kann nicht gelöscht werden
 object-edit-one-more-properties-not-valid = Eine oder mehrere Eigenschaften sind keine gültige Zahl
 object-edit-perimeter-area = Umfang { $length } m, Fläche { $area } m²
 object-edit-reverse = Umkehren
@@ -2471,7 +2471,7 @@ state-count-object-s-axis-value = { $count } Objekt(e) · { $axis } { $value }
 state-count-object-s-closed = { $count } Objekt(e) · { $closed }
 state-count-object-s-spacing = { $count } Objekt(e) · Abstand { $spacing } m
 state-count-object-s-tolerance = { $count } Objekt(e) · Toleranz { $tolerance } m
-state-points-controls-outline = { $count } Punkt(e) · { $controls } Kontrolllinienzug/-züge · auf den Umriss der Punkte beschnitten
+state-points-controls-outline = { $count } Punkt(e) · { $controls } Steuerpolylinie(n) · auf den Umriss der Punkte beschnitten
 state-count-object-s-weight = { $count } Objekt(e) · { $weight }
 state-count-object-s-z-elevation = { $count } Objekt(e) · Z { $elevation }
 state-create-collection = Sammlung erstellen
@@ -2503,7 +2503,7 @@ state-finish-open-polyline = Offene Polylinie abschließen
 state-fit-extents = An Ausdehnung anpassen
 state-fix-release-centre-both-views = Legt den Mittelpunkt fest, um den beide Ansichten kreisen, oder gibt ihn frei
 state-show-hide-section-surface-lines = Blendet die Oberflächenlinien im Schnitt ein oder aus
-state-save-section-surface-lines-as-strings = Speichert die Oberflächenlinien des Schnitts als Linienzüge
+state-save-section-surface-lines-as-strings = Speichert die Oberflächenlinien des Schnitts als Polylinien
 state-generate-contours = Höhenlinien erzeugen
 state-hidden = Ausgeblendet
 state-import-drillholes = Bohrlöcher importieren
@@ -2514,9 +2514,9 @@ state-import-raster = Raster importieren
 state-import-triangulation = Triangulation importieren
 state-insert-intersection-points = Schnittpunkte einfügen
 state-insert-points-elevation = Punkte auf Höhenkote einfügen
-state-thin-strings = Linien ausdünnen
+state-thin-strings = Polylinien ausdünnen
 state-insert-points-spacing = Punkte im Abstand einfügen
-state-smooth-strings = Linien glätten
+state-smooth-strings = Polylinien glätten
 state-keep-inside = Innenbereich behalten
 state-keep-outside = Außenbereich behalten
 state-kriged-block-model = Gekrigtes Blockmodell
@@ -2753,10 +2753,10 @@ toolbars-explode-polyline-lines = Polylinie in Linien auflösen
 toolbars-insert-points-crossings = Punkte an Kreuzungen einfügen
 toolbars-measure-distance = Abstand messen
 toolbars-new-layer = Neue Ebene
-toolbars-reverse-strings = Linienrichtung umkehren
+toolbars-reverse-strings = Polylinienrichtung umkehren
 toolbars-split-polyline-points = Polylinie an Punkten teilen
 toolbars-strike-dip = Streichen und Fallen
-toolbars-thin-strings = Linien ausdünnen
+toolbars-thin-strings = Polylinien ausdünnen
 toolbars-tool-not-available-section-view = { $tool } – in der Schnittansicht nicht verfügbar
 
 ## Tri strings
@@ -2995,14 +2995,14 @@ ui-click-circle-centre = Kreismittelpunkt anklicken
 ui-click-closed-polyline-use-blast = Klicken Sie eine geschlossene Polylinie als Sprengform an
 ui-click-collar-add-edit-initiation = Klicken Sie einen Ansatzpunkt an, um einen Zündpunkt hinzuzufügen oder zu bearbeiten
 ui-click-copy-first-vertex = Eckpunkt anklicken, an dem das Kopieren beginnt
-ui-click-copy-last-vertex = Eckpunkt anklicken, an dem das Kopieren endet, auf derselben Linie
-ui-click-string-end = Nahe dem Ende einer Linie klicken
+ui-click-copy-last-vertex = Eckpunkt anklicken, an dem das Kopieren endet, auf derselben Polylinie
+ui-click-string-end = Nahe dem Ende einer Polylinie klicken
 ui-click-redraw-first-vertex = Eckpunkt anklicken, an dem das Neuzeichnen beginnt
 ui-click-redraw-last-vertex = Neuen Teil zeichnen, dann Eckpunkt anklicken, an dem er endet
-ui-click-string-insert-point = Linie dort anklicken, wo der Punkt hin soll
+ui-click-string-insert-point = Polylinie dort anklicken, wo der Punkt hin soll
 ui-click-segment-fill = Segment zum Füllen anklicken
-ui-click-string-to-split = Zu teilende Linie anklicken
-ui-click-crossing-string = Linie anklicken, die sie kreuzt
+ui-click-string-to-split = Zu teilende Polylinie anklicken
+ui-click-crossing-string = Polylinie anklicken, die sie kreuzt
 ui-click-piece-remove = Zu entfernendes Stück anklicken
 ui-click-first-vertex = Ersten Eckpunkt anklicken
 ui-click-perimeter-point-type-radius = Klicken Sie einen Randpunkt an oder geben Sie einen Radius ein
@@ -3022,7 +3022,7 @@ ui-right-click-delay-palette-heading = mit Rechtsklick auf die Überschrift der 
 ui-select-designs = Designs auswählen
 ui-select-endpoint-join = Wählen Sie den zu verbindenden Endpunkt
 ui-pick-first-plane-point = Ersten Punkt auf der Ebene wählen
-ui-drape-follows-triangles = Linien folgen der Oberfläche auch zwischen ihren Stützpunkten
+ui-drape-follows-triangles = Polylinien folgen der Oberfläche auch zwischen ihren Stützpunkten
 ui-pick-second-plane-point = Zweiten Punkt auf der Ebene wählen
 ui-pick-third-plane-point = Dritten Punkt auf der Ebene wählen, abseits der Linie der ersten beiden
 ui-select-first-crest-toe-point = Ersten Kronen-/Fußpunkt auswählen
@@ -4052,7 +4052,7 @@ cmd-reference-surface-extent-string-crosses-itself-plan = Die Ausdehnungspolylin
 cmd-reference-surface-extent-string-has-non-finite = Die Ausdehnungspolylinie hat nicht endliche Koordinaten
 cmd-reference-surface-extent-string-needs-least-three = Die Ausdehnungspolylinie braucht mindestens drei verschiedene Eckpunkte
 cmd-reference-surface-extent-string-no-longer-available = Die Ausdehnungspolylinie ist nicht mehr verfügbar
-cmd-reference-surface-extent-outside-envelope = Die Begrenzungslinie verlässt die { $envelope }; zeichnen Sie sie darin
+cmd-reference-surface-extent-outside-envelope = Die Begrenzungspolylinie verlässt die { $envelope }; zeichnen Sie sie darin
 cmd-reference-surface-points-outside-envelope = { $count } Punkt(e) liegen außerhalb der { $envelope }; zeichnen Sie eine Begrenzung darin, um sie als Stütze zu nutzen
 cmd-reference-surface-heights-outside-envelope = Das Gitter reicht bis RL { $height }, außerhalb von RL { $base } bis { $top } der Modellhülle
 cmd-reference-surface-mixed-qualities = Die Punkte tragen { $count } verschiedene Qualitäten oder Qualitäts- und Höhenpunkte zusammen: erstellen Sie jeweils eine Qualität

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 240" width="540" height="240" role="img" aria-label="Geology workspace, plan view, a string redrawn between vertices 2 and 4: the former run through (1200, 1100) replaced by a run through (1200, 1150, 78).">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 240" width="540" height="240" role="img" aria-label="Geology workspace, plan view, a polyline redrawn between vertices 2 and 4: the former run through (1200, 1100) replaced by a run through (1200, 1150, 78).">
   <polyline points="40,170 190,170" fill="none" stroke="#000" stroke-width="1"/>
   <polyline points="190,170 340,170 490,170" fill="none" stroke="#888" stroke-width="1" stroke-dasharray="4 3"/>
   <polyline points="190,170 340,95 490,170" fill="none" stroke="#d9622b" stroke-width="3"/>
