@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use super::triangulation::{PICKER_DIALOG_MAX_WIDTH, PICKER_DIALOG_MIN_WIDTH, picker_control_width};
 use crate::{
     i18n::tr,
     model::drill_hole::{DrillField, DrillFieldKind, DrillHole, DrillHoleRef, DrillValue, OpenDrillHoleDataset, ReferenceSide, ReferenceTarget},
@@ -63,10 +64,11 @@ pub(crate) fn draw_reference_points_dialog(ui: &mut egui::Ui, editor: &mut Edito
     let mut cancel = false;
     DragableMenu::new("reference_points_dialog", tr!("reference-points-reference-points"))
         .open(&mut open)
-        .min_width(380.0)
-        .max_width(460.0)
+        .min_width(PICKER_DIALOG_MIN_WIDTH)
+        .max_width(PICKER_DIALOG_MAX_WIDTH)
         .show(ui.ctx(), |ui| {
-            if picked_selection_field(ui, tr!("reference-points-holes"), holes_label.clone(), tr!("reference-points-holes-help"), 220.0) {
+            let width = picker_control_width(ui);
+            if picked_selection_field(ui, tr!("reference-points-holes"), holes_label.clone(), tr!("reference-points-holes-help"), width) {
                 commands.push(UiCommand::BeginSelectionPick(SelectionPickTool::ReferencePoints));
             }
             ui.add_space(4.0);
@@ -81,15 +83,16 @@ pub(crate) fn draw_reference_points_dialog(ui: &mut egui::Ui, editor: &mut Edito
                 source_label,
                 [false, true].map(|collars| (collars, source_label_of(collars).into())),
             )
+            .width(width)
+            .help_text(tr!("reference-points-points-at-help"))
             .show(ui);
-            if draft.collars {
-                ui.small(tr!("reference-points-one-point-per-hole-collar"));
-            } else {
-                seam_controls(ui, "reference_points", &involved, &categories, &mut draft.seam);
-                ui.small(tr!("reference-points-one-point-per-hole-boundary"));
+            if !draft.collars {
+                seam_controls(ui, "reference_points", &involved, &categories, &mut draft.seam, width);
             }
             let has_holes = draft.holes.iter().any(|reference| hole_of(&involved, *reference).is_some());
             let blocker = reference_points_blocker(has_holes, draft.collars, draft.seam.value.is_some());
+            ui.add_space(6.0);
+            ui.separator();
             menu::menu_actions(ui, |ui| {
                 let confirm = blocker.is_none() && menu::dialog_confirmed(ui.ctx());
                 let button = ui.add(MenuButton::new(tr!("reference-points-make")).primary().enabled(blocker.is_none()));
@@ -179,8 +182,8 @@ pub(crate) fn logged_codes<'a>(holes: impl Iterator<Item = &'a DrillHole>, field
 /// section, the section (or one code) and the side. `categories` are the
 /// codes the tool's holes log in the field chosen; a field changed here
 /// clears the section until they are read for the new one.
-pub(crate) fn seam_controls(ui: &mut egui::Ui, id: &str, involved: &[&OpenDrillHoleDataset], categories: &[String], seam: &mut SeamChoice) {
-    if seam_value_controls(ui, id, involved, categories, seam, true) {
+pub(crate) fn seam_controls(ui: &mut egui::Ui, id: &str, involved: &[&OpenDrillHoleDataset], categories: &[String], seam: &mut SeamChoice, width: f32) {
+    if seam_value_controls(ui, id, involved, categories, seam, true, width, tr!("reference-points-working-section-help")) {
         return;
     }
     let side_label = seam.side.label();
@@ -191,6 +194,8 @@ pub(crate) fn seam_controls(ui: &mut egui::Ui, id: &str, involved: &[&OpenDrillH
         side_label,
         ReferenceSide::ALL.iter().map(|side| (*side, side.label().into())),
     )
+    .width(width)
+    .help_text(tr!("reference-points-side-help"))
     .show(ui);
 }
 
@@ -232,7 +237,17 @@ pub(crate) fn seam_preset(name: &str, sections: &[&str], codes: &[String]) -> Op
 /// The field and section half of [`seam_controls`]. With `fill_first` a
 /// choice that is not valid becomes the first section or code; without it,
 /// none until the user picks. Whether the field changed this frame.
-pub(crate) fn seam_value_controls(ui: &mut egui::Ui, id: &str, involved: &[&OpenDrillHoleDataset], categories: &[String], seam: &mut SeamChoice, fill_first: bool) -> bool {
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn seam_value_controls(
+    ui: &mut egui::Ui,
+    id: &str,
+    involved: &[&OpenDrillHoleDataset],
+    categories: &[String],
+    seam: &mut SeamChoice,
+    fill_first: bool,
+    width: f32,
+    section_help: impl Into<egui::WidgetText>,
+) -> bool {
     let fields = categorical_fields(involved);
     // The geologist names the categorical field that carries the working
     // section.
@@ -253,6 +268,8 @@ pub(crate) fn seam_value_controls(ui: &mut egui::Ui, id: &str, involved: &[&Open
         field_label,
         fields.iter().map(|field| (Some(field.key.clone()), field.label.clone().into())),
     )
+    .width(width)
+    .help_text(tr!("reference-points-working-section-field-help"))
     .show(ui)
     .changed()
     {
@@ -290,6 +307,9 @@ pub(crate) fn seam_value_controls(ui: &mut egui::Ui, id: &str, involved: &[&Open
         None if options.is_empty() => tr!("reference-points-no-values"),
         None => String::new(),
     };
-    MenuFieldCombo::new((id, "value"), tr!("reference-points-working-section"), &mut seam.value, value_label, options).show(ui);
+    MenuFieldCombo::new((id, "value"), tr!("reference-points-working-section"), &mut seam.value, value_label, options)
+        .width(width)
+        .help_text(section_help)
+        .show(ui);
     false
 }

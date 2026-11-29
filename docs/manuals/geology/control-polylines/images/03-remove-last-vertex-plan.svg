@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 220" width="540" height="220" role="img" aria-label="Geology workspace, plan view, a string being drawn with its third vertex, near (1200, 1100), taken back so two vertices remain, near (1000, 1100) and (1100, 1100).">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 220" width="540" height="220" role="img" aria-label="Geology workspace, plan view, a polyline being drawn with its third vertex, near (1200, 1100), taken back so two vertices remain, near (1000, 1100) and (1100, 1100).">
   <line x1="210" y1="120" x2="360" y2="120" stroke="#888" stroke-width="1" stroke-dasharray="4 3"/>
   <line x1="60" y1="120" x2="210" y2="120" stroke="#d9622b" stroke-width="3"/>
   <g fill="#888"><circle cx="360" cy="120" r="3"/></g>

@@ -98,8 +98,8 @@ const PICK_BUTTON_WIDTH: f32 = 52.0;
 /// Width of the prompt shown while a viewport pick waits. Fixed, so the name
 /// under the cursor cannot resize it.
 pub(super) const PICK_PROMPT_WIDTH: f32 = 360.0;
-const PICKER_DIALOG_MIN_WIDTH: f32 = 430.0;
-const PICKER_DIALOG_MAX_WIDTH: f32 = 450.0;
+pub(crate) const PICKER_DIALOG_MIN_WIDTH: f32 = 430.0;
+pub(crate) const PICKER_DIALOG_MAX_WIDTH: f32 = 450.0;
 /// Room for Build Strata's three columns.
 const STRATA_DIALOG_WIDTH: f32 = 560.0;
 
@@ -115,7 +115,7 @@ fn pick_button_width(ui: &egui::Ui, label: &str) -> f32 {
     menu::natural_button_width(ui, label, PICK_BUTTON_WIDTH)
 }
 
-fn picker_control_width(ui: &egui::Ui) -> f32 {
+pub(crate) fn picker_control_width(ui: &egui::Ui) -> f32 {
     let label = pick_button_label();
     PICK_SELECTOR_WIDTH + ui.spacing().item_spacing.x + pick_button_width(ui, &label)
 }

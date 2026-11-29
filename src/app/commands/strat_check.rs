@@ -208,12 +208,7 @@ impl<'a> App<'a> {
                 checked = counted.to_string()
             )
         };
-        // Disagreeing holes are worth a look, so they stand out in the console.
-        if flagged > 0 {
-            userspace_warn!("{}", message);
-        } else {
-            userspace_log!("{}", message);
-        }
+        userspace_log!("{}", message);
         if let Some(ShownCheck { field, column, outcome }) = shown {
             let StratCheckOutcome { majority, column_flags } = outcome;
             let (order, order_flags, overruled, holes) = match majority {

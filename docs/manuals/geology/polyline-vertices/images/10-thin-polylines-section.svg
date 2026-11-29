@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 250" width="540" height="250" role="img" aria-label="Geology workspace, section view along the string, five vertices before thinning in grey and the four vertices left after Thin Strings at Tolerance 0.1 m in orange.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 250" width="540" height="250" role="img" aria-label="Geology workspace, section view along the polyline, five vertices before thinning in grey and the four vertices left after Thin Polylines at Tolerance 0.1 m in orange.">
   <line x1="60" y1="20" x2="60" y2="200" stroke="#000" stroke-width="1"/>
   <line x1="60" y1="200" x2="500" y2="200" stroke="#000" stroke-width="1"/>
   <g font-family="sans-serif" font-size="13" fill="#000">

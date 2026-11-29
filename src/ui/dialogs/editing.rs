@@ -1717,8 +1717,8 @@ pub(crate) fn draw_fill_segment_panel(ui: &mut egui::Ui, editor: &EditorState, s
         .min_width(210.0)
         .show(ui.ctx(), |ui| {
             match stored {
-                // Drafted as the Modelling preferences are: sent once, when
-                // the edit ends.
+                // Drafted as the Modelling Settings are: sent once, when the
+                // edit ends.
                 Some(stored) => {
                     let draft_id = ui.scope_id().with("fill_segment_spacing_draft");
                     let mut spacing = ui.data(|data| data.get_temp::<f64>(draft_id)).unwrap_or(stored);

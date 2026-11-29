@@ -946,6 +946,14 @@ fn draw_ui(
         root_ui.skip_ahead_auto_ids(1);
     }
     let planning_tabs_bottom = planning_tabs.as_ref().map_or(f32::NEG_INFINITY, |tabs| tabs.rect.bottom());
+    // Geology's polyline tools, a row of small cells under the bar and any
+    // tabs, for as long as the left column is Geology's.
+    let polyline_row = elements::toolbars::polyline_row_shown(editor).then(|| elements::toolbars::draw_polyline_row(root_ui, editor, editing_enabled, commands));
+    if polyline_row.is_none() {
+        // Keep the root auto-id sequence identical without it, as above.
+        root_ui.skip_ahead_auto_ids(1);
+    }
+    let polyline_row_bottom = polyline_row.as_ref().map_or(f32::NEG_INFINITY, |row| row.rect.bottom());
 
     if editor.is_planning_setup() {
         let explorer = if editor.is_schedule_pane() {
@@ -974,12 +982,7 @@ fn draw_ui(
             elements::planning_setup::draw_details(root_ui, editor, project, document, block_models, commands, setup_group)
         };
         dialogs::about::draw_about_dialog(root_ui, editor);
-        elements::properties::draw_preferences(
-            root_ui,
-            editor,
-            project.has_active_project.then_some((project.active_session, &project.modelling)),
-            commands,
-        );
+        elements::properties::draw_preferences(root_ui, editor, commands);
         if editor.renaming_item.is_some() {
             dialogs::editing::draw_rename_dialog(root_ui, commands, editor);
         }
@@ -1143,7 +1146,7 @@ fn draw_ui(
     let scene_claimed = egui::Rect::from_min_max(
         egui::pos2(
             root_ui.available_rect_before_wrap().left(),
-            main_menu_rect.bottom().max(viewport_bar_rect.bottom()).max(planning_tabs_bottom),
+            main_menu_rect.bottom().max(viewport_bar_rect.bottom()).max(planning_tabs_bottom).max(polyline_row_bottom),
         ),
         egui::pos2(root_ui.available_rect_before_wrap().right(), canvas_bottom),
     );
@@ -1493,12 +1496,7 @@ fn draw_ui(
     dialogs::editing::draw_smooth_strings_dialog(root_ui, editor, commands);
     dialogs::object_edit::draw_object_edit_dialog(root_ui, editor, commands);
     dialogs::about::draw_about_dialog(root_ui, editor);
-    elements::properties::draw_preferences(
-        root_ui,
-        editor,
-        project.has_active_project.then_some((project.active_session, &project.modelling)),
-        commands,
-    );
+    elements::properties::draw_preferences(root_ui, editor, commands);
     // Laid out before the block-model card, which decides whether it keeps
     // its place along the bottom edge; drawn below, with the other overlays.
     let world_per_point = frame_context.world_per_physical_pixel.map(|scale| scale * f64::from(root_ui.ctx().pixels_per_point()));
@@ -1788,9 +1786,13 @@ fn draw_ui(
     );
     // Over the regions' chrome: the open workspace tab reaches down through
     // the gap to the viewport bar under it, and Planning's tabs sit in the
-    // gap between two regions, whose seam bands would square their tiles off.
+    // gap between two regions, whose seam bands would square their tiles off,
+    // as they would Geology's polyline row's cells.
     if let Some(tabs) = &planning_tabs {
         tabs.paint(&ctx);
+    }
+    if let Some(row) = &polyline_row {
+        row.paint();
     }
     if let Some(tabs) = &workspace_tabs {
         tabs.paint(&ctx);
@@ -1887,7 +1889,7 @@ fn draw_global_dialogs(
     dialogs::drill_hole::draw_interval_insert_dialog(root_ui, editor, drill_holes, commands);
     dialogs::drill_hole::draw_interval_delete_dialog(root_ui, editor, drill_holes, commands);
     dialogs::reference_points::draw_reference_points_dialog(root_ui, editor, drill_holes, commands);
-    dialogs::reference_surface::draw_reference_surface_dialog(root_ui, editor, project, commands);
+    dialogs::reference_surface::draw_surface_dialogs(root_ui, editor, project, commands);
     dialogs::thickness_points::draw_thickness_points_dialog(root_ui, editor, drill_holes, project, commands);
     dialogs::thickness_points::draw_thickness_table(root_ui, editor);
     dialogs::thickness_points::draw_hole_misfit_dialog(root_ui, editor, drill_holes, project, commands);
