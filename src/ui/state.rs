@@ -3865,6 +3865,8 @@ pub(crate) struct EditorState {
     pub(crate) reference_points_dialog: Option<ReferencePointsDraft>,
     /// The build surface dialog's snapshot of its input while it is open.
     pub(crate) reference_surface_dialog: Option<ReferenceSurfaceDraft>,
+    /// Whether the Modelling Settings dialog is open.
+    pub(crate) modelling_settings_open: bool,
     /// The grid spacing Build Surface last used, kept for the session.
     pub(crate) reference_surface_spacing: f64,
     /// The thickness points dialog's surface and pairs file while it is open.
@@ -4607,11 +4609,13 @@ impl EditorState {
     /// [`Self::dialog_owns_confirm_key`]: Escape must close it rather than
     /// run the viewport tool-cancel chain and drop the user out of slice
     /// view, while Enter belongs to the cell being edited, which commits on it.
+    /// Modelling Settings likewise: Escape closes it, and it has no use for
+    /// Enter beyond its fields.
     pub(crate) fn dialog_owns_cancel_key(&self) -> bool {
         if self.viewport_pick_in_progress() {
             return false;
         }
-        self.object_edit_dialog.is_some() || self.poly_finish_dialog || self.dialog_owns_both_keys()
+        self.object_edit_dialog.is_some() || self.modelling_settings_open || self.poly_finish_dialog || self.dialog_owns_both_keys()
     }
 
     /// A dialog is parked waiting on a click in the 3D viewport. Escape belongs
@@ -5884,6 +5888,7 @@ impl EditorState {
             drill_hole_color_dialog: None,
             reference_points_dialog: None,
             reference_surface_dialog: None,
+            modelling_settings_open: false,
             reference_surface_spacing: crate::model::rbf::DEFAULT_SPACING,
             thickness_points_dialog: None,
             last_seam: None,
@@ -7426,6 +7431,8 @@ pub(crate) enum UiCommand {
         runtime_id: u32,
         layer: crate::model::LayerId,
     },
+    /// Open the Modelling Settings dialog on the active project.
+    OpenModellingSettings,
     /// The project's modelling settings, whole, sent only when valid.
     SetModellingSettings(crate::model::project::ModellingSettings),
     /// One point per hole at the chosen boundary of a working section, as a
@@ -8213,6 +8220,7 @@ impl UiCommand {
             | Self::FinishSelectionPick
             | Self::CancelSelectionPick
             | Self::ClearSelectionPick
+            | Self::OpenModellingSettings
             | Self::OpenOptimizationScenarios
             | Self::OpenOptimizationConstants
             | Self::AddOptimizationScenario
@@ -12383,7 +12391,6 @@ pub(crate) enum PropertyTab {
     /// The MCP server that lets AI tools work with Incline (`mcp`).
     Mcp,
     Developer,
-    Modelling,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

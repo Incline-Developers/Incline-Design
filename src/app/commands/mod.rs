@@ -286,6 +286,7 @@ impl<'a> App<'a> {
                 | UiCommand::ExecuteCreateRegularBlockModel { .. }
                 | UiCommand::BuildCollarPoints { .. }
                 | UiCommand::SetModellingSettings(_)
+                | UiCommand::OpenModellingSettings
                 | UiCommand::BuildReferencePoints { .. }
                 | UiCommand::OpenCreateOreTriangulation
                 | UiCommand::RenameSeam { .. }
@@ -1104,6 +1105,10 @@ impl<'a> App<'a> {
                 if self.build_collar_points(holes) {
                     self.editor.reference_points_dialog = None;
                 }
+                Ok(())
+            }
+            UiCommand::OpenModellingSettings => {
+                self.editor.modelling_settings_open = true;
                 Ok(())
             }
             UiCommand::SetModellingSettings(settings) => {

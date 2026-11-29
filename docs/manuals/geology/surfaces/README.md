@@ -81,7 +81,7 @@ Geology workspace > **Modelling > Build Surface...**
 ### Before you start
 A project is open. The entry is always enabled. Selecting the points and, if you want them, the control polylines (open polylines) and one extent (a closed polyline) first prefills the dialog; the **Points** row's **Pick** can also set all three, told apart by kind. The points and the vertices of the control polylines must number at least 3, or **Make** stays grey.
 ### Steps
-1. Open **Modelling > Build Surface...** The dialog **Build Surface** shows what it builds from. **Points** gives the count and the layer, for example "3 point(s) on 'Roof points'". **Controls** gives the open polylines, for example "1 control polyline(s) on 'Roof controls'", or "No control polylines". **Extent** reads "No extent" when no closed polyline is selected. Under them are **Grid spacing**, with the number of grid nodes it gives, and the settings line with "Change these in Preferences, Modelling" under it.
+1. Open **Modelling > Build Surface...** The dialog **Build Surface** shows what it builds from. **Points** gives the count and the layer, for example "3 point(s) on 'Roof points'". **Controls** gives the open polylines, for example "1 control polyline(s) on 'Roof controls'", or "No control polylines". **Extent** reads "No extent" when no closed polyline is selected. Under them is **Grid spacing**.
 2. Check **Output name**. For points made by **Reference Points** in this session it offers the seam's roof or floor name, for example `A Roof`; otherwise the name of the points' layer when they sit on one layer, else `Surface`. Type another name if you want one.
 3. Press **Make**. A progress line "Building surface…" runs, then a new surface appears.
 4. Read the result in the console, on the row **Build Surface**. Its last line is "Created triangulation", with the surface's name and counts. The run record reads "Run record:", then the points used, the picks given, the picks merged and the picks left out under control polylines, then the method, the spacing, who built it and when. With no extent the console notes "No mask selected; the surface is clipped to the points' outline plus 25 m". When the run warns, an alert titled **Build Surface** opens as it ends, listing every line of the run in order.
@@ -95,21 +95,22 @@ A pick that lies on a control polyline in plan, within 1 cm of it, is left out a
 ### Options and defaults
 | Option | Default | What it does |
 |---|---|---|
-| **Points** | The points selected at open | A count plus **Pick**, which reads points, control polylines and extent again from the new selection. Points outside the extent still shape the surface. |
+| **Points** | The points selected at open | A count plus **Pick**, which reads points, control polylines and extent again from the new selection. |
 | **Controls** | The open polylines selected at open | Shown only; set by the **Points** row's **Pick**. The surface runs through them at their own heights. |
 | **Extent** | The one closed polyline selected, else none | Shown only; set by the **Points** row's **Pick**. The surface is cut to it. Without one: the points' outline plus 25 m. |
-| **Grid spacing** | 5 m | The distance between grid nodes along X and Y: 0.5, 1, 2, 2.5, 5, 10, 20, 25 or 50 m. The spline is the same at every spacing; a finer grid reads it at more places. The node count shows under it. |
+| **Grid spacing** | 5 m | The distance between grid nodes along X and Y: 0.5, 1, 2, 2.5, 5, 10, 20, 25 or 50 m. The spline is the same at every spacing; a finer grid reads it at more places. |
 | **Output name** | The seam's roof or floor name for reference points made this session, else the name of the points' one layer, else `Surface` | Name of the new surface. |
 
 ### What it refuses and why
-- The entry is always enabled. For the next two, **Make** stays greyed with the reason in a red line under the fields; for the third, the reason shows under **Grid spacing**.
+- The entry is always enabled. Hover a greyed **Make** for the reason.
 - Too few points, for example "2 point(s) selected; a surface needs at least 3", or with polylines "1 point(s) and 1 control polyline vertex(es) selected; a surface needs at least 3 between them".
 - More than one closed polyline selected: "Select exactly one closed polyline to clip the surface to".
-- Too many grid nodes: **Make** stays greyed and the line under **Grid spacing** reads "About", the node count, "grid nodes in the box around the extent, over the budget of 4000000", then the finest spacing that fits.
+- Too many grid nodes: **Make** stays greyed and its hover reads "About", the node count, "grid nodes in the box around the extent, over the budget of 4000000", then the finest spacing that fits.
 - Extent: "The extent polyline crosses itself in plan"; "No part of the surface falls inside the extent"; "1 point(s) inside the extent; a surface needs at least 3".
 - "Open a project before building a surface" with no project.
 - Polylines: the build cleans its own copy (**Clean Polylines**, **Join all at halfway**; the polylines in your project are unchanged) and says what it changed. A polyline that clashes is left out by name, for example "Polyline 2 left out: it runs along polyline 1 at (1100.000, 1000.000)". Too many points: "The control polylines do not fit the budget of 4000 points for one surface"; nothing is built. Refusals ring the places, see [section 4](#4-rings-after-a-build-surface-refusal).
 - Error alert "Build Surface failed: ..." carries any other reason.
+- No output name: **Make** stays greyed and its hover says so.
 - Steep pairs, for example "1 pair(s) of points closer than 5 m in plan are steeper than 80 degrees", is a warning only, in the **Build Surface** alert; the surface is built.
 ### Related tools
 [Reference Points](#2-reference-points), [Modelling settings](#5-modelling-settings), [Clean Polylines](../control-polylines/README.md#2-clean-polylines), [Thickness Points](../thickness/README.md#2-thickness-points).
@@ -146,25 +147,26 @@ A **Build Surface** that refused, or that built with polylines left out. **Clean
 ## 5. Modelling settings
 
 ### What it does
-Holds the project settings **Build Surface** reads: when to warn of steep pairs of points.
+Holds the project settings **Build Surface** reads: when to warn of steep pairs of points. The same dialog holds the **Model envelope**, with **Add**, **Apply** and **Remove**.
 ### Why a geologist uses it
 Two picks close together and far apart in height make a grid ripple. The warning names them so you can ask whether the picks are right; it never refuses or repairs.
 ### Where it is
-**File > Preferences**, tab **Modelling**. Saved with the project.
+Geology workspace > **Modelling > Modelling Settings...** The dialog **Modelling Settings** has two sections, **Build Surface** (the steep-pair rows) and **Model envelope**. Saved with the project.
 ### Before you start
-Open a project. Without one the tab reads "No open project".
+Open a project.
 ### Steps
-1. Open **File > Preferences** and choose the **Modelling** tab.
+1. Open **Modelling > Modelling Settings...** and find the **Build Surface** section.
 2. Set **Steep-pair distance** and **Steep-pair angle**, for example 3 m and 70 degrees. Each change is sent when you finish typing or dragging.
 3. The console reports "Modelling settings set." and the settings line.
-4. **Build Surface** now shows the same line in its dialog, read only: "Method: thin plate spline, exact", then the two settings, for example "steep pairs under 3 m steeper than 70 degrees".
+4. **Build Surface** uses the new values at its next build; its dialog no longer shows the settings.
 
-![Preferences window on the Modelling tab, Steep-pair distance 3 m and Steep-pair angle 70 degrees](images/06-modelling-settings-tab.svg)
+![Modelling Settings dialog, Build Surface section, Steep-pair distance 3 m and Steep-pair angle 70 degrees](images/06-modelling-settings-tab.svg)
 ### Options and defaults
 | Option | Default | What it does |
 |---|---|---|
 | **Steep-pair distance** | 5 m | Pairs of points closer than this in plan are examined. |
 | **Steep-pair angle** | 80 degrees | Pairs steeper than this are named when a build succeeds. |
+| **Model envelope** | None | Hover **Add** to see what happens with no envelope; hover **Apply** when it is grey to see why. The one note left says where **Apply** will snap the edges. |
 
 ### What it refuses and why
 - Distance must be at least 0.01 m, the least the summary shows as more than 0: "The steep-pair distance must be a number of metres, at least 0.01".

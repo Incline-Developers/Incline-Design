@@ -982,12 +982,7 @@ fn draw_ui(
             elements::planning_setup::draw_details(root_ui, editor, project, document, block_models, commands, setup_group)
         };
         dialogs::about::draw_about_dialog(root_ui, editor);
-        elements::properties::draw_preferences(
-            root_ui,
-            editor,
-            project.has_active_project.then_some((project.active_session, &project.modelling)),
-            commands,
-        );
+        elements::properties::draw_preferences(root_ui, editor, commands);
         if editor.renaming_item.is_some() {
             dialogs::editing::draw_rename_dialog(root_ui, commands, editor);
         }
@@ -1501,12 +1496,7 @@ fn draw_ui(
     dialogs::editing::draw_smooth_strings_dialog(root_ui, editor, commands);
     dialogs::object_edit::draw_object_edit_dialog(root_ui, editor, commands);
     dialogs::about::draw_about_dialog(root_ui, editor);
-    elements::properties::draw_preferences(
-        root_ui,
-        editor,
-        project.has_active_project.then_some((project.active_session, &project.modelling)),
-        commands,
-    );
+    elements::properties::draw_preferences(root_ui, editor, commands);
     // Laid out before the block-model card, which decides whether it keeps
     // its place along the bottom edge; drawn below, with the other overlays.
     let world_per_point = frame_context.world_per_physical_pixel.map(|scale| scale * f64::from(root_ui.ctx().pixels_per_point()));
@@ -1899,7 +1889,7 @@ fn draw_global_dialogs(
     dialogs::drill_hole::draw_interval_insert_dialog(root_ui, editor, drill_holes, commands);
     dialogs::drill_hole::draw_interval_delete_dialog(root_ui, editor, drill_holes, commands);
     dialogs::reference_points::draw_reference_points_dialog(root_ui, editor, drill_holes, commands);
-    dialogs::reference_surface::draw_reference_surface_dialog(root_ui, editor, project, commands);
+    dialogs::reference_surface::draw_surface_dialogs(root_ui, editor, project, commands);
     dialogs::thickness_points::draw_thickness_points_dialog(root_ui, editor, drill_holes, project, commands);
     dialogs::thickness_points::draw_thickness_table(root_ui, editor);
     dialogs::thickness_points::draw_hole_misfit_dialog(root_ui, editor, drill_holes, project, commands);

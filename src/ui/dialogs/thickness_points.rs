@@ -4,7 +4,7 @@
 
 use super::{
     reference_points::{codes_current, codes_read, hole_of, logged_codes, seam_controls, seam_value_controls},
-    triangulation::{prismoid_grid_field, subject_surface_field},
+    triangulation::{PICKER_DIALOG_MAX_WIDTH, PICKER_DIALOG_MIN_WIDTH, picker_control_width, prismoid_grid_field, subject_surface_field},
 };
 use crate::{
     i18n::tr,
@@ -15,10 +15,9 @@ use crate::{
     ui::{
         state::{EditorState, GridCheck, HoleMisfitTable, SelectionPickTool, ToolSubject, TriangulationPickTarget, UiCommand, UiProjectView},
         widgets::{
-            collapsible_section::CollapsibleSection,
             data_table::DataTable,
             hint::Hint,
-            menu::{self, DragableMenu, MenuButton, picked_selection_field, selected_source_field},
+            menu::{self, DragableMenu, MenuButton, MenuField, picked_selection_field, selected_source_field},
         },
     },
 };
@@ -39,11 +38,7 @@ pub(crate) fn draw_thickness_points_dialog(ui: &mut egui::Ui, editor: &mut Edito
         .iter()
         .filter(|dataset| dataset.state.loaded && (draft.holes.is_empty() || draft.holes.iter().any(|hole| hole.dataset == dataset.id)))
         .collect();
-    let holes_label = match (draft.holes.len(), involved.as_slice()) {
-        (0, involved) => tr!("thickness-points-every-hole", datasets = involved.len().to_string()),
-        (count, [dataset]) => tr!("reference-points-count-holes-from-dataset", count = count.to_string(), dataset = dataset.name.clone()),
-        (count, involved) => tr!("reference-points-holes-from-datasets", count = count.to_string(), datasets = involved.len().to_string()),
-    };
+    let holes_label = thickness_points_holes_label(draft.holes.len(), &involved);
     if let Some(field) = draft.seam.field.clone()
         && !codes_current(draft.codes.as_ref(), &field, &involved)
     {
@@ -61,10 +56,10 @@ pub(crate) fn draw_thickness_points_dialog(ui: &mut egui::Ui, editor: &mut Edito
     let mut pick_surface = false;
     DragableMenu::new("thickness_points_dialog", tr!("common-thickness-points"))
         .open(&mut open)
-        .min_width(380.0)
-        .max_width(460.0)
+        .min_width(PICKER_DIALOG_MIN_WIDTH)
+        .max_width(PICKER_DIALOG_MAX_WIDTH)
         .show(ui.ctx(), |ui| {
-            let width = 220.0;
+            let width = picker_control_width(ui);
             let (chosen, pick) = subject_surface_field(ui, "thickness_points_surface", surface, tr!("thickness-points-surface-help"), project, width);
             if let Some(id) = chosen {
                 commands.push(UiCommand::SetToolSubject(ToolSubject::ThicknessSurface(id)));
@@ -75,30 +70,40 @@ pub(crate) fn draw_thickness_points_dialog(ui: &mut egui::Ui, editor: &mut Edito
                 commands.push(UiCommand::BeginSelectionPick(SelectionPickTool::ThicknessPoints));
             }
             ui.add_space(4.0);
-            seam_controls(ui, "thickness_points", &involved, &codes, &mut draft.seam);
-            ui.small(tr!("thickness-points-side-note"));
+            seam_controls(ui, "thickness_points", &involved, &codes, &mut draft.seam, width);
             ui.add_space(4.0);
-            // Folded away: most runs use the holes alone.
-            CollapsibleSection::new(egui::Id::unique("thickness_points_field_measurements"), tr!("thickness-points-field-measurements")).show(ui, |ui| {
-                let pairs = draft.pairs.as_ref().map_or_else(|| tr!("thickness-points-no-pairs"), |file| file.name.clone());
-                selected_source_field(ui, tr!("thickness-points-pairs"), pairs, tr!("thickness-points-pairs-help"), width);
-                ui.horizontal(|ui| {
-                    if ui.add(MenuButton::new(tr!("thickness-points-choose-pairs"))).clicked() {
-                        commands.push(UiCommand::ChooseThicknessPairs);
-                    }
-                    if ui.add(MenuButton::new(tr!("thickness-points-clear-pairs")).enabled(draft.pairs.is_some())).clicked() {
-                        draft.pairs = None;
-                    }
+            // Most runs use the holes alone.
+            menu::menu_section(ui, tr!("thickness-points-field-measurements"));
+            MenuField::new(tr!("thickness-points-pairs"))
+                .help_text(tr!("thickness-points-pairs-help"))
+                .show(ui, |ui, row_height, _| {
+                    ui.allocate_ui_with_layout(egui::vec2(width, row_height), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        let choose = tr!("thickness-points-choose-pairs");
+                        let choose_width = menu::natural_button_width(ui, &choose, row_height * 3.8);
+                        if ui.add(MenuButton::new(choose).min_width(choose_width)).clicked() {
+                            commands.push(UiCommand::ChooseThicknessPairs);
+                        }
+                        let name = draft.pairs.as_ref().map_or_else(|| tr!("thickness-points-no-pairs"), |file| file.name.clone());
+                        let clear = tr!("thickness-points-clear-pairs");
+                        let clear_width = if draft.pairs.is_some() {
+                            menu::natural_button_width(ui, &clear, row_height * 3.8) + ui.spacing().item_spacing.x
+                        } else {
+                            0.0
+                        };
+                        let label_width = (ui.available_width() - clear_width).max(0.0);
+                        ui.add_sized([label_width, row_height], egui::Label::new(name.clone()).truncate()).hint(name);
+                        if draft.pairs.is_some() && ui.add(MenuButton::new(clear).min_width(clear_width - ui.spacing().item_spacing.x)).clicked() {
+                            draft.pairs = None;
+                        }
+                    })
+                    .response
                 });
-            });
             ui.add_space(4.0);
             menu::MenuFieldBool::new(tr!("thickness-points-then-surface"), &mut draft.then_surface)
                 .help_text(tr!("thickness-points-then-surface-help"))
                 .show(ui);
-            menu::menu_note(ui, tr!("thickness-points-note"));
-            if surface.is_some() {
-                grid_note(ui, &draft.grid);
-            }
+            ui.add_space(6.0);
+            ui.separator();
             menu::menu_actions(ui, |ui| {
                 let blocker = thickness_points_blocker(surface.is_some(), draft.seam.value.is_some(), &draft.grid);
                 let confirm = blocker.is_none() && menu::dialog_confirmed(ui.ctx());
@@ -153,18 +158,34 @@ fn grid_blocker(grid: &GridCheck) -> Option<String> {
     }
 }
 
-/// Why Make waits: the surface is still being read, or it is not one
-/// regular grid and cannot be used.
-fn grid_note(ui: &mut egui::Ui, grid: &GridCheck) {
-    match grid {
-        GridCheck::Checking => {
-            ui.small(tr!("thickness-points-checking-surface"));
-        }
-        GridCheck::Grid => {}
-        GridCheck::Refused(reason) => {
-            ui.label(egui::RichText::new(reason).color(ui.visuals().warn_fg_color));
-        }
+/// What the holes row says: every loaded hole, or the picked count and where
+/// they come from.
+fn thickness_points_holes_label(holes: usize, involved: &[&OpenDrillHoleDataset]) -> String {
+    match (holes, involved) {
+        (0, _) => tr!("thickness-points-every-hole"),
+        (count, [dataset]) => tr!("reference-points-count-holes-from-dataset", count = count.to_string(), dataset = dataset.name.clone()),
+        (count, involved) => tr!("reference-points-holes-from-datasets", count = count.to_string(), datasets = involved.len().to_string()),
     }
+}
+
+/// What Misfit at Holes' holes row says: quality points alone until a seam is
+/// picked, else as Thickness Points'.
+fn hole_misfit_holes_label(holes: usize, involved: &[&OpenDrillHoleDataset], quality_points: bool, has_seam: bool) -> String {
+    match (holes, involved) {
+        (0, _) if quality_points && !has_seam => tr!("hole-misfit-holes-without-seam"),
+        (0, _) => tr!("hole-misfit-every-hole"),
+        (count, [dataset]) => tr!("reference-points-count-holes-from-dataset", count = count.to_string(), dataset = dataset.name.clone()),
+        (count, involved) => tr!("reference-points-holes-from-datasets", count = count.to_string(), datasets = involved.len().to_string()),
+    }
+}
+
+/// Why Compare waits, if it does: a grid to measure, then a seam unless the
+/// quality points are compared alone.
+fn hole_misfit_blocker(has_grid: bool, has_seam: bool, quality_only: bool) -> Option<String> {
+    if !has_grid {
+        return Some(tr!("hole-misfit-blocker-no-grid"));
+    }
+    (!has_seam && !quality_only).then(|| tr!("hole-misfit-pick-seam"))
 }
 
 /// The point set's table shown, one row per point.
@@ -266,13 +287,7 @@ pub(crate) fn draw_hole_misfit_dialog(ui: &mut egui::Ui, editor: &mut EditorStat
         .iter()
         .filter(|dataset| dataset.state.loaded && (draft.holes.is_empty() || draft.holes.iter().any(|hole| hole.dataset == dataset.id)))
         .collect();
-    let holes_label = match (draft.holes.len(), involved.as_slice()) {
-        // Quality points alone are compared until a seam is picked.
-        (0, _) if !draft.quality_points.is_empty() && draft.seam.value.is_none() => tr!("hole-misfit-holes-without-seam"),
-        (0, involved) => tr!("hole-misfit-every-hole", datasets = involved.len().to_string()),
-        (count, [dataset]) => tr!("reference-points-count-holes-from-dataset", count = count.to_string(), dataset = dataset.name.clone()),
-        (count, involved) => tr!("reference-points-holes-from-datasets", count = count.to_string(), datasets = involved.len().to_string()),
-    };
+    let holes_label = hole_misfit_holes_label(draft.holes.len(), &involved, !draft.quality_points.is_empty(), draft.seam.value.is_some());
     if let Some(field) = draft.seam.field.clone()
         && !codes_current(draft.codes.as_ref(), &field, &involved)
     {
@@ -291,10 +306,10 @@ pub(crate) fn draw_hole_misfit_dialog(ui: &mut egui::Ui, editor: &mut EditorStat
     let mut cancel = false;
     DragableMenu::new("hole_misfit_dialog", tr!("common-misfit-at-holes"))
         .open(&mut open)
-        .min_width(380.0)
-        .max_width(460.0)
+        .min_width(PICKER_DIALOG_MIN_WIDTH)
+        .max_width(PICKER_DIALOG_MAX_WIDTH)
         .show(ui.ctx(), |ui| {
-            let width = 220.0;
+            let width = picker_control_width(ui);
             if let Some(id) = prismoid_grid_field(ui, "hole_misfit_grid", tr!("hole-misfit-grid"), grid, tr!("hole-misfit-grid-help"), project, width) {
                 commands.push(UiCommand::SetToolSubject(ToolSubject::MisfitGrid(id)));
             }
@@ -305,18 +320,16 @@ pub(crate) fn draw_hole_misfit_dialog(ui: &mut egui::Ui, editor: &mut EditorStat
             ui.add_space(4.0);
             selected_source_field(ui, tr!("hole-misfit-qualities"), draft.qualities_label.clone(), tr!("hole-misfit-qualities-help"), width);
             ui.add_space(4.0);
-            seam_value_controls(ui, "hole_misfit", &involved, &codes, &mut draft.seam, false);
-            let chosen = draft.seam.value.is_some();
-            let ready = grid.is_some() && (chosen || quality_only);
-            ui.small(match (chosen, quality_only) {
-                (true, _) => tr!("hole-misfit-seam-help"),
-                (false, true) => tr!("hole-misfit-no-seam"),
-                (false, false) => tr!("hole-misfit-pick-seam"),
-            });
-            menu::menu_note(ui, tr!("hole-misfit-note"));
+            seam_value_controls(ui, "hole_misfit", &involved, &codes, &mut draft.seam, false, width, tr!("hole-misfit-seam-help"));
+            let blocker = hole_misfit_blocker(grid.is_some(), draft.seam.value.is_some(), quality_only);
+            ui.add_space(6.0);
+            ui.separator();
             menu::menu_actions(ui, |ui| {
-                let confirm = ready && menu::dialog_confirmed(ui.ctx());
-                if ui.add(MenuButton::new(tr!("hole-misfit-compare")).primary().enabled(ready)).clicked() || confirm {
+                let confirm = blocker.is_none() && menu::dialog_confirmed(ui.ctx());
+                let button = ui.add(MenuButton::new(tr!("hole-misfit-compare")).primary().enabled(blocker.is_none()));
+                if let Some(reason) = &blocker {
+                    button.hint(reason);
+                } else if button.clicked() || confirm {
                     compare = true;
                 }
                 if ui.add(MenuButton::new(tr!("common-cancel"))).clicked() || menu::dialog_cancelled(ui.ctx()) {
@@ -368,6 +381,7 @@ pub(crate) fn draw_hole_misfit_table(ui: &mut egui::Ui, editor: &mut EditorState
         .min_width(620.0)
         .max_width(1000.0)
         .show(ui.ctx(), |ui| {
+            ui.small(tr!("hole-misfit-note"));
             for total in table.totals.iter().filter(|total| total.compared + total.not_compared > 0) {
                 let measure = table.units.get(total.measure.slot()).map_or_else(String::new, |unit| unit.total_name.clone());
                 let not = total.not_compared.to_string();
@@ -446,10 +460,10 @@ pub(crate) fn draw_seam_surface_dialog(ui: &mut egui::Ui, editor: &mut EditorSta
     let mut pick_surface = false;
     DragableMenu::new("seam_surface_dialog", tr!("common-thickness-surfaces"))
         .open(&mut open)
-        .min_width(380.0)
-        .max_width(460.0)
+        .min_width(PICKER_DIALOG_MIN_WIDTH)
+        .max_width(PICKER_DIALOG_MAX_WIDTH)
         .show(ui.ctx(), |ui| {
-            let width = 220.0;
+            let width = picker_control_width(ui);
             let (chosen, pick) = subject_surface_field(ui, "seam_surface_surface", surface, tr!("seam-surface-reference-help"), project, width);
             if let Some(id) = chosen {
                 commands.push(UiCommand::SetToolSubject(ToolSubject::SeamSurface(id)));
@@ -462,13 +476,8 @@ pub(crate) fn draw_seam_surface_dialog(ui: &mut egui::Ui, editor: &mut EditorSta
                 ui.add_space(4.0);
                 selected_source_field(ui, tr!("seam-surface-output"), draft.output_label.clone(), tr!("seam-surface-output-help"), width);
             }
-            menu::menu_note(ui, tr!("seam-surface-note"));
-            if let Some(problem) = draft.problem.as_ref().filter(|_| surface.is_some()) {
-                ui.colored_label(ui.visuals().error_fg_color, problem);
-            }
-            if usable {
-                grid_note(ui, &draft.grid);
-            }
+            ui.add_space(6.0);
+            ui.separator();
             menu::menu_actions(ui, |ui| {
                 let blocker = seam_surface_blocker(surface.is_some(), draft.problem.as_deref(), &draft.grid);
                 let confirm = blocker.is_none() && menu::dialog_confirmed(ui.ctx());

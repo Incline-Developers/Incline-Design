@@ -528,6 +528,7 @@ pub(crate) enum MenuRow {
     MaskPrismoids,
     UnmaskAllPrismoids,
     TrimPrismoidGrids,
+    ModellingSettings,
 }
 
 /// The name of a workspace menu, or of a submenu inside one.
@@ -708,6 +709,8 @@ const GEOLOGY_MENUS: &[WorkspaceMenu] = &[
             ),
             submenu(MenuTitle::ModellingBlockModels, &[MenuRow::BlockModelFromPrismoidGrid, MenuRow::RegularBlockModel]),
             rows(&[MenuRow::MisfitAtHoles, MenuRow::DifferencePrismoidGrids, MenuRow::PrismoidGridToSurface]),
+            // The project's own settings for the tools above, saved with it.
+            rows(&[MenuRow::ModellingSettings]),
         ],
     },
 ];
@@ -856,6 +859,7 @@ impl MenuRow {
             Self::MaskPrismoids => tr!("common-mask-prismoids"),
             Self::UnmaskAllPrismoids => tr!("common-unmask-all-prismoids"),
             Self::TrimPrismoidGrids => tr!("common-trim-prismoid-grids-topology-ellipsis"),
+            Self::ModellingSettings => tr!("menu-geology-modelling-settings"),
         }
     }
 
@@ -955,6 +959,7 @@ impl MenuRow {
             Self::MaskPrismoids => UiCommand::TogglePrismoidMask,
             Self::UnmaskAllPrismoids => UiCommand::UnmaskAllPrismoids,
             Self::TrimPrismoidGrids => UiCommand::OpenTrimPrismoidGrids,
+            Self::ModellingSettings => UiCommand::OpenModellingSettings,
         }
     }
 
@@ -1013,7 +1018,8 @@ impl MenuRow {
             | Self::MaskPrismoidGridByPolyline
             | Self::MaskPrismoids
             | Self::UnmaskAllPrismoids
-            | Self::TrimPrismoidGrids => project.has_active_project,
+            | Self::TrimPrismoidGrids
+            | Self::ModellingSettings => project.has_active_project,
             // Geology's own rows wait on the editor instead; see
             // [`MenuRow::ready`].
             Self::Tool(_)
@@ -1071,6 +1077,7 @@ impl MenuRow {
                 | Self::MaskPrismoids
                 | Self::UnmaskAllPrismoids
                 | Self::TrimPrismoidGrids
+                | Self::ModellingSettings
         )
     }
 
@@ -1247,6 +1254,7 @@ impl MenuRow {
             Self::MaskPrismoids => "ws-menubar-modelling-mask-prismoids",
             Self::UnmaskAllPrismoids => "ws-menubar-modelling-unmask-all-prismoids",
             Self::TrimPrismoidGrids => "ws-menubar-modelling-trim-prismoid-grids",
+            Self::ModellingSettings => "ws-menubar-modelling-settings",
         }
     }
 

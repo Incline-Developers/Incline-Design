@@ -228,12 +228,19 @@ pub(crate) fn draw_create_block_model_dialog(ui: &mut egui::Ui, editor: &mut Edi
 }
 
 pub(crate) fn vector_fields(ui: &mut egui::Ui, label: &str, help_text: &str, value: &mut glam::DVec3, range: std::ops::RangeInclusive<f64>) {
+    let width = menu::field_column_for(ui, label, true);
+    vector_fields_at(ui, label, help_text, value, range, width);
+}
+
+/// [`vector_fields`] on a column `width` wide, for a dialog whose rows share
+/// a set control width.
+pub(crate) fn vector_fields_at(ui: &mut egui::Ui, label: &str, help_text: &str, value: &mut glam::DVec3, range: std::ops::RangeInclusive<f64>, width: f32) {
     // Three boxes sharing the column the fields above them use, so the grid
     // rows line up with the rest of the dialog rather than sizing themselves
     // to whatever numbers they happen to hold.
     let row_height = ui.spacing().interact_size.y;
     let gap = ui.spacing().item_spacing.x;
-    let each = ((menu::field_column_for(ui, label, true) - gap * 2.0) / 3.0).max(36.0);
+    let each = ((width - gap * 2.0) / 3.0).max(36.0);
     ui.horizontal(|ui| {
         menu_field_label(ui, label.into(), Some(help_text.into()));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

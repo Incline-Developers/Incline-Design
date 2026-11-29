@@ -57,10 +57,10 @@ A hole logs the true thickness only where it crosses the seam square on; otherwi
 ### Where it is
 Geology workspace: **Modelling > Thickness Points...**
 ### Before you start
-A project is open, drill holes that log the seam are loaded, and so is the seam's reference surface, its roof or floor, as **Build Surface** makes it. The tool is always enabled. Selecting the one reference surface in the explorer or the view prefills **Surface**; otherwise choose it from the list or **Pick** it. Holes selected are measured; if none is picked, every loaded hole holding the working section is used.
+A project is open, drill holes that log the seam are loaded, and so is the seam's reference surface, its roof or floor, as **Build Surface** makes it. The tool is always enabled. Selecting the one reference surface in the explorer or the view prefills **Surface**; otherwise choose it from the list or **Pick** it. Holes selected are measured; if none is picked, the **Holes** row reads "Every loaded hole" and every loaded hole holding the working section is used.
 ### Steps
 1. Select the reference surface and nothing else. Choose **Modelling > Thickness Points...**
-2. The dialog **Thickness Points** opens. **Surface** shows the selected surface. **Holes** gives the count of the holes selected, or with none "Every loaded hole holding the working section", with the number of datasets.
+2. The dialog **Thickness Points** opens. **Surface** shows the selected surface. **Holes** gives the count of the holes selected, or with none "Every loaded hole". Hover the **Side** row's **i** for what Roof and Floor mean.
 3. Set **Working section field** to the field that holds the seam names, **Working section** to the seam, and **Side** to **Roof** if the surface is the seam's roof, or **Floor** if it is its floor.
 4. Leave **Then make the other surface** on to make the seam's other surface in the same run, or switch it off to make it later with [Thickness Surfaces](#3-thickness-surfaces).
 5. Choose **Make**. The console says under **Thickness Points** (click the row for every line): "Thickness points", the new layer's name, then the counts, for example "Thickness points A Thickness Points: 3 from holes, 0 measured, 0 left out, 0 hole(s) without the seam; measured against Roof". It then says: 'Saved', the count, 'true thickness value(s) to column "True thickness" of', the dataset's name, ', on each roof interval'. A run that replaces values from an earlier run says so: "Replaced", the count, "earlier value(s) from a previous run".
@@ -71,16 +71,16 @@ A project is open, drill holes that log the seam are loaded, and so is the seam'
 | Option | Default | What it does |
 | --- | --- | --- |
 | **Surface** | The selected surface, if exactly one is selected; else **Select...** | A list of the loaded surfaces plus **Pick**. Its slope at each hole gives the bedding. |
-| **Holes** | The holes selected, shown as a count; with none, every loaded hole holding the working section | A count plus **Pick** (prompt "Select the drillholes to measure thickness at."). Each hole that logs the seam gives a point. |
+| **Holes** | The holes selected, shown as a count; with none, "Every loaded hole" | A count plus **Pick** (prompt "Select the drillholes to measure thickness at."). Each hole that logs the seam gives a point. |
 | **Working section field** | The first categorical field | The field that holds the seam names. |
 | **Working section** | A named working section if one is logged, else the first code | The seam to measure. |
 | **Side** | **Roof** | Whether the chosen surface is the seam's roof or its floor. |
-| **Field measurements: Measured pairs** | None | Optional CSV (**Choose CSV...**, **Clear**) of surveyed roof and floor points, with columns `id`, `roof_x`, `roof_y`, `roof_z`, `floor_x`, `floor_y`, `floor_z`. |
+| **Measured pairs** (under the heading **Field measurements**) | None | Optional CSV (**Choose CSV...**, then the file's name and **Clear** while one is set) of surveyed roof and floor points, with columns `id`, `roof_x`, `roof_y`, `roof_z`, `floor_x`, `floor_y`, `floor_z`. |
 | **Then make the other surface** | On | After the points, makes the seam's other surface, as **Thickness Surfaces** does. |
 
 When the surface was built this session, the dialog opens on the seam it was built from; otherwise on the last seam chosen.
 ### What it refuses and why
-- **Make** stays greyed until a surface is chosen, a seam value is set and the grid check has passed. The note "Checking the surface..." shows only once a surface is chosen. It also stays greyed when the surface cannot serve as a reference: the note gives the surface's name, then "cannot be measured against: it is not one regular grid of square cells, as Build Surface makes". Other reasons: "two of its vertices share a grid node at different heights", "its grid would pass the node budget of 4000000". A clipped or imported mesh may fail this; a **Build Surface** result does not.
+- **Make** stays greyed until a surface is chosen, a seam value is set and the grid check has passed. It also stays greyed when the surface cannot serve as a reference: its hover gives the surface's name, then "cannot be measured against: it is not one regular grid of square cells, as Build Surface makes". Other reasons: "two of its vertices share a grid node at different heights", "its grid would pass the node budget of 4000000". A clipped or imported mesh may fail this; a **Build Surface** result does not.
 - A hole is left out, not measured, and an alert titled **Thickness Points** opens with the list: "Left out", the count, then a line per hole, for example "Left out (1):" and "hole H4: no floor" (the hole ends inside the seam). Other reasons: "overturned: out of scope", "outside the reference surface", "no trace to place it on", and for measured pairs, whose lines begin "measured", the pair's id and its line in the file, "a roof or floor coordinate is blank or not a number".
 - A hole that logs the seam twice uses the upper run, with a warning in the **Thickness Points** alert, for example "Uppermost run used, flagged: H2".
 - A `True thickness` column that came in with the data is never overwritten, and the **Thickness Points** alert gives the dataset's name, then 'already holds a column "True thickness" that came with the data, so no thickness was saved to it. The points were made all the same.'
@@ -116,8 +116,8 @@ A project is open and the reference surface is loaded, with thickness points mad
 
 Each run adds a surface: a second run on the same points makes, for example, `A Floor (2)`. Away from the points, the thickness trend carries on for a short reach and then holds; the console says how many nodes were held this way.
 ### What it refuses and why
-- **Make** stays greyed, with the reason in a red line under the fields, when the chosen surface has no thickness points yet: the surface's name, then "has no thickness points yet: make thickness points for it first" (nothing made this session for that surface; thickness points are not kept when a project is reopened).
-- **Make** stays greyed, with a red line, when the surface was built again after its thickness points were made: the surface's name, then "was built again after its thickness points were made: make thickness points again".
+- **Make** stays greyed, its hover giving the reason, when the chosen surface has no thickness points yet: the surface's name, then "has no thickness points yet: make thickness points for it first" (nothing made this session for that surface; thickness points are not kept when a project is reopened).
+- **Make** stays greyed, hover as above, when the surface was built again after its thickness points were made: the surface's name, then "was built again after its thickness points were made: make thickness points again".
 - **Make** stays greyed while no surface is chosen, while the surface is checked, and when it is not one regular grid (same reasons as **Thickness Points**).
 - If the surface or its holes change between the check and **Make**, the run is refused before it starts, as the cut tools do: an error alert titled **Thickness Surfaces** gives the reason, for example the surface's name, then "was built again after its thickness points were made: make thickness points again". Reached from **Then make the other surface** in [Thickness Points](#2-thickness-points), the same refusal is a warning alert "Thickness surface failed:" and the reason.
 - The failures of the run itself, below, are warning alerts.

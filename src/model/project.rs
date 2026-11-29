@@ -299,8 +299,8 @@ pub(crate) enum SurfaceMethod {
 /// shows as more than zero (it shows two places).
 pub(crate) const MIN_STEEP_DISTANCE: f64 = 0.01;
 
-/// The project-level settings for Build Surface, under Preferences,
-/// Modelling. The defaults build the exact spline; an unknown field is
+/// The project-level settings for Build Surface, edited in the Modelling
+/// Settings dialog. The defaults build the exact spline; an unknown field is
 /// ignored on read.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

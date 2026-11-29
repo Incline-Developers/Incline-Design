@@ -1,7 +1,5 @@
 //! Application preferences and selection appearance controls.
 
-use glam::DVec3;
-
 use crate::{
     app::commands::prismoid_grid::ramp_bar_stops,
     i18n::tr,
@@ -11,18 +9,16 @@ use crate::{
         drill_hole::DrillColorPreset,
         numbers::format_quantity,
         prismoid_grid::{PrismoidColorBy, PrismoidGridId, ValueSpread},
-        project::{LATTICE_UNIT, MIN_STEEP_DISTANCE, ModelEnvelope, ModellingSettings},
     },
     rendering::color::{color32_to_rgba, rgba_to_color32},
     ui::{
         UiCommand, UiProjectView,
-        elements::block_model::vector_fields,
         state::{EditorState, PreferencesDraft, PropertyTab, Workspace},
         widgets::{
             collapsible_section::CollapsibleSection,
             context_menu::{FIELD_WIDTH, context_menu_fields},
             hint::Hint,
-            menu::{self, MenuButton, MenuFieldBool, MenuFieldColor32, MenuFieldCombo, MenuFieldF32, MenuFieldF64, MenuFieldU32, committed, menu_field_label},
+            menu::{self, MenuFieldBool, MenuFieldColor32, MenuFieldCombo, MenuFieldF32, MenuFieldF64, MenuFieldU32, committed, menu_field_label},
             toolbar::GROUP_CORNER_RADIUS,
             viewport::{BlockModelProperties, ViewportDockPanel, color_ramp_bar},
         },
@@ -33,7 +29,7 @@ use crate::{
 /// and export dialogs are as tall (`dialogs::import_export`).
 pub(crate) const PREFERENCES_SIZE: egui::Vec2 = egui::vec2(600.0, 380.0);
 
-pub(crate) fn draw_preferences(ui: &mut egui::Ui, editor: &mut EditorState, modelling: Option<(u32, &ModellingSettings)>, commands: &mut Vec<UiCommand>) {
+pub(crate) fn draw_preferences(ui: &mut egui::Ui, editor: &mut EditorState, commands: &mut Vec<UiCommand>) {
     if !editor.show_preferences {
         return;
     }
@@ -73,7 +69,6 @@ pub(crate) fn draw_preferences(ui: &mut egui::Ui, editor: &mut EditorState, mode
                     (PropertyTab::Performance, tr!("properties-performance")),
                     (PropertyTab::Mcp, tr!("mcp-title")),
                     (PropertyTab::Developer, tr!("properties-developer")),
-                    (PropertyTab::Modelling, tr!("properties-modelling")),
                 ] {
                     let response = crate::ui::widgets::explorer::ExplorerEntry::new(ui.scope_id().with(tab as u8), label)
                         .selected(editor.active_property_tab == tab)
@@ -95,7 +90,6 @@ pub(crate) fn draw_preferences(ui: &mut egui::Ui, editor: &mut EditorState, mode
                         PropertyTab::Performance => draw_performance_settings(ui, editor, commands),
                         PropertyTab::Mcp => draw_mcp_settings(ui, editor, commands),
                         PropertyTab::Developer => draw_developer_settings(ui, editor, commands),
-                        PropertyTab::Modelling => draw_modelling_settings(ui, modelling, commands),
                     });
             });
         });
@@ -883,107 +877,6 @@ fn draw_developer_settings(ui: &mut egui::Ui, editor: &mut EditorState, commands
         },
         Some(reset_developer_defaults),
     );
-}
-
-/// The open project's settings for Build Surface. A number being dragged is
-/// held in the window's memory and sent once, when the drag ends.
-fn draw_modelling_settings(ui: &mut egui::Ui, modelling: Option<(u32, &ModellingSettings)>, commands: &mut Vec<UiCommand>) {
-    menu::menu_section(ui, tr!("properties-modelling"));
-    let Some((session, &stored)) = modelling else {
-        ui.label(egui::RichText::new(tr!("common-no-open-project")).weak());
-        return;
-    };
-    let draft_id = ui.scope_id().with("modelling_settings_draft");
-    let mut settings = ui.data(|data| data.get_temp::<ModellingSettings>(draft_id)).unwrap_or(stored);
-    let responses = [
-        // Every range here is exactly what `ModellingSettings::problem` accepts:
-        // a narrower one would clamp a loaded value just by being drawn.
-        MenuFieldF64::new(tr!("properties-steep-pair-distance"), &mut settings.steep_distance, MIN_STEEP_DISTANCE..=f64::MAX)
-            .suffix(" m")
-            .max_decimals(2)
-            .help_text(tr!("properties-steep-pair-distance-help"))
-            .show(ui),
-        MenuFieldF64::new(tr!("properties-steep-pair-angle"), &mut settings.steep_degrees, f64::MIN_POSITIVE..=90.0)
-            .suffix("°")
-            .max_decimals(1)
-            .show(ui),
-    ];
-    menu::menu_note(ui, tr!("properties-modelling-help"));
-    if responses.iter().any(|response| response.dragged()) {
-        ui.data_mut(|data| data.insert_temp(draft_id, settings));
-    } else {
-        ui.data_mut(|data| data.remove::<ModellingSettings>(draft_id));
-    }
-    if responses.iter().any(committed) && settings != stored && settings.problem().is_none() {
-        commands.push(UiCommand::SetModellingSettings(settings));
-    }
-    draw_model_envelope(ui, session, stored, commands);
-}
-
-/// The model envelope rows: typed as two corners, sent only on Apply, the
-/// plan edges shown snapped outward before they are.
-fn draw_model_envelope(ui: &mut egui::Ui, session: u32, stored: ModellingSettings, commands: &mut Vec<UiCommand>) {
-    menu::menu_section(ui, tr!("properties-envelope"));
-    // Salted with the project's runtime id and its stored envelope, so no
-    // other project is offered this one's draft.
-    let scope = ui.scope_id().with("model_envelope_draft");
-    let draft_id = |envelope: Option<ModelEnvelope>| scope.with((session, envelope.map(|envelope| envelope.bits())));
-    let id = draft_id(stored.envelope);
-    let seeded = stored.envelope.map(|envelope| (envelope.lower(), envelope.upper()));
-    let Some((mut lower, mut upper)) = ui.data(|data| data.get_temp::<(DVec3, DVec3)>(id)).or(seeded) else {
-        menu::menu_note(ui, tr!("properties-envelope-none"));
-        if menu::menu_actions(ui, |ui| ui.add(MenuButton::new(tr!("properties-envelope-add"))).clicked()) {
-            ui.data_mut(|data| data.insert_temp(id, (DVec3::ZERO, DVec3::splat(100.0))));
-        }
-        return;
-    };
-    vector_fields(ui, &tr!("block-model-minimum"), &tr!("properties-envelope-minimum-help"), &mut lower, f64::MIN..=f64::MAX);
-    vector_fields(ui, &tr!("block-model-maximum"), &tr!("properties-envelope-maximum-help"), &mut upper, f64::MIN..=f64::MAX);
-    if Some((lower, upper)) == seeded {
-        ui.data_mut(|data| data.remove::<(DVec3, DVec3)>(id));
-    } else {
-        ui.data_mut(|data| data.insert_temp(id, (lower, upper)));
-    }
-    let typed = if !(lower.is_finite() && upper.is_finite() && upper.x > lower.x && upper.y > lower.y) {
-        menu::menu_note(ui, tr!("properties-envelope-plan-empty"));
-        None
-    } else if upper.z <= lower.z {
-        menu::menu_note(ui, tr!("properties-envelope-top-below"));
-        None
-    } else {
-        Some(ModelEnvelope::from_box(lower, upper))
-    };
-    if let Some(envelope) = typed
-        && (envelope.lower().truncate(), envelope.upper().truncate()) != (lower.truncate(), upper.truncate())
-    {
-        let (west_south, east_north) = (envelope.lower(), envelope.upper());
-        menu::menu_note(
-            ui,
-            tr!(
-                "properties-envelope-steer",
-                west = west_south.x.to_string(),
-                east = east_north.x.to_string(),
-                south = west_south.y.to_string(),
-                north = east_north.y.to_string(),
-                unit = LATTICE_UNIT.to_string()
-            ),
-        );
-    }
-    let can_apply = typed.is_some_and(|envelope| stored.envelope != Some(envelope));
-    let (apply, remove) = menu::menu_actions(ui, |ui| {
-        let apply = ui.add(MenuButton::new(tr!("common-apply")).primary().enabled(can_apply)).clicked();
-        let remove = stored.envelope.is_some() && ui.add(MenuButton::new(tr!("properties-envelope-remove"))).clicked();
-        (apply, remove)
-    });
-    if !(apply || remove) {
-        return;
-    }
-    ui.data_mut(|data| {
-        data.remove::<(DVec3, DVec3)>(id);
-        data.remove::<(DVec3, DVec3)>(draft_id(None));
-    });
-    let envelope = if apply { typed } else { None };
-    commands.push(UiCommand::SetModellingSettings(ModellingSettings { envelope, ..stored }));
 }
 
 /// A labelled value the panel only reports, laid out like the editable fields
