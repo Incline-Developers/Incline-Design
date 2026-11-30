@@ -454,6 +454,7 @@ fn section_lines_layer(document: &mut Document, surfaces: &[SurfaceLines]) -> Op
         folder: None,
         section: SectionKind::natural_layer(),
         quality: None,
+        reference: None,
     };
     let objects = surfaces
         .iter()

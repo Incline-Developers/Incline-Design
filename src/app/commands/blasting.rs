@@ -330,6 +330,7 @@ impl crate::app::App<'_> {
             folder: None,
             section: crate::model::SectionKind::natural_layer(),
             quality: None,
+            reference: None,
         });
         self.update_solid(solid, SolidEdit::Blasting(plan));
         self.editor.blasting_outlines_key = None;

@@ -159,6 +159,7 @@ pub(crate) fn quality_layers(document: &mut Document, sets: &[QualitySet]) -> (V
                 name: set.quality.clone(),
                 unit: set.unit.clone(),
             }),
+            reference: None,
         };
         commands.push(Command::AddLayerSnapshot { layer, objects });
     }
