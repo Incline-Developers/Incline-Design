@@ -180,6 +180,7 @@ impl<'a> App<'a> {
                     folder: None,
                     section: SectionKind::natural_layer(),
                     quality: None,
+                    reference: None,
                 };
                 crate::model::Command::AddLayerSnapshot { layer, objects }
             } else {

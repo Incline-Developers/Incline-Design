@@ -1061,6 +1061,7 @@ impl App<'_> {
             folder: None,
             section: SectionKind::natural_layer(),
             quality: None,
+            reference: None,
         };
         self.execute_edit_for(runtime_id, Command::AddLayerSnapshot { layer, objects });
         userspace_log!(
@@ -1090,7 +1091,7 @@ impl App<'_> {
     pub(crate) fn insert_prismoid_grid_in(&mut self, name: String, grid: PrismoidGrid, section: SectionKind, folder: Option<FolderId>, stratum: Option<Stratum>) -> PrismoidGridId {
         let id = PrismoidGridId(self.next_prismoid_grid_id);
         self.next_prismoid_grid_id += 1;
-        let name = unique_item_name(name, self.prismoid_grids.iter().map(|item| item.name.as_str()));
+        let name = unique_item_name(name, self.prismoid_grids.iter().filter(|item| item.state.is_working()).map(|item| item.name.as_str()));
         self.prismoid_grids.push(OpenPrismoidGrid {
             id,
             state: ProjectItemState::dirty(MemberKind::PrismoidGrid, None).with_section(section).with_folder(folder),

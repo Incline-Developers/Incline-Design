@@ -714,6 +714,7 @@ impl<'a> App<'a> {
                 folder: None,
                 section: crate::model::SectionKind::Designs,
                 quality: None,
+                reference: None,
             };
             let objects: Vec<crate::model::Object> = run
                 .points
@@ -1324,6 +1325,7 @@ pub(crate) fn misfit_layers(document: &mut Document, table: &HoleMisfitTable) ->
                 name: tr!("hole-misfit-mark", measure = unit.name.clone()),
                 unit: unit.unit.clone(),
             }),
+            reference: None,
         };
         commands.push(Command::AddLayerSnapshot { layer, objects });
         made.push((id, name));
