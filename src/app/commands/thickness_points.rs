@@ -601,9 +601,9 @@ impl<'a> App<'a> {
         if compared == 0 {
             userspace_log!("{}", tr!("cmd-hole-misfit-none", grid = grid_name.clone()));
         }
-        let not_read = (gone_holes + gone_points > 0).then(|| tr!("cmd-hole-misfit-not-read", holes = gone_holes.to_string(), points = gone_points.to_string()));
-        if let Some(not_read) = &not_read {
-            userspace_log!("{}", not_read);
+        let not_read = (gone_holes + gone_points > 0).then_some((gone_holes, gone_points));
+        if let Some((holes, points)) = not_read {
+            userspace_log!("{}", tr!("cmd-hole-misfit-not-read", holes = holes.to_string(), points = points.to_string()));
         }
         let fingerprint = misfit_fingerprint(&rows, &units);
         let table = Arc::new(HoleMisfitTable {

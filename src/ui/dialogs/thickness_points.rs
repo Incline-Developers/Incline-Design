@@ -10,9 +10,10 @@ use crate::{
     i18n::tr,
     model::{
         drill_hole::{OpenDrillHoleDataset, ReferenceSide},
-        thickness_points::{self, InterceptSource, MisfitRow, ThicknessPoint, three_places},
+        thickness_points::{self, InterceptSource, MisfitRow, MisfitTotals, ThicknessPoint, three_places},
     },
     ui::{
+        elements::properties::read_only_row,
         state::{EditorState, GridCheck, HoleMisfitTable, SelectionPickTool, ToolSubject, TriangulationPickTarget, UiCommand, UiProjectView},
         widgets::{
             data_table::DataTable,
@@ -226,11 +227,8 @@ pub(crate) fn draw_thickness_table(ui: &mut egui::Ui, editor: &mut EditorState) 
         .min_width(520.0)
         .max_width(900.0)
         .show(ui.ctx(), |ui| {
-            ui.small(tr!(
-                "thickness-points-table-surface",
-                surface = table.surface.clone(),
-                count = table.points.len().to_string()
-            ));
+            read_only_row(ui, &tr!("tri-type-open-surface"), &table.surface);
+            read_only_row(ui, &tr!("thickness-points-table-points"), &table.points.len().to_string());
             DataTable::new(("thickness_points_table", table.name.as_str()), &header, table.points.len(), &shown)
                 .aligns(&aligns)
                 .copy_cells(&copied)
@@ -374,6 +372,15 @@ pub(crate) fn draw_hole_misfit_table(ui: &mut egui::Ui, editor: &mut EditorState
     for column in [0, 1, 7, 8] {
         aligns[column] = egui::Align::Min;
     }
+    let totals_header = [
+        tr!("hole-misfit-column-measure"),
+        tr!("hole-misfit-totals-column-compared"),
+        tr!("hole-misfit-totals-column-mean"),
+        tr!("hole-misfit-totals-column-largest"),
+        tr!("hole-misfit-totals-column-at"),
+        tr!("hole-misfit-totals-column-not-compared"),
+    ];
+    let totals_aligns = [egui::Align::Min, egui::Align::Max, egui::Align::Max, egui::Align::Max, egui::Align::Min, egui::Align::Max];
     let shown = |row: usize| table.rows.get(row).map_or_else(Vec::new, |row| misfit_cells(&table, row, true));
     let copied = |row: usize| table.rows.get(row).map_or_else(Vec::new, |row| misfit_cells(&table, row, false));
     DragableMenu::new("hole_misfit_table", tr!("hole-misfit-table-title", grid = table.grid.clone(), seam = table.seam.clone()))
@@ -381,27 +388,32 @@ pub(crate) fn draw_hole_misfit_table(ui: &mut egui::Ui, editor: &mut EditorState
         .min_width(620.0)
         .max_width(1000.0)
         .show(ui.ctx(), |ui| {
-            ui.small(tr!("hole-misfit-note"));
-            for total in table.totals.iter().filter(|total| total.compared + total.not_compared > 0) {
-                let measure = table.units.get(total.measure.slot()).map_or_else(String::new, |unit| unit.total_name.clone());
-                let not = total.not_compared.to_string();
-                let line = match (total.mean, total.largest) {
-                    (Some(mean), Some((largest, row))) => tr!(
-                        "hole-misfit-totals",
-                        measure = measure,
-                        compared = total.compared.to_string(),
-                        mean = three_places(mean),
-                        largest = three_places(largest),
-                        source = table.rows.get(row).map_or_else(String::new, |row| row.source.clone()),
-                        not = not
-                    ),
-                    _ => tr!("hole-misfit-totals-none", measure = measure, not = not),
-                };
-                ui.small(line);
+            let shown_totals = misfit_shown_totals(&table);
+            // No measure with rows, no totals table.
+            if !shown_totals.is_empty() {
+                let shown_total = |row: usize| shown_totals.get(row).map_or_else(Vec::new, |total| misfit_total_cells(&table, total, true));
+                let copied_total = |row: usize| shown_totals.get(row).map_or_else(Vec::new, |total| misfit_total_cells(&table, total, false));
+                DataTable::new(
+                    ("hole_misfit_totals", table.grid.as_str(), table.seam.as_str()),
+                    &totals_header,
+                    shown_totals.len(),
+                    &shown_total,
+                )
+                .aligns(&totals_aligns)
+                .copy_cells(&copied_total)
+                .fingerprint(table.fingerprint)
+                .max_height(160.0)
+                .show(ui);
             }
-            if let Some(not_read) = &table.not_read {
-                ui.small(not_read);
+            if let Some((holes, points)) = table.not_read {
+                ui.add_space(4.0);
+                read_only_row(
+                    ui,
+                    &tr!("hole-misfit-not-read"),
+                    &tr!("hole-misfit-not-read-value", holes = holes.to_string(), points = points.to_string()),
+                );
             }
+            ui.add_space(4.0);
             DataTable::new(("hole_misfit_table", table.grid.as_str(), table.seam.as_str()), &header, table.rows.len(), &shown)
                 .aligns(&aligns)
                 .copy_cells(&copied)
@@ -417,6 +429,23 @@ pub(crate) fn draw_hole_misfit_table(ui: &mut egui::Ui, editor: &mut EditorState
     if !open || close {
         editor.hole_misfit_table = None;
     }
+}
+
+/// The measures the totals table lists: those with a row, compared or not.
+fn misfit_shown_totals(table: &HoleMisfitTable) -> Vec<&MisfitTotals> {
+    table.totals.iter().filter(|total| total.compared + total.not_compared > 0).collect()
+}
+
+/// A measure's totals row: blank mean, largest and source where nothing was
+/// compared.
+fn misfit_total_cells(table: &HoleMisfitTable, total: &MisfitTotals, rounded: bool) -> Vec<String> {
+    let number = |value: f64| if rounded { three_places(value) } else { value.to_string() };
+    let measure = table.units.get(total.measure.slot()).map_or_else(String::new, |unit| unit.total_name.clone());
+    let (mean, largest, at) = match (total.mean, total.largest) {
+        (Some(mean), Some((largest, row))) => (number(mean), number(largest), table.rows.get(row).map_or_else(String::new, |row| row.source.clone())),
+        _ => (String::new(), String::new(), String::new()),
+    };
+    vec![measure, total.compared.to_string(), mean, largest, at, total.not_compared.to_string()]
 }
 
 /// A misfit row: rounded for the eye, or whole for a copy; blank where
@@ -544,7 +573,8 @@ pub(crate) fn draw_seam_table(ui: &mut egui::Ui, editor: &mut EditorState) {
         .min_width(520.0)
         .max_width(900.0)
         .show(ui.ctx(), |ui| {
-            ui.small(tr!("seam-surface-table-surface", surface = table.surface.clone(), count = table.nodes.len().to_string()));
+            read_only_row(ui, &tr!("tri-type-open-surface"), &table.surface);
+            read_only_row(ui, &tr!("seam-surface-table-nodes"), &table.nodes.len().to_string());
             DataTable::new(("seam_surface_table", table.name.as_str()), &header, table.nodes.len(), &shown)
                 .aligns(&aligns)
                 .copy_cells(&copied)

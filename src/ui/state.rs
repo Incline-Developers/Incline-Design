@@ -12723,8 +12723,8 @@ pub(crate) struct HoleMisfitTable {
     pub(crate) totals: Vec<crate::model::thickness_points::MisfitTotals>,
     /// By measure slot.
     pub(crate) units: Vec<HoleMisfitUnit>,
-    /// The holes and quality points asked for and gone, in words.
-    pub(crate) not_read: Option<String>,
+    /// The holes and quality points asked for and gone: their counts.
+    pub(crate) not_read: Option<(usize, usize)>,
     /// Moves with what the rows show, so their widths are measured again.
     pub(crate) fingerprint: u64,
 }
