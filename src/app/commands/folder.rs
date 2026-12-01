@@ -219,32 +219,28 @@ impl<'a> App<'a> {
     }
 
     /// Move a layer or a project item into `folder` under `section`, or to
-    /// that section's root with `None`.
+    /// that section's root with `None`. When `member` is one of several rows
+    /// selected in the explorer, the whole selection goes with it, as one
+    /// undo step: a row dragged or moved from its menu stands for every
+    /// selected row, as the menu's other actions do. Rows of a kind the
+    /// section cannot hold, and rows a data reference shows, stay where they
+    /// are.
     ///
-    /// Where the member sits now is read fresh from the layer or item itself,
-    /// not from `member`'s carried tag, which a stale view may have outlived.
-    /// Where it may go is decided by `section` and the member's kind: a kind
-    /// never changes, and any section admitting it may hold it, so a target in
-    /// another section is a move between sections rather than a refusal.
+    /// Where each member sits now is read fresh from the layer or item
+    /// itself, not from `member`'s carried tag, which a stale view may have
+    /// outlived. Where it may go is decided by `section` and the member's
+    /// kind: a kind never changes, and any section admitting it may hold it,
+    /// so a target in another section is a move between sections rather than
+    /// a refusal.
     pub(crate) fn move_to_folder(&mut self, member: FolderMember, section: SectionKind, folder: Option<FolderId>) {
-        let Some(project) = self.workspace.active_project() else {
-            return;
-        };
-        let before = match member.target() {
-            MemberTarget::Layer(layer_id) => match project.project.document.layer(layer_id) {
-                Some(layer) => Placement::new(layer.section, layer.folder),
-                None => return,
-            },
-            MemberTarget::Item(item) => match self.project_item_state(item) {
-                Some(state) => Placement::new(state.section, state.folder),
-                None => return,
-            },
-        };
         // A section with no row for this kind would show the member nowhere.
         if !section.admits(member.kind()) {
             userspace_warn!("{}", tr!("cmd-folder-section-cannot-hold-item"));
             return;
         }
+        let Some(project) = self.workspace.active_project() else {
+            return;
+        };
         if let Some(id) = folder
             && !project.project.folders.contains(section, id)
         {
@@ -252,22 +248,72 @@ impl<'a> App<'a> {
             return;
         }
         let after = Placement::new(section, folder);
-        if before == after {
-            return;
+        let mut commands = Vec::new();
+        for target in self.moved_with(member.target()) {
+            if !section.admits(target.kind()) {
+                continue;
+            }
+            let before = match target {
+                MemberTarget::Layer(layer_id) => match project.project.document.layer(layer_id) {
+                    Some(layer) => Placement::new(layer.section, layer.folder),
+                    None => continue,
+                },
+                MemberTarget::Item(item) => match self.project_item_state(item) {
+                    Some(state) => Placement::new(state.section, state.folder),
+                    None => continue,
+                },
+            };
+            if before == after {
+                continue;
+            }
+            commands.push(match target {
+                MemberTarget::Layer(id) => Command::SetLayerPlacement { id, before, after },
+                MemberTarget::Item(item) => Command::SetItemPlacement { item, before, after },
+            });
         }
         let folder_name = folder.and_then(|id| project.project.folders.name(section, id)).map(ToOwned::to_owned);
         let section_name = ExplorerSection::from_kind(section).label();
-        match member.target() {
-            MemberTarget::Layer(id) => self.execute_edit(Command::SetLayerPlacement { id, before, after }),
-            MemberTarget::Item(item) => self.execute_edit(Command::SetItemPlacement { item, before, after }),
+        let moved = commands.len();
+        match moved {
+            0 => return,
+            1 => self.execute_edit(commands.remove(0)),
+            _ => self.execute_edit(Command::Batch(commands)),
         }
         userspace_log!(
             "{}",
-            match &folder_name {
-                Some(name) => tr!("cmd-folder-moved-item-into-collection-name", name = name.to_string()),
-                None => tr!("cmd-folder-moved-item-root-section", section = section_name.to_string()),
+            match (&folder_name, moved) {
+                (Some(name), 1) => tr!("cmd-folder-moved-item-into-collection-name", name = name.to_string()),
+                (None, 1) => tr!("cmd-folder-moved-item-root-section", section = section_name.to_string()),
+                (Some(name), count) => tr!("cmd-folder-moved-count-into-collection-name", count = count.to_string(), name = name.to_string()),
+                (None, count) => tr!("cmd-folder-moved-count-root-section", count = count.to_string(), section = section_name.to_string()),
             }
         );
+    }
+
+    /// What a move of `target` takes along: every row selected in the
+    /// explorer when `target` is one of several selected, `target` first,
+    /// leaving out rows a data reference shows; otherwise `target` alone.
+    fn moved_with(&self, target: MemberTarget) -> Vec<MemberTarget> {
+        let item_of = |handle: &SceneEntityId| match *handle {
+            SceneEntityId::Triangulation(id) => Some(ItemRef::Triangulation(id)),
+            SceneEntityId::Raster(id) => Some(ItemRef::Raster(id)),
+            SceneEntityId::PointCloud(id) => Some(ItemRef::PointCloud(id)),
+            SceneEntityId::BlockModel(id) => Some(ItemRef::BlockModel(id)),
+            SceneEntityId::DrillHole(id) => Some(ItemRef::DrillHole(id)),
+            _ => None,
+        };
+        let mut selected: Vec<MemberTarget> = self.editor.selected_layers.iter().map(|id| MemberTarget::Layer(*id)).collect();
+        selected.extend(self.editor.selected_handles.iter().filter_map(item_of).map(MemberTarget::Item));
+        if selected.len() < 2 || !selected.contains(&target) {
+            return vec![target];
+        }
+        let referenced = |row: &MemberTarget| match *row {
+            MemberTarget::Layer(id) => self.layer_is_referenced(id).is_some(),
+            MemberTarget::Item(item) => self.item_is_referenced(item).is_some(),
+        };
+        std::iter::once(target)
+            .chain(selected.into_iter().filter(|row| *row != target && !referenced(row)))
+            .collect()
     }
 }
 

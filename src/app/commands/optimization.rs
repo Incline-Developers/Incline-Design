@@ -773,6 +773,31 @@ impl<'a> App<'a> {
         }
     }
 
+    /// What would stop `scenario` running now, as a run would find it, or
+    /// `None` when its block model or topography is not loaded, so it cannot
+    /// be checked without loading them. Empty when it is ready to run.
+    pub(crate) fn optimization_scenario_issues(&self, scenario: &OptimizationScenario) -> Option<Vec<String>> {
+        if !self.unloaded_optimization_inputs(scenario).is_empty() {
+            return None;
+        }
+        let mut issues = match self.prepare_scenario_inputs(scenario) {
+            Ok(_) => Vec::new(),
+            Err(issues) => issues,
+        };
+        let output = &scenario.output;
+        if (output.shell_as_solid || output.shell_as_surface)
+            && (output.shell_layer_name.trim().is_empty() || shell_prefix_taken(&self.editor.optimization.scenarios, scenario.id, &output.shell_layer_name))
+        {
+            issues.push(tr!("opt-run-prefix-taken", prefix = output.shell_layer_name.trim().to_owned()));
+        }
+        if let Some(model) = self.block_models.iter().find(|model| model.name == scenario.block_model)
+            && let Err(issue) = scenario.shell_field_target(&BlockModelFields::of_open(model))
+        {
+            issues.push(issue);
+        }
+        Some(issues)
+    }
+
     /// What a run of `scenario` reads, prepared: its economics resolved on
     /// the block model (and air topography), and the blocks laid on the grid.
     /// The scenario's run and its schedules' runs both start from here.

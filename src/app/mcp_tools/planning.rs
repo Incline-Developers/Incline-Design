@@ -62,7 +62,7 @@ pub(super) fn definitions() -> Vec<Value> {
         json!({
             "name": "set_scenario",
             "title": "Add or change a scenario or schedule",
-            "description": "Change a pit optimisation scenario's settings, or make a new scenario (leave scenario out). With schedule, change that NPV schedule of the scenario instead, or make a new schedule (schedule null). settings is a JSON merge patch over the settings get_scenario shows: give only what changes; objects merge, arrays and values replace, null removes. A new one starts from the defaults the window's Add gives. Returns the ids.",
+            "description": "Change a pit optimisation scenario's settings, or make a new scenario (leave scenario out). With schedule, change that NPV schedule of the scenario instead, or make a new schedule (schedule null). settings is a JSON merge patch over the settings get_scenario shows: give only what changes; objects merge, arrays and values replace, null removes. A new one starts from the defaults the window's Add gives. block_model and air_topography may be given by id (get_project's) or by name. Choosing a block model settles the field choices as the window does: the density field and rock type found by name, and the main quality field when the model has only one grade to choose. Each shell is made as a closed solid (output.shell_as_solid) and an open surface (output.shell_as_surface): turn off the one not needed. output.mode Single makes one shell at revenue factor 1; Multiple makes one per factor, from factor_from to factor_to by factor_step, or with factor_input List only those in factor_list. Returns the ids, and for a scenario whether it is ready to run, with what would stop it (issues) when it is not.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -229,10 +229,34 @@ impl App<'_> {
             None => self.new_optimization_scenario(),
         };
         let is_new = scenario_id.is_none();
+        let mut patch = patch;
+        self.mcp_scenario_names(&mut patch)?;
         let mut value = serde_json::to_value(&scenario).map_err(|error| error.to_string())?;
         merge_patch(&mut value, &patch);
         let mut edited: OptimizationScenario = serde_json::from_value(value).map_err(|error| format!("The settings do not fit a scenario: {error}"))?;
         edited.id = scenario.id;
+        // A block model just chosen settles the field choices as picking it
+        // in the window does: density and rock type found by name, and
+        // fields it does not have let go. A field the patch chose that the
+        // model has stands.
+        if edited.block_model != scenario.block_model
+            && let Some(model) = self.block_models.iter().find(|model| model.name == edited.block_model)
+        {
+            let fields = crate::model::optimization::BlockModelFields::of_open(model);
+            edited.apply_block_model(&fields);
+            // The main grade: the one numeric field that is not the density,
+            // when there is only one to choose from.
+            if edited.quality_field.is_empty() {
+                let grades: Vec<&String> = fields
+                    .numeric
+                    .iter()
+                    .filter(|name| **name != edited.density_field && !crate::model::block_model::looks_like_density(name))
+                    .collect();
+                if let [grade] = grades.as_slice() {
+                    edited.set_quality_field((*grade).clone());
+                }
+            }
+        }
         if is_new && let Some(name) = &name {
             edited.name.clone_from(name);
         }
@@ -246,7 +270,42 @@ impl App<'_> {
             self.handle_reported_ui_command(UiCommand::RenameOptimizationScenario { id, name })
                 .map_err(|error| format!("{error:#}"))?;
         }
-        Ok(json!({ "scenario": id }))
+        let mut result = json!({ "scenario": id });
+        // What a run would refuse, said now rather than when it is run.
+        if let Ok(saved) = self.mcp_scenario(id) {
+            let saved = saved.clone();
+            match self.optimization_scenario_issues(&saved) {
+                Some(issues) if issues.is_empty() => result["ready"] = json!(true),
+                Some(issues) => {
+                    result["ready"] = json!(false);
+                    result["issues"] = json!(issues.iter().map(|issue| super::plain(issue)).collect::<Vec<_>>());
+                }
+                None => result["ready"] = json!("not checked: its block model or topography is not loaded"),
+            }
+        }
+        Ok(result)
+    }
+
+    /// Let a scenario patch name its block model and air topography by id,
+    /// as every other tool does: each id becomes the name the scenario keeps.
+    fn mcp_scenario_names(&self, patch: &mut Value) -> Result<(), String> {
+        if let Some(id) = patch["block_model"].as_u64() {
+            let model = self
+                .block_models
+                .iter()
+                .find(|model| model.id.0 == id)
+                .ok_or_else(|| format!("There is no block model with id {id}. get_project lists them."))?;
+            patch["block_model"] = json!(model.name);
+        }
+        if let Some(id) = patch["air_topography"].as_u64() {
+            let surface = self
+                .triangulations
+                .iter()
+                .find(|surface| surface.id.0 == id)
+                .ok_or_else(|| format!("There is no surface with id {id}. get_project lists them."))?;
+            patch["air_topography"] = json!(surface.name);
+        }
+        Ok(())
     }
 
     fn mcp_manage_scenario(&mut self, arguments: &Value) -> Result<Value, String> {

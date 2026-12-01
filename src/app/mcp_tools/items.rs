@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::{Target, entity, failed, ok};
 use crate::{
     app::App,
-    model::{FolderId, FolderMember, ItemRef, LayerId, MemberTarget, SectionKind},
+    model::{Command, FolderId, ItemRef, LayerId, MemberTarget, Placement, SectionKind},
     ui::state::{RenameTarget, UiCommand},
 };
 
@@ -104,16 +104,23 @@ pub(super) fn definitions() -> Vec<Value> {
             },
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false },
         }),
-        item_tool(
-            "move_to_folder",
-            "File an item in a folder",
-            "Move an item or design layer into a folder of the explorer, or back to its section's top level.",
-            &[(
-                "folder",
-                json!({ "type": ["integer", "null"], "minimum": 0, "description": "The folder's id, from get_project, or null for the section's top level." }),
-            )],
-            false,
-        ),
+        json!({
+            "name": "move_to_folder",
+            "title": "File items in a folder",
+            "description": "Move items or design layers into a folder of the explorer, or back to their section's top level, all as one undo step: one (kind and id), several (items), or both.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "kind": { "type": "string", "enum": ITEM_KINDS },
+                    "id": { "type": "integer", "minimum": 0 },
+                    "items": super::items_schema("Several items or design layers, in place of kind and id or as well as them."),
+                    "folder": { "type": ["integer", "null"], "minimum": 0, "description": "The folder's id, from get_project, or null for each one's section's top level." },
+                },
+                "required": ["folder"],
+                "additionalProperties": false,
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true },
+        }),
         json!({
             "name": "delete_folder",
             "title": "Delete a folder",
@@ -281,7 +288,7 @@ impl App<'_> {
     }
 
     /// The section a folder is in.
-    fn mcp_folder_section(&self, id: u64) -> Result<SectionKind, String> {
+    pub(super) fn mcp_folder_section(&self, id: u64) -> Result<SectionKind, String> {
         self.mcp_folder_ids()
             .into_iter()
             .find(|(_, folder)| folder.0 == id)
@@ -311,29 +318,49 @@ impl App<'_> {
     }
 
     fn mcp_move_to_folder(&mut self, arguments: &Value) -> Result<Value, String> {
-        let target = match self.mcp_item_target(arguments)? {
-            Target::Layer(id) => MemberTarget::Layer(id),
-            Target::Item(item) => MemberTarget::Item(item),
-            Target::Object(_) => unreachable!("refused by mcp_item_target"),
-        };
-        let current = match target {
-            MemberTarget::Layer(id) => self.workspace.active_document().and_then(|document| document.layer(id)).map(|layer| layer.section),
-            MemberTarget::Item(item) => self.project_item_state(item).map(|state| state.section),
+        let mut targets = self.mcp_targets(&arguments["items"])?;
+        if arguments.get("kind").is_some() || arguments.get("id").is_some() {
+            targets.push(self.mcp_item_target(arguments)?);
         }
-        .ok_or("That item has gone.")?;
-        let (section, folder) = match arguments["folder"].as_u64() {
-            Some(id) => (self.mcp_folder_section(id)?, Some(FolderId(id))),
-            None => (current, None),
-        };
-        if !section.admits(target.kind()) {
-            return Err(format!("A folder in {} cannot hold that.", section_name(section)));
+        if targets.is_empty() {
+            return Err("Say what to move: kind and id, or items.".to_owned());
         }
-        self.mcp_run(UiCommand::MoveToFolder {
-            member: FolderMember::new(current, target),
-            section,
-            folder,
-        })?;
-        Ok(json!({ "folder": folder.map(|folder| folder.0), "section": section_name(section) }))
+        if arguments.get("folder").is_none() {
+            return Err("Give folder: a folder's id, or null for the section's top level.".to_owned());
+        }
+        let folder = arguments["folder"].as_u64();
+        let into = folder.map(|id| self.mcp_folder_section(id)).transpose()?;
+        let mut commands = Vec::new();
+        for target in targets {
+            let (member, before) = match target {
+                Target::Layer(id) => {
+                    let layer = self.workspace.active_document().and_then(|document| document.layer(id)).ok_or("That layer has gone.")?;
+                    (MemberTarget::Layer(id), Placement::new(layer.section, layer.folder))
+                }
+                Target::Item(item) => {
+                    let state = self.project_item_state(item).ok_or("That item has gone.")?;
+                    (MemberTarget::Item(item), Placement::new(state.section, state.folder))
+                }
+                Target::Object(_) => return Err("This works on whole items and layers. Design objects have their own tools.".to_owned()),
+            };
+            let section = into.unwrap_or(before.section);
+            if !section.admits(member.kind()) {
+                return Err(format!("A folder in {} cannot hold that ({:?}).", section_name(section), member.kind()));
+            }
+            let after = Placement::new(section, folder.map(FolderId));
+            if before == after {
+                continue;
+            }
+            commands.push(match member {
+                MemberTarget::Layer(id) => Command::SetLayerPlacement { id, before, after },
+                MemberTarget::Item(item) => Command::SetItemPlacement { item, before, after },
+            });
+        }
+        let moved = commands.len();
+        if !commands.is_empty() {
+            self.execute_edit(Command::Batch(commands));
+        }
+        Ok(json!({ "folder": folder, "moved": moved }))
     }
 
     fn mcp_delete_folder(&mut self, arguments: &Value) -> Result<Value, String> {

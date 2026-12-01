@@ -81,8 +81,8 @@ pub(super) fn definitions() -> Vec<Value> {
                 "surface": surface("The surface to contour."),
                 "major_interval": { "type": "number", "exclusiveMinimum": 0 },
                 "minor_interval": { "type": "number", "minimum": 0, "description": "0 for no minors." },
-                "z_min": { "type": "number", "description": "Contour only from this RL. The whole surface if z_min and z_max are left out." },
-                "z_max": { "type": "number", "description": "Contour only up to this RL." },
+                "z_min": { "type": "number", "description": "Contour only from this RL; from the surface's lowest if left out." },
+                "z_max": { "type": "number", "description": "Contour only up to this RL; to the surface's highest if left out." },
                 "labels": { "type": "boolean", "description": "Write each major's RL on it as text. False if left out." },
                 "major_colour": { "type": "string", "description": "#rrggbb. The dialog's if left out." },
                 "minor_colour": { "type": "string", "description": "#rrggbb. The dialog's if left out." },
@@ -478,10 +478,24 @@ impl App<'_> {
             None => Ok(default),
             Some(text) => parse_hex(text).ok_or_else(|| format!("{key} must be #rrggbb.")),
         };
-        let z_range = match (arguments["z_min"].as_f64(), arguments["z_max"].as_f64()) {
-            (None, None) => None,
-            (Some(min), Some(max)) if min < max => Some((min, max)),
-            _ => return Err("Give both z_min and z_max, z_min below z_max, or neither.".to_owned()),
+        // One bound alone runs to the surface's own lowest or highest RL.
+        let (low, high) = (arguments["z_min"].as_f64(), arguments["z_max"].as_f64());
+        let z_range = if low.is_none() && high.is_none() {
+            None
+        } else {
+            let surface = self.triangulations.iter().find(|surface| surface.id == tri_id).ok_or("That surface has gone.")?;
+            if !surface.state.loaded || surface.state.deferred.is_some() {
+                return Err(format!("{} is not loaded. Load it with set_loaded first.", surface.name));
+            }
+            let bounds = surface.mesh.bounds();
+            let (min, max) = (low.unwrap_or(bounds.min.z), high.unwrap_or(bounds.max.z));
+            if min >= max {
+                return Err(format!(
+                    "z_min ({min}) must be below z_max ({max}); the surface runs from RL {} to {}.",
+                    bounds.min.z, bounds.max.z
+                ));
+            }
+            Some((min, max))
         };
         let output_layer = match (arguments["layer"].as_u64(), arguments["new_layer"].as_str()) {
             (Some(layer), _) => {
