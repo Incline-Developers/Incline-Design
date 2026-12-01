@@ -1757,6 +1757,13 @@ impl<'a> Graphics<'a> {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn snap_view_direction(&mut self, view: crate::ui::state::StandardView) {
         let (forward, up) = standard_view_basis(view);
+        self.snap_view_basis(forward, up);
+    }
+
+    /// [`Self::snap_view_direction`] along any direction: `forward` the way
+    /// the camera looks, `up` the way up is in the picture.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn snap_view_basis(&mut self, forward: DVec3, up: DVec3) {
         self.camera_controller.cancel_view_transition();
         self.camera_controller.cancel_orbit();
         self.orbit_marker = None;

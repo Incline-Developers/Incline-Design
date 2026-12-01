@@ -42,16 +42,19 @@ pub(super) fn definitions() -> Vec<Value> {
     vec![
         json!({
             "name": "set_visibility",
-            "title": "Show or hide an item",
-            "description": "Show or hide one item in the project, as the eye beside it in the explorer does. This is part of the project, saved with it and seen by the user; to leave items out of one picture, use render_view's only, show and hide instead. Showing an item that is not loaded loads it first, which for a large item takes a moment: get_project says when it is loaded. Ids and kinds are as get_project reports them.",
+            "title": "Show or hide items",
+            "description": "Show or hide items in the project, as the eye beside each in the explorer does, all as one undo step: one item (kind and id), several (items), everything filed in an explorer folder (folder), or any mix of them. With visible true and only, everything else in the project is hidden in the same step, so only these show. This is part of the project, saved with it and seen by the user; to leave items out of one picture, use render_view's only, show and hide instead. Showing an item that is not loaded loads it first, which for a large item takes a moment: get_project says when it is loaded. Ids, kinds and folders are as get_project reports them.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "kind": { "type": "string", "enum": ["surface", "block_model", "drillholes", "point_cloud", "raster", "design_layer"] },
                     "id": { "type": "integer", "minimum": 0 },
+                    "items": items_schema("Several items or design layers, in place of kind and id or as well as them. A design object cannot be given: hide those with set_objects_hidden."),
+                    "folder": { "type": "integer", "minimum": 0, "description": "An explorer folder's id: everything filed in it." },
                     "visible": { "type": "boolean" },
+                    "only": { "type": "boolean", "description": "With visible true: hide every other item and design layer in the same step, so only these show. False if left out." },
                 },
-                "required": ["kind", "id", "visible"],
+                "required": ["visible"],
                 "additionalProperties": false,
             },
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true },
@@ -108,12 +111,14 @@ pub(super) fn definitions() -> Vec<Value> {
         json!({
             "name": "show_in_window",
             "title": "Show the user something",
-            "description": "Change what the user's window shows: frame items, turn the view, select items, or switch workspace. This is the only tool that moves the user's view or selection, so use it when they have asked to be shown something, not to look for yourself (render_view does that without disturbing them). The window's own selection is read with get_selection.",
+            "description": "Change what the user's window shows: frame items, turn the view (to a named side, or to any azimuth and elevation), select items, or switch workspace. This is the only tool that moves the user's view or selection, so use it when they have asked to be shown something, not to look for yourself (render_view does that without disturbing them). The window's own selection is read with get_selection.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "frame": items_schema("Frame these in the window, keeping its angle unless view is given. Everything shown if given empty."),
                     "view": { "type": "string", "enum": ["plan", "below", "north", "south", "east", "west"], "description": "Turn the window's view to look from this direction, as the view cube does." },
+                    "azimuth": { "type": "number", "description": "In place of view: turn the window to look towards this compass bearing, in degrees (0 north, 90 east), as render_view's azimuth does. With elevation, the same picture render_view draws from those angles." },
+                    "elevation": { "type": "number", "minimum": -90, "maximum": 90, "description": format!("With azimuth: how far the window looks down, in degrees (90 straight down). {DEFAULT_ELEVATION} if left out.") },
                     "select": items_schema("Select these in the window, in place of what is selected. Given empty, clears the selection. Locked items cannot be selected and are counted as skipped."),
                     "workspace": { "type": "string", "enum": ["production", "drill_and_blast", "geology", "survey", "planning"], "description": "Switch to this workspace, as its tabs do." },
                     "page": { "type": "string", "enum": ["setup", "reserves", "calendar", "gantt", "charts", "animate"], "description": "In planning, show this page." },
@@ -157,17 +162,127 @@ impl App<'_> {
     }
 
     fn mcp_set_visibility(&mut self, arguments: &Value) -> Value {
-        let (Some(kind), Some(id), Some(visible)) = (arguments["kind"].as_str(), arguments["id"].as_u64(), arguments["visible"].as_bool()) else {
-            return failed("set_visibility needs kind, id and visible.");
-        };
-        let command = match self.mcp_target(kind, id) {
-            Ok(Target::Item(item)) => UiCommand::SetItemVisible(item, visible),
-            Ok(Target::Layer(layer)) => UiCommand::SetLayerVisible(layer, visible),
-            Ok(Target::Object(_)) => return failed("set_visibility shows and hides whole items and layers, not single design objects."),
-            Err(error) => return failed(error),
-        };
-        self.handle_ui_commands(vec![command]);
-        ok(&json!({ "kind": kind, "id": id, "visible": visible }))
+        self.mcp_set_visibility_of(arguments).unwrap_or_else(failed)
+    }
+
+    fn mcp_set_visibility_of(&mut self, arguments: &Value) -> Result<Value, String> {
+        let visible = arguments["visible"].as_bool().ok_or("Give visible, true to show or false to hide.")?;
+        let only = arguments["only"].as_bool().unwrap_or(false);
+        if only && !visible {
+            return Err("only goes with visible true: it shows these and hides everything else.".to_owned());
+        }
+        let mut targets = self.mcp_targets(&arguments["items"])?;
+        match (arguments["kind"].as_str(), arguments["id"].as_u64()) {
+            (Some(kind), Some(id)) => targets.push(self.mcp_target(kind, id)?),
+            (None, None) => {}
+            _ => return Err("Give kind and id together, or items.".to_owned()),
+        }
+        let mut items = Vec::new();
+        let mut layers = Vec::new();
+        for target in targets {
+            match target {
+                Target::Item(item) => items.push(item),
+                Target::Layer(layer) => layers.push(layer),
+                Target::Object(_) => return Err("set_visibility shows and hides whole items and layers; set_objects_hidden hides single design objects.".to_owned()),
+            }
+        }
+        if let Some(folder) = arguments["folder"].as_u64() {
+            let section = self.mcp_folder_section(folder)?;
+            let folder = crate::model::FolderId(folder);
+            items.extend(self.folder_items(section, folder));
+            if let Some(document) = self.workspace.active_document() {
+                layers.extend(
+                    document
+                        .layers()
+                        .iter()
+                        .filter(|layer| layer.section == section && layer.folder == Some(folder))
+                        .map(|layer| layer.id),
+                );
+            }
+        }
+        if items.is_empty() && layers.is_empty() && !only {
+            return Err(if arguments["folder"].is_null() {
+                "Say what to show or hide: kind and id, items, or folder.".to_owned()
+            } else {
+                "That folder holds nothing.".to_owned()
+            });
+        }
+        let mut seen = HashSet::new();
+        items.retain(|item| seen.insert(*item));
+        let mut seen = HashSet::new();
+        layers.retain(|layer| seen.insert(*layer));
+        let (other_items, other_layers) = if only { self.mcp_everything_but(&items, &layers) } else { (Vec::new(), Vec::new()) };
+        let deferred = self
+            .workspace
+            .active_document()
+            .is_some_and(|document| layers.iter().any(|layer| document.deferred_layers.contains_key(layer)));
+        let shown = items.len() + layers.len();
+        if visible && deferred {
+            // Layers not read in yet are read first; the rest follows once
+            // they are, in a step of its own.
+            self.set_rows_visible(items, layers, true, false, move |app| {
+                let commands = app.rows_visible_commands(&other_items, &other_layers, false, false);
+                if !commands.is_empty() {
+                    app.execute_edit(crate::model::Command::Batch(commands));
+                }
+            });
+            return Ok(ok(
+                &json!({ "visible": true, "items": shown, "note": "Some layers are being read in first: get_project says when they are." }),
+            ));
+        }
+        let mut commands = self.rows_visible_commands(&items, &layers, visible, false);
+        let others = self.rows_visible_commands(&other_items, &other_layers, false, false);
+        let hidden_others = others.len();
+        commands.extend(others);
+        // Hiding leaves what is not loaded alone, as the explorer's eye does:
+        // it is not drawn, and stays so until something loads it.
+        let unloaded = if visible { Vec::new() } else { items.clone() }
+            .into_iter()
+            .chain(other_items.iter().copied())
+            .filter(|item| self.item_style(*item).is_some_and(|style| !style.loaded()))
+            .count();
+        if visible {
+            for item in &items {
+                if let Some(entity) = entity(Target::Item(*item)) {
+                    self.editor.hidden_handles.remove(&entity);
+                }
+            }
+        }
+        let changed = commands.len();
+        if !commands.is_empty() {
+            self.execute_edit(crate::model::Command::Batch(commands));
+        }
+        self.invalidate_geometry();
+        let mut result = json!({ "visible": visible, "items": shown, "changed": changed });
+        if only {
+            result["others_hidden"] = json!(hidden_others);
+        }
+        if unloaded > 0 {
+            result["not_loaded"] = json!(unloaded);
+            result["note"] = json!("Items not loaded (or still loading) are not drawn, so there was nothing of them to hide; one still loading shows once it has loaded.");
+        }
+        Ok(ok(&result))
+    }
+
+    /// Every item and design layer in the project but these.
+    fn mcp_everything_but(&self, items: &[crate::model::ItemRef], layers: &[crate::model::LayerId]) -> (Vec<crate::model::ItemRef>, Vec<crate::model::LayerId>) {
+        use crate::model::ItemRef;
+        let others = self
+            .triangulations
+            .iter()
+            .map(|item| ItemRef::Triangulation(item.id))
+            .chain(self.block_models.iter().map(|item| ItemRef::BlockModel(item.id)))
+            .chain(self.drill_holes.iter().map(|item| ItemRef::DrillHole(item.id)))
+            .chain(self.point_clouds.iter().map(|item| ItemRef::PointCloud(item.id)))
+            .chain(self.raster_textures.iter().map(|item| ItemRef::Raster(item.id)))
+            .filter(|item| !items.contains(item))
+            .collect();
+        let other_layers = self
+            .workspace
+            .active_document()
+            .map(|document| document.layers().iter().map(|layer| layer.id).filter(|layer| !layers.contains(layer)).collect())
+            .unwrap_or_default();
+        (others, other_layers)
     }
 
     /// Where the view `arguments` describe looks from, as render_view reads
@@ -458,6 +573,24 @@ impl App<'_> {
         }
         if !arguments["select"].is_null() {
             done.insert("selected".to_owned(), self.mcp_window_select(&arguments["select"])?);
+        }
+        if arguments["azimuth"].is_number() || arguments["elevation"].is_number() {
+            if arguments["view"].is_string() {
+                return Err("Give view or azimuth and elevation, not both.".to_owned());
+            }
+            let (forward, up) = view_direction(None, arguments)?;
+            match self.graphics.as_mut() {
+                Some(graphics) if !self.editor.slice_mode_enabled => graphics.snap_view_basis(forward, up),
+                Some(_) => return Err("The window is in section view: leave_section first to turn it.".to_owned()),
+                None => return Err("The viewport is not ready yet.".to_owned()),
+            }
+            let (azimuth, elevation) = angles(arguments);
+            done.insert("view".to_owned(), json!({ "azimuth": azimuth, "elevation": elevation }));
+            if arguments["frame"].is_null() {
+                // Turned about the point it looked at, the scene may sit off
+                // to one side: frame what is shown, as a turn usually wants.
+                done.insert("framed".to_owned(), self.mcp_window_frame(&json!([]))?);
+            }
         }
         if let Some(name) = arguments["view"].as_str() {
             let view = match name {

@@ -5997,6 +5997,12 @@ pub(crate) enum UiCommand {
     ToggleEntityLocked(SceneEntityId),
     /// Show or hide every loaded item in one explorer section.
     SetSectionVisible(ExplorerSection, bool),
+    /// Show or hide everything filed in one explorer folder (collection).
+    SetFolderVisible {
+        section: SectionKind,
+        folder: FolderId,
+        visible: bool,
+    },
     /// Lock or unlock every loaded item in one explorer section.
     SetSectionLocked(ExplorerSection, bool),
     SelectAllObjectsInLayer(LayerId),
@@ -6980,6 +6986,10 @@ impl UiCommand {
             Self::SetSectionVisible(section, visible) => report(
                 if *visible { tr!("common-reveal-all") } else { tr!("common-hide-all") },
                 tr!("state-section-name", section = section.label().to_string()),
+            ),
+            Self::SetFolderVisible { section, visible, .. } => report(
+                if *visible { tr!("common-reveal-all") } else { tr!("common-hide-all") },
+                ExplorerSection::from_kind(*section).label().to_string(),
             ),
             Self::SetSectionLocked(section, locked) => report(
                 if *locked { tr!("common-lock-all") } else { tr!("common-unlock-all") },

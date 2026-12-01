@@ -472,6 +472,11 @@ impl Default for ElementCost {
     }
 }
 
+/// A new method's maximum grade: above any grade in any unit (100 % and a
+/// million ppm are the most there can be), so it takes everything above its
+/// minimum until the user narrows it.
+pub(crate) const DEFAULT_MAX_GRADE: f64 = 1_000_000.0;
+
 /// A way of processing ore, with the rock it takes, the grades it takes it
 /// between and what it costs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -496,7 +501,10 @@ impl Default for ProcessingMethod {
             name: String::new(),
             rocktype: String::new(),
             min_grade: FieldValue::new(0.0),
-            max_grade: FieldValue::new(0.0),
+            // Every grade a block can hold: a method takes whatever is above
+            // its minimum until a maximum is chosen. A maximum of 0 left no
+            // grade between the two, so a new scenario could never run.
+            max_grade: FieldValue::new(DEFAULT_MAX_GRADE),
             threshold: FieldValue::new(0.0),
             processing_cost: FieldValue::new(0.0),
             elements: Vec::new(),
