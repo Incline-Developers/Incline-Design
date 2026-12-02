@@ -3,7 +3,7 @@
 use crate::{
     app::{App, jobs::JobKey},
     i18n::tr,
-    model::{Command, ItemRef, OpenItem, project::ProjectItemState},
+    model::{Command, ItemRef, MemberTarget, OpenItem, project::ProjectItemState},
     userspace_error,
 };
 
@@ -124,6 +124,13 @@ impl<'a> App<'a> {
     }
 
     pub(crate) fn set_item_loaded(&mut self, item: ItemRef, loaded: bool) {
+        self.set_item_loaded_as(item, loaded, loaded);
+    }
+
+    /// [`Self::set_item_loaded`], saying whether this is a show that drops the
+    /// item's collection's remembered set: a failed unload putting the item
+    /// back is not.
+    fn set_item_loaded_as(&mut self, item: ItemRef, loaded: bool, shown: bool) {
         if !loaded {
             self.cancel_jobs(|key| matches!(key, JobKey::Residency { item: pending, restoring: true, .. } if *pending == item));
         } else if self.item_load_pending(item) {
@@ -131,9 +138,15 @@ impl<'a> App<'a> {
         }
         // Loading always brings an item in visible, whatever its eye said
         // before it was unloaded.
-        if let Some(style) = self.item_style(item) {
-            let style = if loaded { style.with_loaded(true).with_hidden(false) } else { style.with_loaded(false) };
-            self.set_item_style(item, style);
+        let change = self.item_style_command(item, |style| if loaded { style.with_loaded(true).with_hidden(false) } else { style.with_loaded(false) });
+        // Shown, the item drops its collection's remembered set in the same step.
+        let forget = if shown && change.is_some() {
+            self.forget_folder_commands(MemberTarget::Item(item))
+        } else {
+            Vec::new()
+        };
+        if let Some(command) = Command::step(change.into_iter().chain(forget).collect()) {
+            self.execute_edit(command);
         }
         if !loaded {
             self.scanned_model_kept_until = None;
@@ -158,7 +171,15 @@ impl<'a> App<'a> {
         if visible && !style.loaded() {
             self.set_item_loaded(item, true);
         } else if style.loaded() {
-            self.set_item_style(item, style.with_hidden(!visible));
+            let change = self.item_style_command(item, |style| style.with_hidden(!visible));
+            let forget = if visible && change.is_some() {
+                self.forget_folder_commands(MemberTarget::Item(item))
+            } else {
+                Vec::new()
+            };
+            if let Some(command) = Command::step(change.into_iter().chain(forget).collect()) {
+                self.execute_edit(command);
+            }
         }
     }
 
@@ -289,7 +310,7 @@ impl<'a> App<'a> {
                     Err(error) => {
                         // Data is still resident if writing failed; restore the
                         // loaded state so the row never claims memory was freed.
-                        app.set_item_loaded(item, true);
+                        app.set_item_loaded_as(item, true, false);
                         userspace_error!("{}: {error:#}", tr!("asset-unload-failed"));
                     }
                 },
@@ -480,11 +501,12 @@ impl<'a> App<'a> {
                 match result {
                     Ok(commands) => app.history.install_archived_commands(commands),
                     Err(error) => {
+                        // Put back, not shown: the collections keep their sets.
                         for layer in layers {
-                            app.load_layer(layer);
+                            app.set_layer_loaded_as(layer, true, false);
                         }
                         for item in items {
-                            app.set_item_loaded(item, true);
+                            app.set_item_loaded_as(item, true, false);
                         }
                         userspace_error!("{}: {error:#}", tr!("asset-unload-failed"));
                     }

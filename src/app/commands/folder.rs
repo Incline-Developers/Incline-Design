@@ -15,6 +15,18 @@ use crate::{
     userspace_log, userspace_warn,
 };
 
+/// One member of a collection, as [`App::collection_members`] reports it.
+pub(crate) struct CollectionMember {
+    pub(crate) target: MemberTarget,
+    pub(crate) section: SectionKind,
+    pub(crate) folder: FolderId,
+    pub(crate) loaded: bool,
+    /// Loaded and not hidden.
+    pub(crate) visible: bool,
+    /// Hidden by its collection's eye while it was showing.
+    pub(crate) flagged: bool,
+}
+
 impl<'a> App<'a> {
     pub(crate) fn create_folder(&mut self, section: SectionKind) -> Result<()> {
         let Some(project) = self.workspace.active_project_mut() else {
@@ -42,13 +54,16 @@ impl<'a> App<'a> {
         let layers = project.project.document.layers_in_folder(folder);
         let items = self.project_items_in_folder(folder);
         let name = folder_data.name.clone();
-        self.execute_edit(Command::DeleteFolder {
+        // The members leave the collection, so its remembered set goes too.
+        let mut commands = self.forget_collection_commands(section, folder);
+        commands.push(Command::DeleteFolder {
             section,
             folder: folder_data,
             index,
             layers,
             items,
         });
+        self.execute_edit(Command::Batch(commands));
         userspace_log!("{}", tr!("cmd-folder-deleted-collection-name", name = name.to_string()));
         Ok(())
     }
@@ -184,6 +199,123 @@ impl<'a> App<'a> {
         triangulations.chain(rasters).chain(point_clouds).chain(block_models).chain(drill_holes).collect()
     }
 
+    /// Every member of a collection, as its eye reads them: layers and the
+    /// project's own items sitting in a folder, never the rows shown from a
+    /// data reference.
+    pub(crate) fn collection_members(&self) -> Vec<CollectionMember> {
+        let mut members = Vec::new();
+        if let Some(document) = self.workspace.active_document() {
+            for layer in document.layers().iter().filter(|layer| layer.reference.is_none()) {
+                if let Some(folder) = layer.folder {
+                    members.push(CollectionMember {
+                        target: MemberTarget::Layer(layer.id),
+                        section: layer.section,
+                        folder,
+                        loaded: layer.loaded,
+                        visible: layer.loaded && !layer.hidden,
+                        flagged: layer.shown_with_folder,
+                    });
+                }
+            }
+        }
+        let triangulations = self.triangulations.iter().map(|item| (ItemRef::Triangulation(item.id), &item.state));
+        let rasters = self.raster_textures.iter().map(|item| (ItemRef::Raster(item.id), &item.state));
+        let point_clouds = self.point_clouds.iter().map(|item| (ItemRef::PointCloud(item.id), &item.state));
+        let block_models = self.block_models.iter().map(|item| (ItemRef::BlockModel(item.id), &item.state));
+        let drill_holes = self.drill_holes.iter().map(|item| (ItemRef::DrillHole(item.id), &item.state));
+        for (item, state) in triangulations.chain(rasters).chain(point_clouds).chain(block_models).chain(drill_holes) {
+            if let (Some(folder), None) = (state.folder, state.reference) {
+                members.push(CollectionMember {
+                    target: MemberTarget::Item(item),
+                    section: state.section,
+                    folder,
+                    loaded: state.loaded,
+                    visible: state.loaded && !state.hidden,
+                    flagged: state.shown_with_folder,
+                });
+            }
+        }
+        members
+    }
+
+    /// Clearing commands for the flag on each of `members` that carries one.
+    fn clear_flag_commands<'m>(members: impl Iterator<Item = &'m CollectionMember>) -> Vec<Command> {
+        members
+            .filter(|member| member.flagged)
+            .map(|member| Command::SetShownWithFolder {
+                member: member.target,
+                before: true,
+                after: false,
+            })
+            .collect()
+    }
+
+    /// Commands that drop the remembered set of the collection `member` sits
+    /// in, for a member being shown some other way than the collection's eye.
+    /// Empty when it has no collection or none of its members is flagged.
+    pub(crate) fn forget_folder_commands(&self, member: MemberTarget) -> Vec<Command> {
+        self.forget_folders_commands([member])
+    }
+
+    /// The same for several members shown at once, each collection's set
+    /// cleared once however many of its members are among them.
+    pub(crate) fn forget_folders_commands(&self, shown: impl IntoIterator<Item = MemberTarget>) -> Vec<Command> {
+        let members = self.collection_members();
+        let shown: std::collections::HashSet<_> = shown.into_iter().collect();
+        let homes: std::collections::HashSet<_> = members
+            .iter()
+            .filter(|member| shown.contains(&member.target))
+            .map(|member| (member.section, member.folder))
+            .collect();
+        Self::clear_flag_commands(members.iter().filter(|member| homes.contains(&(member.section, member.folder))))
+    }
+
+    /// The remembered-set edits that go with showing or hiding `items` and
+    /// `layers` together. Showing drops the set of every collection a shown
+    /// member sits in. Hiding every member of a collection, some of them
+    /// showing, remembers which were; a hide with nothing showing keeps the
+    /// set it has.
+    pub(crate) fn collection_set_commands(&self, items: &[ItemRef], layers: &[LayerId], visible: bool) -> Vec<Command> {
+        let rows: std::collections::HashSet<MemberTarget> = items
+            .iter()
+            .map(|item| MemberTarget::Item(*item))
+            .chain(layers.iter().map(|layer| MemberTarget::Layer(*layer)))
+            .collect();
+        if visible {
+            return self.forget_folders_commands(rows);
+        }
+        let members = self.collection_members();
+        // Per collection: whether every member is being hidden, and whether
+        // any of them shows now.
+        let mut homes = std::collections::HashMap::<(SectionKind, FolderId), (bool, bool)>::new();
+        for member in &members {
+            let home = homes.entry((member.section, member.folder)).or_insert((true, false));
+            home.0 &= rows.contains(&member.target);
+            home.1 |= member.visible;
+        }
+        members
+            .iter()
+            .filter(|member| homes.get(&(member.section, member.folder)) == Some(&(true, true)) && member.flagged != member.visible)
+            .map(|member| Command::SetShownWithFolder {
+                member: member.target,
+                before: member.flagged,
+                after: member.visible,
+            })
+            .collect()
+    }
+
+    /// Commands that drop one collection's remembered set, for the collection
+    /// being removed.
+    fn forget_collection_commands(&self, section: SectionKind, folder: FolderId) -> Vec<Command> {
+        Self::clear_flag_commands(self.collection_members().iter().filter(|member| member.section == section && member.folder == folder))
+    }
+
+    /// Commands that clear the flags of `leaving`, members leaving their
+    /// collection.
+    fn forget_member_flag_commands(&self, leaving: &[MemberTarget]) -> Vec<Command> {
+        Self::clear_flag_commands(self.collection_members().iter().filter(|candidate| leaving.contains(&candidate.target)))
+    }
+
     /// Rename an explorer folder through the undo history. Blank names and a
     /// collision with another folder in the same section are refused before
     /// the edit is recorded.
@@ -249,6 +381,7 @@ impl<'a> App<'a> {
         }
         let after = Placement::new(section, folder);
         let mut commands = Vec::new();
+        let mut leaving = Vec::new();
         for target in self.moved_with(member.target()) {
             if !section.admits(target.kind()) {
                 continue;
@@ -270,11 +403,15 @@ impl<'a> App<'a> {
                 MemberTarget::Layer(id) => Command::SetLayerPlacement { id, before, after },
                 MemberTarget::Item(item) => Command::SetItemPlacement { item, before, after },
             });
+            leaving.push(target);
         }
         let folder_name = folder.and_then(|id| project.project.folders.name(section, id)).map(ToOwned::to_owned);
         let section_name = ExplorerSection::from_kind(section).label();
         let moved = commands.len();
-        match moved {
+        // Members that leave their collection take their flags with them, in
+        // the same undo step as the move.
+        commands.extend(self.forget_member_flag_commands(&leaving));
+        match commands.len() {
             0 => return,
             1 => self.execute_edit(commands.remove(0)),
             _ => self.execute_edit(Command::Batch(commands)),
