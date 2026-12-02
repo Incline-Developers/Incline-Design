@@ -3,25 +3,23 @@
 //! cleaned. Raw instrument formats are not read here or anywhere, and no
 //! unit is converted: depth is metres, gamma API and density g/cc.
 //!
-//! A file runs to gigabytes, so it is never held. Linking reads it through
-//! once, a row at a time, for where each hole's rows are ([`index_file`]);
-//! showing a hole reads those rows alone ([`read_hole`]). A file not
-//! grouped by hole, one sorted by depth say, is refused as it is linked:
-//! its index would outgrow what a project can save and reopen. A hole that
-//! comes back later, for a repeat pass, keeps what it holds: the later rows
-//! add only depths it has no reading at, joined in batches.
+//! Reading reads the files through once, a row at a time, and keeps every
+//! reading ([`read_files`]): the readings are held with the dataset and
+//! saved with the project, so nothing is read from a file again. A hole
+//! that comes back later in a file, for a repeat pass, keeps what it holds:
+//! the later rows add only depths it has no reading at, joined in batches.
+//! The same goes for a later file's rows for a hole an earlier file read.
 
 use std::{
     borrow::Cow,
     collections::{BTreeSet, HashMap, HashSet},
     io::BufRead,
     ops::Range,
-    path::PathBuf,
 };
 
 // Not on the web, where rayon's pool is the job queue: a thread waiting on
-// its share of a parallel loop may take up a queued job instead, and an
-// index pass there blocks for minutes on the page feeding it.
+// its share of a parallel loop may take up a queued job instead, and a
+// pass there blocks for minutes on the page feeding it.
 #[cfg(not(target_arch = "wasm32"))]
 use rayon::prelude::*;
 
@@ -29,7 +27,7 @@ use crate::{
     i18n::tr,
     model::{
         formats::csv_drill_hole::{self, CsvDrillColumnRole, CsvDrillError, CsvDrillFileRole, SKIP_REPORT_LIMIT},
-        geophysics::{ColumnRole, ColumnSet, FileIdentity, GeophysicsLink, HoleLogs, HoleRuns, LinkedColumn, LinkedFile, LogKind, LogTrace, TraceError, same_curve},
+        geophysics::{Geophysics, HoleLogs, LogKind, LogTrace, TraceError, same_curve},
     },
     userspace_log, userspace_warn,
 };
@@ -50,23 +48,11 @@ const REJOIN_BATCH_ROWS: usize = 4096;
 /// Most bytes of rows waiting to be joined before they are joined early.
 const WAITING_BYTES_LIMIT: usize = 64 * 1024 * 1024;
 
-/// Rows between asking whether the index pass was cancelled.
+/// Rows between asking whether the read was cancelled.
 const CANCEL_CHECK_ROWS: usize = 4096;
 
 /// Bytes read between progress reports.
 const PROGRESS_STRIDE: u64 = 4 * 1024 * 1024;
-
-/// Runs past each hole's first that any file may have, however few its
-/// holes.
-const SPLIT_RUN_FLOOR: usize = 1024;
-
-/// Runs past its first that each hole adds to what a file may have.
-const SPLIT_RUNS_PER_HOLE: usize = 4;
-
-/// Most runs past each hole's first a file may have. The index is saved
-/// with the project, which does not reopen past 1 GiB of index; this many
-/// runs are a few MiB of it.
-const MAX_SPLIT_RUNS: usize = 50_000;
 
 /// Two readings this close are one depth.
 pub(super) const SAME_DEPTH: f64 = 1.0e-6;
@@ -98,14 +84,8 @@ pub(crate) fn curve_kind(role: &CsvDrillColumnRole) -> Option<LogKind> {
     }
 }
 
-/// A linked file's index, and what reading it through found.
-pub(crate) struct IndexedFile {
-    pub(crate) file: LinkedFile,
-    pub(crate) report: IndexReport,
-}
-
-/// What an index pass counted, for the console once the file is linked.
-pub(crate) struct IndexReport {
+/// What a read counted, for the console once the file is read.
+pub(crate) struct ReadReport {
     rows: usize,
     skipped: usize,
     orphan_rows: usize,
@@ -114,24 +94,21 @@ pub(crate) struct IndexReport {
     split: Vec<String>,
     /// Density curves left out, and where most of their readings lay.
     left_out: Vec<(String, String)>,
+    /// Holes with readings, and the headers of the curves kept.
+    holes: usize,
+    curves: Vec<String>,
 }
 
-impl IndexReport {
-    /// Say what `file` links, and what was set aside.
-    pub(crate) fn log(&self, file: &LinkedFile) {
-        let curves = file
-            .columns
-            .iter()
-            .filter(|column| matches!(column.role, ColumnRole::Curve { .. }))
-            .map(|column| column.header.as_str())
-            .collect::<Vec<_>>();
+impl ReadReport {
+    /// Say what the file `file` supplied, and what was set aside.
+    pub(crate) fn log(&self, file: &str) {
         userspace_log!(
             "{}",
             tr!(
-                "csv-geophysics-linked-downhole-geophysics-from-file",
-                file = file.identity.name.clone().to_string(),
-                holes = file.holes.len().to_string(),
-                curves = curves.join(", ").to_string(),
+                "csv-geophysics-read-downhole-geophysics-from-file",
+                file = file.to_owned().to_string(),
+                holes = self.holes.to_string(),
+                curves = self.curves.join(", ").to_string(),
                 rows = self.rows.to_string(),
                 skipped = self.skipped.to_string()
             )
@@ -163,7 +140,7 @@ impl IndexReport {
                 tr!(
                     "csv-geophysics-curve-file-was-left-out",
                     curve = curve.clone().to_string(),
-                    file = file.identity.name.clone().to_string(),
+                    file = file.to_owned().to_string(),
                     side = side.clone().to_string()
                 )
             );
@@ -171,14 +148,12 @@ impl IndexReport {
     }
 }
 
-/// Where an index pass takes the file's column roles from.
+/// Where a read takes the file's column roles from.
 #[derive(Clone, Copy)]
 pub(crate) enum ColumnSource<'a> {
     /// As an import mapped them.
     Mapped(&'a [CsvDrillColumnRole]),
-    /// As an earlier index of the file found them, while its header is the
-    /// same; guessed from the header when it is not.
-    Previous(&'a [LinkedColumn]),
+    /// Guessed from the header.
     Guessed,
 }
 
@@ -186,126 +161,167 @@ impl ColumnSource<'_> {
     fn roles(self, headers: &[String]) -> Vec<CsvDrillColumnRole> {
         match self {
             ColumnSource::Mapped(roles) => roles.to_vec(),
-            ColumnSource::Previous(columns) if columns.iter().map(|column| &column.header).eq(headers) => columns
-                .iter()
-                .map(|column| match column.role {
-                    ColumnRole::Dhid => CsvDrillColumnRole::Dhid,
-                    ColumnRole::Depth => CsvDrillColumnRole::Depth,
-                    ColumnRole::Curve { kind: Some(kind) } | ColumnRole::LeftOut { kind } => kind_role(kind),
-                    ColumnRole::Curve { kind: None } | ColumnRole::Skipped => CsvDrillColumnRole::Ignore,
-                })
-                .collect(),
-            ColumnSource::Previous(_) | ColumnSource::Guessed => csv_drill_hole::default_columns(CsvDrillFileRole::Geophysics, headers),
+            ColumnSource::Guessed => csv_drill_hole::default_columns(CsvDrillFileRole::Geophysics, headers),
         }
     }
 }
 
-fn kind_role(kind: LogKind) -> CsvDrillColumnRole {
-    match kind {
-        LogKind::Gamma => CsvDrillColumnRole::Gamma,
-        LogKind::LongDensity => CsvDrillColumnRole::LongDensity,
-        LogKind::ShortDensity => CsvDrillColumnRole::ShortDensity,
-    }
+/// One file to read: its name for messages, where its roles come from and
+/// where its rows are read.
+pub(crate) struct GeophysicsFile<'a, R> {
+    pub(crate) name: String,
+    pub(crate) columns: ColumnSource<'a>,
+    pub(crate) input: R,
 }
 
-/// The run of rows being indexed: consecutive rows for one hole.
-struct RunScan {
-    dhid: String,
-    /// A hole the dataset does not define: its rows are counted, not
-    /// indexed.
-    orphan: bool,
-    bytes: [u64; 2],
-    depths: [f64; 2],
-    /// Columns with a reading in the run, as a read takes a cell.
-    curves: ColumnSet,
-    /// Depths each drawn curve has readings at, by [`LogKind::index`].
-    drawn: [[f64; 2]; 3],
+/// What reading one file gave.
+struct ReadFile {
+    /// Each hole's curves that were kept, in the file's column order.
+    holes: Vec<(String, Vec<Curve>)>,
+    /// The kept curves the log does not draw itself, as the file spells them.
+    curve_names: Vec<String>,
+    report: ReadReport,
 }
 
-/// No depths yet.
-const NO_DEPTHS: [f64; 2] = [f64::INFINITY, f64::NEG_INFINITY];
-
-fn widen([top, bottom]: [f64; 2], [from, to]: [f64; 2]) -> [f64; 2] {
-    [top.min(from), bottom.max(to)]
-}
-
-impl RunScan {
-    /// Store the run under `holes`, unless it is an orphan's. Returns
-    /// whether a known hole's run was stored.
-    fn close(self, holes: &mut HashMap<String, (HoleRuns, [[f64; 2]; 3])>) -> bool {
-        if self.orphan {
-            return false;
+/// Read each file through once, in order, and join them hole by hole: a
+/// later file adds only depths an earlier one has no reading at. A file that
+/// cannot be read is left out with a warning and the rest are kept; with a
+/// single file, or when every file fails, its error is returned. `progress`
+/// is told the bytes read over all the files so far.
+pub(crate) fn read_files<'a, R: BufRead>(
+    files: impl IntoIterator<Item = GeophysicsFile<'a, R>>,
+    known: &HashSet<String>,
+    cancelled: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(u64),
+) -> Result<Geophysics, CsvDrillError> {
+    let files = files.into_iter().collect::<Vec<_>>();
+    let several = files.len() > 1;
+    let mut holes: HashMap<String, Vec<Curve>> = HashMap::new();
+    let mut curve_names: Vec<String> = Vec::new();
+    let (mut read_any, mut last_error) = (false, None);
+    let mut base = 0u64;
+    for file in files {
+        if cancelled() {
+            return Err(CsvDrillError::Cancelled);
         }
-        let (hole, drawn) = holes.entry(self.dhid).or_insert_with_key(|dhid| {
-            let hole = HoleRuns {
-                dhid: dhid.clone(),
-                runs: Vec::new(),
-                depths: NO_DEPTHS,
-                curves: ColumnSet::default(),
-            };
-            (hole, [NO_DEPTHS; 3])
+        let mut seen = 0u64;
+        let outcome = read_file(&file.name, file.columns, known, file.input, cancelled, &mut |bytes| {
+            seen = bytes;
+            progress(base + bytes);
         });
-        hole.runs.push(self.bytes);
-        hole.depths = widen(hole.depths, self.depths);
-        hole.curves.union(&self.curves);
-        for (held, run) in drawn.iter_mut().zip(self.drawn) {
-            *held = widen(*held, run);
+        base += seen;
+        match outcome {
+            Ok(read) => {
+                read.report.log(&file.name);
+                for name in read.curve_names {
+                    if !curve_names.iter().any(|held| same_curve(held, &name)) {
+                        curve_names.push(name);
+                    }
+                }
+                for (dhid, curves) in read.holes {
+                    let held = holes.entry(dhid).or_default();
+                    for curve in curves {
+                        join_curve(held, curve);
+                    }
+                }
+                read_any = true;
+            }
+            Err(CsvDrillError::Cancelled) => return Err(CsvDrillError::Cancelled),
+            Err(error) if !several => return Err(error),
+            Err(error) => {
+                userspace_warn!("{}", tr!("common-file-was-left-out-downhole", file = file.name.clone(), error = error.to_string()));
+                last_error = Some(error);
+            }
         }
-        true
+    }
+    if !read_any && let Some(error) = last_error {
+        return Err(error);
+    }
+    let holes = holes.into_iter().map(|(dhid, mut curves)| {
+        report_notes(&dhid, &mut curves);
+        let traces = curves
+            .into_iter()
+            .filter_map(|curve| match curve.key {
+                CurveKey::Header(key) => curve.built.map(|trace| trace.with_key(key)),
+                CurveKey::Kind(_) => curve.built,
+            })
+            .collect();
+        (dhid, HoleLogs::new(traces))
+    });
+    Geophysics::new(holes, curve_names).map_err(|error| CsvDrillError::Invalid(error.to_string()))
+}
+
+/// Add a curve read from a later file to the hole's curves: the first file
+/// to read it is kept, the later one adds only depths with no reading.
+fn join_curve(held: &mut Vec<Curve>, incoming: Curve) {
+    let Some(curve) = held.iter_mut().find(|curve| curve.key == incoming.key) else {
+        held.push(incoming);
+        return;
+    };
+    let Some(trace) = incoming.built else { return };
+    if curve.built.is_none() {
+        curve.built = Some(trace);
+        return;
+    }
+    let (depths, values): (Vec<f64>, Vec<f64>) = trace
+        .samples(trace.start_depth(), trace.end_depth())
+        .filter_map(|(depth, value)| value.map(|value| (depth, f64::from(value))))
+        .unzip();
+    curve.label = incoming.label;
+    curve.settle(&depths, &values, &[depths.len()]);
+}
+
+/// Say why runs of a hole's curves were not kept, then forget the notes.
+fn report_notes(dhid: &str, curves: &mut [Curve]) {
+    for (label, error) in curves.iter().flat_map(|curve| curve.notes.iter()).take(SKIP_REPORT_LIMIT) {
+        userspace_warn!(
+            "{}",
+            tr!(
+                "csv-geophysics-run-hole-curve-was-not",
+                hole = dhid.to_owned().to_string(),
+                curve = label.clone().to_string(),
+                reason = trace_error(error).to_string()
+            )
+        );
+    }
+    curves.iter_mut().for_each(|curve| curve.notes.clear());
+}
+
+/// A column that may be a curve: not the hole id or the depth.
+struct Candidate {
+    kind: Option<LogKind>,
+    header: String,
+}
+
+/// The run of rows being read: consecutive rows for one hole.
+struct Run {
+    dhid: String,
+    /// A hole the dataset does not define: its rows are counted, not kept.
+    orphan: bool,
+}
+
+/// Hand a run's samples to its hole's reader.
+fn end_run(ended: Run, samples: &mut Samples, readers: &mut HashMap<String, HoleReader>, candidates: &[Candidate]) {
+    if !ended.orphan {
+        readers.entry(ended.dhid).or_insert_with(|| HoleReader::new(candidates)).end_run(samples);
     }
 }
 
-/// Close `ended`'s run, then refuse the file `name` once its holes have
-/// more runs past their first than it may: a file grouped by hole never
-/// does, one sorted by depth soon does, long before it is read through.
-fn close_run(ended: RunScan, holes: &mut HashMap<String, (HoleRuns, [[f64; 2]; 3])>, known_runs: &mut usize, name: &str) -> Result<(), CsvDrillError> {
-    if !ended.close(holes) {
-        return Ok(());
-    }
-    *known_runs += 1;
-    let seen = holes.len();
-    let split = *known_runs - seen;
-    let allowed = (SPLIT_RUN_FLOOR + SPLIT_RUNS_PER_HOLE * seen).min(MAX_SPLIT_RUNS);
-    if split > allowed {
-        return Err(CsvDrillError::Invalid(tr!("csv-geophysics-file-not-grouped-hole-its", file = name.to_owned().to_string())));
-    }
-    Ok(())
-}
-
-/// Read buffer for a file indexed from disk.
-#[cfg(not(target_arch = "wasm32"))]
-const INDEX_BUFFER_BYTES: usize = 1024 * 1024;
-
-/// Open the file at `path` for [`index_file`]: its identity, then a reader.
-/// A path that is not UTF-8 is refused, since the link that saves it is
-/// text.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn open_for_index(path: &std::path::Path) -> Result<(FileIdentity, std::io::BufReader<std::fs::File>), CsvDrillError> {
-    if path.to_str().is_none() {
-        return Err(CsvDrillError::Invalid(tr!("csv-geophysics-file-s-path-not-valid")));
-    }
-    let identity = FileIdentity::of_path(path)?;
-    Ok((identity, std::io::BufReader::with_capacity(INDEX_BUFFER_BYTES, std::fs::File::open(path)?)))
-}
-
-/// Read a geophysics file through, never holding it, for where the rows of
-/// each `known` hole are. A column not the hole id, the depth or a drawn
-/// curve is a curve if most of its cells are numbers. A file most of whose
-/// rows cannot be read is refused, as is a density curve whose unit looks
-/// wrong.
-pub(crate) fn index_file(
-    path: PathBuf,
-    identity: FileIdentity,
+/// Read a geophysics file through for the readings of each `known` hole. A
+/// column not the hole id, the depth or a drawn curve is a curve if most of
+/// its cells are numbers. A file most of whose rows cannot be read is
+/// refused, as is a density curve whose unit looks wrong.
+fn read_file(
+    name: &str,
     columns: ColumnSource<'_>,
     known: &HashSet<String>,
     input: impl BufRead,
     cancelled: &dyn Fn() -> bool,
     progress: &mut dyn FnMut(u64),
-) -> Result<IndexedFile, CsvDrillError> {
-    let name = identity.name.clone();
+) -> Result<ReadFile, CsvDrillError> {
     let mut records = Records::new(input)?;
     if !records.next()? {
-        return Err(CsvDrillError::Invalid(tr!("csv-geophysics-file-empty", file = name.clone().to_string())));
+        return Err(CsvDrillError::Invalid(tr!("csv-geophysics-file-empty", file = name.to_owned().to_string())));
     }
     let headers = (0..records.len()).map(|index| cell_text(records.cell(index)).trim().to_owned()).collect::<Vec<_>>();
     let roles = columns.roles(&headers);
@@ -313,31 +329,38 @@ pub(crate) fn index_file(
     if roles.len() != width {
         return Err(CsvDrillError::Invalid(tr!(
             "csv-geophysics-file-mapping-has-mapped-columns",
-            file = name.clone().to_string(),
+            file = name.to_owned().to_string(),
             mapped = roles.len().to_string(),
             found = width.to_string()
         )));
     }
     let column = |role: CsvDrillColumnRole| roles.iter().position(|mapped| *mapped == role);
     let (Some(dhid_column), Some(depth_column)) = (column(CsvDrillColumnRole::Dhid), column(CsvDrillColumnRole::Depth)) else {
-        return Err(CsvDrillError::Invalid(tr!("csv-geophysics-file-requires-one-dhid-one", file = name.clone().to_string())));
+        return Err(CsvDrillError::Invalid(tr!("csv-geophysics-file-requires-one-dhid-one", file = name.to_owned().to_string())));
     };
     let kinds = roles.iter().map(curve_kind).collect::<Vec<_>>();
+    // Every other column is read until the file's end says which are curves.
+    let columns = (0..width).filter(|index| *index != dhid_column && *index != depth_column).collect::<Vec<_>>();
+    let candidates = columns
+        .iter()
+        .map(|&index| Candidate {
+            kind: kinds[index],
+            header: headers[index].clone(),
+        })
+        .collect::<Vec<_>>();
     let (mut numbers, mut texts) = (vec![0usize; width], vec![0usize; width]);
     // Density readings below, within and above the plausible g/cc range.
     let mut votes = [[0usize; 3]; 3];
-    let mut holes = HashMap::new();
-    let mut known_runs = 0usize;
-    let mut run: Option<RunScan> = None;
+    let mut readers: HashMap<String, HoleReader> = HashMap::new();
+    let mut samples = Samples::new(candidates.len());
+    let mut run: Option<Run> = None;
     let (mut rows, mut skipped, mut orphan_rows) = (0usize, 0usize, 0usize);
     let mut orphans = HashSet::new();
     let mut last_progress = 0u64;
-    let mut start = records.bytes_read();
     while records.next()? {
-        let row = [start, records.bytes_read()];
-        start = row[1];
-        if row[1] >= last_progress + PROGRESS_STRIDE {
-            last_progress = row[1];
+        let bytes = records.bytes_read();
+        if bytes >= last_progress + PROGRESS_STRIDE {
+            last_progress = bytes;
             progress(last_progress);
         }
         if records.is_blank() {
@@ -347,7 +370,7 @@ pub(crate) fn index_file(
         if rows.is_multiple_of(CANCEL_CHECK_ROWS) && cancelled() {
             return Err(CsvDrillError::Cancelled);
         }
-        let (dhid, depth) = match gate(&records, &name, width, dhid_column, depth_column) {
+        let (dhid, depth) = match gate(&records, name, width, dhid_column, depth_column) {
             Ok(gate) => gate,
             Err(reason) => {
                 skipped += 1;
@@ -359,157 +382,147 @@ pub(crate) fn index_file(
         };
         if run.as_ref().is_none_or(|run| run.dhid != dhid) {
             if let Some(ended) = run.take() {
-                close_run(ended, &mut holes, &mut known_runs, &name)?;
+                end_run(ended, &mut samples, &mut readers, &candidates);
             }
             let orphan = !known.contains(dhid.as_ref());
             if orphan && !orphans.contains(dhid.as_ref()) {
                 orphans.insert(dhid.clone().into_owned());
             }
-            run = Some(RunScan {
-                dhid: dhid.into_owned(),
-                orphan,
-                bytes: row,
-                depths: [depth, depth],
-                curves: ColumnSet::default(),
-                drawn: [NO_DEPTHS; 3],
-            });
+            run = Some(Run { dhid: dhid.into_owned(), orphan });
         }
-        let Some(run) = run.as_mut() else { continue };
-        run.bytes[1] = row[1];
-        run.depths = [run.depths[0].min(depth), run.depths[1].max(depth)];
-        if run.orphan {
+        if run.as_ref().is_some_and(|run| run.orphan) {
             orphan_rows += 1;
             continue;
         }
-        for (index, kind) in kinds.iter().enumerate() {
-            if index == dhid_column || index == depth_column {
-                continue;
-            }
+        samples.depths.push(depth);
+        for (slot, &index) in columns.iter().enumerate() {
             let cell = records.cell(index);
-            let Some(kind) = *kind else {
-                if !run.curves.contains(index) && could_be_number(cell) && reading(None, cell).is_finite() {
-                    run.curves.insert(index);
+            let value = match kinds[index] {
+                Some(kind) => {
+                    let value = cell_number(cell);
+                    // A negative is no reading and no vote.
+                    if kind != LogKind::Gamma
+                        && let Some(value) = value.filter(|value| *value >= 0.0)
+                    {
+                        votes[kind.index()][density_side(value)] += 1;
+                    }
+                    value.filter(|value| is_reading(Some(kind), *value)).unwrap_or(f64::NAN)
                 }
-                if looks_numeric(cell) {
-                    numbers[index] += 1;
-                } else if !cell.trim_ascii().is_empty() {
-                    texts[index] += 1;
+                None => {
+                    if looks_numeric(cell) {
+                        numbers[index] += 1;
+                    } else if !cell.trim_ascii().is_empty() {
+                        texts[index] += 1;
+                    }
+                    if could_be_number(cell) { reading(None, cell) } else { f64::NAN }
                 }
-                continue;
             };
-            // Every row, for the depths the curve has readings at.
-            let value = cell_number(cell);
-            // As a read takes it: a negative is no reading and no vote.
-            if kind != LogKind::Gamma
-                && let Some(value) = value.filter(|value| *value >= 0.0)
-            {
-                votes[kind.index()][density_side(value)] += 1;
-            }
-            if value.is_some_and(|value| is_reading(Some(kind), value)) {
-                run.curves.insert(index);
-                run.drawn[kind.index()] = widen(run.drawn[kind.index()], [depth, depth]);
-            }
+            samples.values[slot].push(value);
         }
     }
     if let Some(ended) = run.take() {
-        close_run(ended, &mut holes, &mut known_runs, &name)?;
+        end_run(ended, &mut samples, &mut readers, &candidates);
     }
     progress(records.bytes_read());
 
     if skipped > SKIP_REPORT_LIMIT {
         userspace_warn!(
             "{}",
-            tr!("csv-geophysics-count-rows-were-skipped-total", count = skipped.to_string(), file = name.clone().to_string())
+            tr!(
+                "csv-geophysics-count-rows-were-skipped-total",
+                count = skipped.to_string(),
+                file = name.to_owned().to_string()
+            )
         );
     }
     // Most of a file failing is a mapping mistake, not dirty data.
     if rows > 0 && skipped * 2 > rows {
         return Err(CsvDrillError::Invalid(tr!(
             "csv-geophysics-rows-skipped",
-            file = name.to_string(),
+            file = name.to_owned().to_string(),
             skipped = skipped.to_string(),
             rows = rows.to_string()
         )));
     }
+    // Which candidates are curves; a left-out density curve counts as one
+    // for the file having a curve, but its readings are dropped.
     let mut left_out = Vec::new();
-    let columns = headers
-        .into_iter()
-        .enumerate()
-        .map(|(index, header)| {
-            let role = match kinds[index] {
-                _ if index == dhid_column => ColumnRole::Dhid,
-                _ if index == depth_column => ColumnRole::Depth,
-                Some(kind) => match unit_side(votes[kind.index()]) {
-                    Some(side) => {
-                        left_out.push((header.clone(), side));
-                        ColumnRole::LeftOut { kind }
-                    }
-                    None => ColumnRole::Curve { kind: Some(kind) },
-                },
-                None if numbers[index] > texts[index] => ColumnRole::Curve { kind: None },
-                None => ColumnRole::Skipped,
-            };
-            LinkedColumn { header, role }
-        })
-        .collect::<Vec<_>>();
-    if !columns.iter().any(|column| matches!(column.role, ColumnRole::Curve { .. } | ColumnRole::LeftOut { .. })) {
-        return Err(CsvDrillError::Invalid(tr!("csv-geophysics-file-has-no-curve-no", file = name.to_string())));
+    let mut kept = vec![false; columns.len()];
+    let mut any_curve = false;
+    for (slot, &index) in columns.iter().enumerate() {
+        match kinds[index] {
+            Some(kind) => {
+                any_curve = true;
+                match unit_side(votes[kind.index()]) {
+                    Some(side) => left_out.push((headers[index].clone(), side)),
+                    None => kept[slot] = true,
+                }
+            }
+            None if numbers[index] > texts[index] => {
+                any_curve = true;
+                kept[slot] = true;
+            }
+            None => {}
+        }
+    }
+    if !any_curve {
+        return Err(CsvDrillError::Invalid(tr!("csv-geophysics-file-has-no-curve-no", file = name.to_owned().to_string())));
     }
     // Two kindless columns that fold to one key would read as one curve.
-    let kindless = columns.iter().filter(|column| column.role == ColumnRole::Curve { kind: None }).collect::<Vec<_>>();
+    let kindless = candidates
+        .iter()
+        .zip(&kept)
+        .filter(|(candidate, kept)| **kept && candidate.kind.is_none())
+        .map(|(candidate, _)| candidate.header.as_str())
+        .collect::<Vec<_>>();
     for (at, first) in kindless.iter().enumerate() {
-        if let Some(second) = kindless[at + 1..].iter().find(|second| same_curve(&first.header, &second.header)) {
+        if let Some(second) = kindless[at + 1..].iter().find(|second| same_curve(first, second)) {
             return Err(CsvDrillError::Invalid(tr!(
                 "csv-geophysics-file-has-two-curves-one-name",
-                file = name.to_string(),
-                first = first.header.clone().to_string(),
-                second = second.header.clone().to_string()
+                file = name.to_owned().to_string(),
+                first = first.to_string(),
+                second = second.to_string()
             )));
         }
     }
-    if holes.is_empty() {
-        return Err(CsvDrillError::Invalid(tr!("csv-geophysics-file-has-no-rows-known-holes", file = name.to_string())));
+    if readers.is_empty() {
+        return Err(CsvDrillError::Invalid(tr!(
+            "csv-geophysics-file-has-no-rows-known-holes",
+            file = name.to_owned().to_string()
+        )));
     }
-    let mut curves = ColumnSet::default();
-    for (index, column) in columns.iter().enumerate() {
-        if matches!(column.role, ColumnRole::Curve { .. }) {
-            curves.insert(index);
-        }
-    }
-    let kept = columns
+    let curves = candidates
         .iter()
-        .filter_map(|column| match column.role {
-            ColumnRole::Curve { kind: Some(kind) } => Some(kind.index()),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    let mut holes = holes
-        .into_values()
-        .map(|(mut hole, drawn)| {
-            // Only what a read takes: text and left-out columns go.
-            hole.curves.intersect(&curves);
-            let read = kept.iter().map(|&kind| drawn[kind]).fold(NO_DEPTHS, widen);
-            if read[0] <= read[1] {
-                hole.depths = read;
-            }
-            hole
-        })
-        .collect::<Vec<_>>();
-    holes.sort_unstable_by(|a, b| a.dhid.cmp(&b.dhid));
-    let split = holes.iter().filter(|hole| hole.runs.len() > 1).map(|hole| hole.dhid.clone()).collect();
+        .zip(&kept)
+        .filter(|(_, kept)| **kept)
+        .map(|(candidate, _)| candidate.header.clone())
+        .collect();
+    let curve_names = kindless.iter().map(|header| header.to_string()).collect();
+    let mut split = Vec::new();
+    let mut holes = Vec::with_capacity(readers.len());
+    for (dhid, mut reader) in readers {
+        reader.join_pending();
+        if reader.runs > 1 {
+            split.push(dhid.clone());
+        }
+        let mut curves = reader.curves.into_iter().zip(&kept).filter(|(_, kept)| **kept).map(|(curve, _)| curve).collect::<Vec<_>>();
+        report_notes(&dhid, &mut curves);
+        holes.push((dhid, curves));
+    }
+    split.sort_unstable();
     let mut orphans = orphans.into_iter().collect::<Vec<_>>();
     orphans.sort_unstable();
-    Ok(IndexedFile {
-        file: LinkedFile { path, identity, columns, holes },
-        report: IndexReport {
-            rows,
-            skipped,
-            orphan_rows,
-            orphans,
-            split,
-            left_out,
-        },
-    })
+    let report = ReadReport {
+        rows,
+        skipped,
+        orphan_rows,
+        orphans,
+        split,
+        left_out,
+        holes: holes.len(),
+        curves,
+    };
+    Ok(ReadFile { holes, curve_names, report })
 }
 
 /// Which side of the plausible g/cc range a density reading lies.
@@ -566,10 +579,9 @@ fn is_reading(kind: Option<LogKind>, value: f64) -> bool {
     }
 }
 
-/// The samples of one run of rows, a column per curve.
+/// The samples of one run of rows, a column per candidate curve.
 struct Samples {
     depths: Vec<f64>,
-    /// Empty for a curve the file does not carry.
     values: Vec<Vec<f64>>,
 }
 
@@ -615,37 +627,12 @@ enum CurveKey {
     Header(String),
 }
 
-/// Build one hole's traces from the bytes of its runs, `runs` in the order
-/// [`GeophysicsLink::runs_of`] gives them. A row for another hole means the
-/// file is not the one indexed.
-pub(crate) fn read_hole(link: &GeophysicsLink, dhid: &str, runs: &[Vec<u8>]) -> Result<HoleLogs, CsvDrillError> {
-    let files = link.runs_of(dhid).map(|(file, _)| file).collect::<Vec<_>>();
-    if files.len() != runs.len() {
-        return Err(CsvDrillError::Invalid(tr!(
-            "csv-geophysics-run-count-mismatch",
-            read = runs.len().to_string(),
-            hole = dhid.to_owned().to_string(),
-            runs = files.len().to_string()
-        )));
-    }
-    let mut reader = HoleReader::new(dhid, link);
-    let mut at = 0;
-    for (index, file) in link.files.iter().enumerate() {
-        let count = files.iter().filter(|of| **of == index).count();
-        if count > 0 {
-            reader.read_file(file, &runs[at..at + count])?;
-            at += count;
-        }
-    }
-    Ok(reader.finish())
-}
-
-/// Reads one hole's runs into traces, file by file, merging each run as it
-/// ends.
-struct HoleReader<'a> {
-    dhid: &'a str,
+/// Reads one hole's runs of a file into traces, merging each run as it ends.
+/// It holds a curve per candidate column; the file's end says which to keep.
+struct HoleReader {
     curves: Vec<Curve>,
-    samples: Samples,
+    /// Runs the file had for the hole.
+    runs: usize,
     pending: Option<Waiting>,
 }
 
@@ -671,103 +658,48 @@ struct Curve {
     notes: Vec<(String, TraceError)>,
 }
 
-impl<'a> HoleReader<'a> {
-    fn new(dhid: &'a str, link: &GeophysicsLink) -> Self {
-        let mut curves: Vec<Curve> = Vec::new();
-        for column in link.files.iter().flat_map(|file| &file.columns) {
-            if let ColumnRole::Curve { kind } = column.role {
-                let key = curve_key(kind, &column.header);
-                if !curves.iter().any(|curve| curve.key == key) {
-                    curves.push(Curve {
-                        key,
-                        kind,
-                        label: String::new(),
-                        built: None,
-                        readings: Vec::new(),
-                        run_readings: Vec::new(),
-                        covered: BTreeSet::new(),
-                        joined: Vec::new(),
-                        notes: Vec::new(),
-                    });
-                }
-            }
-        }
-        let count = curves.len();
-        Self {
-            dhid,
-            curves,
-            samples: Samples::new(count),
-            pending: None,
-        }
+impl HoleReader {
+    fn new(candidates: &[Candidate]) -> Self {
+        let curves = candidates
+            .iter()
+            .map(|candidate| Curve {
+                key: curve_key(candidate.kind, &candidate.header),
+                kind: candidate.kind,
+                label: candidate.header.clone(),
+                built: None,
+                readings: Vec::new(),
+                run_readings: Vec::new(),
+                covered: BTreeSet::new(),
+                joined: Vec::new(),
+                notes: Vec::new(),
+            })
+            .collect();
+        Self { curves, runs: 0, pending: None }
     }
 
-    /// Read one file's runs of the hole. Its rows waiting are joined as it
-    /// ends: a run does not carry over into the next file, whose columns
-    /// differ.
-    fn read_file(&mut self, file: &LinkedFile, runs: &[Vec<u8>]) -> Result<(), CsvDrillError> {
-        let name = &file.identity.name;
-        let width = file.columns.len();
-        let column = |role: ColumnRole| file.columns.iter().position(|column| column.role == role);
-        let (Some(dhid_column), Some(depth_column)) = (column(ColumnRole::Dhid), column(ColumnRole::Depth)) else {
-            return Err(CsvDrillError::Invalid(tr!("csv-geophysics-file-requires-one-dhid-one", file = name.clone().to_string())));
-        };
-        let mut read = Vec::new();
-        self.curves.iter_mut().for_each(|curve| curve.label.clear());
-        for (index, linked) in file.columns.iter().enumerate() {
-            if let ColumnRole::Curve { kind } = linked.role
-                && let Some(at) = self.curves.iter().position(|curve| curve.key == curve_key(kind, &linked.header))
-            {
-                read.push((index, at, kind));
-                self.curves[at].label = linked.header.clone();
-            }
-        }
-        let format = RowFormat {
-            name,
-            width,
-            dhid_column,
-            depth_column,
-            read,
-            curves: self.curves.len(),
-        };
-        for bytes in runs {
-            let pieces = row_pieces(bytes);
-            #[cfg(not(target_arch = "wasm32"))]
-            let pieces = pieces.par_iter();
-            #[cfg(target_arch = "wasm32")]
-            let pieces = pieces.iter();
-            let pieces = pieces.map(|piece| format.parse(self.dhid, piece)).collect::<Result<Vec<_>, _>>()?;
-            for mut piece in pieces {
-                self.samples.append(&mut piece);
-            }
-            self.end_run();
-        }
-        self.join_pending();
-        Ok(())
-    }
-
-    /// Close the current run. The hole's first run of a curve becomes its
-    /// trace now; a run back for a curve the hole holds waits with any
-    /// others it came back with, and they join the traces as a batch.
-    fn end_run(&mut self) {
-        let mut samples = std::mem::replace(&mut self.samples, Samples::new(0));
+    /// Close a run, whose rows `samples` holds, and empty `samples`. The
+    /// hole's first run of a curve becomes its trace now; a run back for a
+    /// curve the hole holds waits with any others it came back with, and
+    /// they join the traces as a batch.
+    fn end_run(&mut self, samples: &mut Samples) {
         let rows = samples.depths.len();
-        if self.returning(&samples) {
+        self.runs += 1;
+        if self.returning(samples) {
             let curves = self.curves.len();
             let waiting = self.pending.get_or_insert_with(|| Waiting {
                 samples: Samples::new(curves),
                 runs: Vec::new(),
             });
-            waiting.samples.append(&mut samples);
+            waiting.samples.append(samples);
             waiting.runs.push(rows);
             let (waiting_rows, waiting_bytes) = (waiting.samples.depths.len(), waiting.samples.bytes());
             if waiting_rows >= REJOIN_BATCH_ROWS.max(self.held_samples()) || waiting_bytes > WAITING_BYTES_LIMIT {
                 self.join_pending();
             }
         } else {
-            self.settle_samples(&samples, &[rows]);
+            self.settle_samples(samples, &[rows]);
         }
         samples.clear();
-        self.samples = samples;
     }
 
     /// Whether a run is back for a curve the hole already holds, or rows
@@ -804,32 +736,6 @@ impl<'a> HoleReader<'a> {
         self.curves.par_iter_mut().zip(samples.values.par_iter()).for_each(settle);
         #[cfg(target_arch = "wasm32")]
         self.curves.iter_mut().zip(samples.values.iter()).for_each(settle);
-    }
-
-    /// Report the runs not kept, each with the header it was read from, and
-    /// hand over the traces.
-    fn finish(self) -> HoleLogs {
-        let notes = self.curves.iter().flat_map(|curve| curve.notes.iter());
-        for (label, error) in notes.take(SKIP_REPORT_LIMIT) {
-            userspace_warn!(
-                "{}",
-                tr!(
-                    "csv-geophysics-run-hole-curve-was-not",
-                    hole = self.dhid.to_owned().to_string(),
-                    curve = label.clone().to_string(),
-                    reason = trace_error(error).to_string()
-                )
-            );
-        }
-        HoleLogs::new(
-            self.curves
-                .into_iter()
-                .filter_map(|curve| match curve.key {
-                    CurveKey::Header(key) => curve.built.map(|trace| trace.with_key(key)),
-                    CurveKey::Kind(_) => curve.built,
-                })
-                .collect(),
-        )
     }
 }
 
@@ -875,11 +781,15 @@ impl Curve {
             self.readings.extend_from_slice(&self.run_readings);
         }
         self.covered.clear();
-        if self.readings.is_empty() {
-            return;
+        if !self.readings.is_empty() {
+            settle_depths(&mut self.readings);
+            self.settle_trace();
         }
-        settle_depths(&mut self.readings);
-        self.settle_trace();
+        // A hole's reader lives until the file ends, beside every other
+        // hole's: what a settle worked in is let go, not kept for its next.
+        self.readings = Vec::new();
+        self.run_readings = Vec::new();
+        self.joined = Vec::new();
     }
 
     /// Settle the checked readings, in `self.readings`, into the trace.
@@ -912,68 +822,6 @@ impl Curve {
             }
         };
     }
-}
-
-/// How one linked file's rows are read into a hole's curves.
-struct RowFormat<'f> {
-    name: &'f str,
-    width: usize,
-    dhid_column: usize,
-    depth_column: usize,
-    /// Each curve column read: its index, its curve, and its kind.
-    read: Vec<(usize, usize, Option<LogKind>)>,
-    curves: usize,
-}
-
-impl RowFormat<'_> {
-    /// The rows of `bytes`, which are all `dhid`'s, a column per curve.
-    fn parse(&self, dhid: &str, bytes: &[u8]) -> Result<Samples, CsvDrillError> {
-        let mut samples = Samples::new(self.curves);
-        let mut records = Records::new(bytes)?;
-        while records.next()? {
-            if records.is_blank() {
-                continue;
-            }
-            // Rows the index pass refused are refused again, unreported.
-            let Ok((id, depth)) = gate(&records, self.name, self.width, self.dhid_column, self.depth_column) else {
-                continue;
-            };
-            if id != dhid {
-                return Err(CsvDrillError::Invalid(tr!(
-                    "csv-geophysics-file-no-longer-matches-its",
-                    file = self.name.to_owned().to_string()
-                )));
-            }
-            samples.depths.push(depth);
-            for &(index, at, kind) in &self.read {
-                samples.values[at].push(reading(kind, records.cell(index)));
-            }
-        }
-        Ok(samples)
-    }
-}
-
-/// Bytes of rows parsed as one piece.
-const PIECE_BYTES: usize = 256 * 1024;
-
-/// A run's bytes cut at line breaks into pieces parsed side by side; whole
-/// when a quote could carry a row over a line break.
-fn row_pieces(bytes: &[u8]) -> Vec<&[u8]> {
-    if bytes.contains(&b'"') {
-        return vec![bytes];
-    }
-    let mut pieces = Vec::new();
-    let mut rest = bytes;
-    while rest.len() > PIECE_BYTES {
-        let cut = rest[PIECE_BYTES..].iter().position(|byte| *byte == b'\n').map_or(rest.len(), |at| PIECE_BYTES + at + 1);
-        let (piece, tail) = rest.split_at(cut);
-        pieces.push(piece);
-        rest = tail;
-    }
-    if !rest.is_empty() {
-        pieces.push(rest);
-    }
-    pieces
 }
 
 fn curve_key(kind: Option<LogKind>, header: &str) -> CurveKey {

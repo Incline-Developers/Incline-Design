@@ -315,7 +315,6 @@ impl<'a> App<'a> {
                             triangulations: drawn.0,
                             block_models: if project_shown { &self.block_models } else { &[] },
                             drill_holes: if project_shown { &self.drill_holes } else { &[] },
-                            well_logs: &self.well_logs,
                             point_clouds: if project_shown { &self.point_clouds } else { &[] },
                             rasters: with_prismoid_scene(&self.raster_textures, &self.prismoid_rasters),
                             solid_preview: drawn.1,

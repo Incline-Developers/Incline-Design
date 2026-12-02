@@ -25,14 +25,10 @@ fn remap_browser_source_path(source: &mut DrillHoleSource, path: std::path::Path
     }
 }
 
-/// A parsed bundle on its way to the App: the dataset, and the link to any
-/// geophysics files it carried.
+/// A parsed bundle on its way to the App: the dataset, with any geophysics
+/// readings it carried, and its imported strat.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) type LoadedBundle = (
-    LoadedDrillHoleDataset,
-    Option<crate::model::geophysics::GeophysicsLink>,
-    Option<super::strat_check::ImportedStrat>,
-);
+pub(crate) type LoadedBundle = (LoadedDrillHoleDataset, Option<super::strat_check::ImportedStrat>);
 
 /// The key a bundle load runs under: one bundle for one project always gives
 /// the same key, so a second import of it is refused while the first runs,
@@ -95,7 +91,6 @@ fn planned_dataset(id: DrillHoleId, name: String, collars: Vec<glam::DVec3>, dep
         name,
         dataset: std::sync::Arc::new(DrillHoleDataset::new(holes)),
         color: DrillColorState::for_planned_holes(),
-        geophysics: None,
     }
 }
 
@@ -138,12 +133,10 @@ impl<'a> App<'a> {
         Ok(())
     }
 
-    /// Reads a browser bundle's table files whole on the page thread (a
-    /// table is small; its geophysics files, kept apart, are streamed once
-    /// the dataset exists so gigabytes never sit in memory at once), then
-    /// hands the bytes back through [`AppEvent::DrillHoleTablesRead`] to
-    /// continue on the job queue in [`Self::continue_web_drill_hole_import`].
-    /// The picked files are split by role here, once.
+    /// Reads a browser bundle's files whole on the page thread, geophysics
+    /// files with the tables, then hands the bytes back through
+    /// [`AppEvent::DrillHoleTablesRead`] to continue on the job queue in
+    /// [`Self::continue_web_drill_hole_import`].
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn import_web_drill_hole_source(&mut self, mut source: DrillHoleSource) -> Result<()> {
         // An ignored file leaves the bundle here, and its picked file with it
@@ -173,15 +166,7 @@ impl<'a> App<'a> {
             anyhow::bail!("{}", tr!("cmd-drill-hole-choose-drillhole-source-files-again"));
         }
         let picked = picked.into_iter().zip(ignored).filter_map(|(file, ignored)| (!ignored).then_some(file));
-        let mut table_files = Vec::new();
-        let mut geophysics = Vec::new();
-        for (mapping, file) in mappings.iter().cloned().zip(picked) {
-            if mapping.role == csv_drill_hole::CsvDrillFileRole::Geophysics {
-                geophysics.push((mapping, file));
-            } else {
-                table_files.push((mapping, file));
-            }
-        }
+        let table_files = mappings.iter().cloned().zip(picked).collect::<Vec<_>>();
         self.clear_browser_import_selection(crate::ui::state::DataMenu::CsvDrillHole);
         let display_path = crate::app::browser_source_filename(&source.display_name());
         remap_browser_source_path(&mut source, display_path);
@@ -189,7 +174,13 @@ impl<'a> App<'a> {
         let (ticket, _progress) = self.begin_reported_task(tr!("cmd-drill-hole-reading-name", name = source.display_name().to_string()));
         let workspace = self.workspace_generation;
         wasm_bindgen_futures::spawn_local(async move {
-            let mut tables = Vec::with_capacity(table_files.len());
+            // Tables first: one that cannot be read fails the import. A
+            // geophysics file that cannot be read is left out, with the
+            // bundle's other files going ahead.
+            let (geophysics_files, table_files): (Vec<_>, Vec<_>) = table_files
+                .into_iter()
+                .partition(|(mapping, _)| mapping.role == csv_drill_hole::CsvDrillFileRole::Geophysics);
+            let mut tables = Vec::with_capacity(table_files.len() + geophysics_files.len());
             let mut failed = None;
             for (mapping, file) in table_files {
                 match crate::model::input::read_browser_file(file).await {
@@ -200,30 +191,48 @@ impl<'a> App<'a> {
                     }
                 }
             }
+            let mut left_out = Vec::new();
+            if failed.is_none() {
+                for (mapping, file) in geophysics_files {
+                    let name = file.name();
+                    match crate::model::input::read_browser_file(file).await {
+                        Ok(input) => tables.push((mapping, input)),
+                        Err(error) => left_out.push((name, error)),
+                    }
+                }
+            }
+            // The bundle keeps only the files that were read, in step with
+            // the bytes handed on.
+            if let DrillHoleSource::Csv { files, .. } = &mut source {
+                files.retain(|file| tables.iter().any(|(mapping, _)| mapping.path == file.path));
+            }
             let result = if let Some(error) = failed { Err(error) } else { Ok(tables) };
             let _ = proxy.send_event(crate::app::AppEvent::DrillHoleTablesRead {
                 key,
                 source,
-                geophysics,
                 ticket,
                 workspace,
                 result,
+                left_out,
             });
         });
         Ok(())
     }
 
     /// Continues a browser bundle import once its table files are read:
-    /// parses them on the job queue, adds the dataset, then links any
-    /// geophysics files to it, which needs the new dataset's id.
+    /// parses them on the job queue and adds the dataset, which carries any
+    /// geophysics readings the bundle held.
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn continue_web_drill_hole_import(
         &mut self,
         key: crate::app::jobs::JobKey,
         source: DrillHoleSource,
-        geophysics: Vec<(csv_drill_hole::CsvDrillFileMapping, web_sys::File)>,
         result: std::result::Result<Vec<(csv_drill_hole::CsvDrillFileMapping, crate::model::input::InputFile)>, String>,
+        left_out: Vec<(String, String)>,
     ) {
+        for (file, error) in left_out {
+            userspace_warn!("{}", tr!("common-file-was-left-out-downhole", file = file, error = error));
+        }
         let tables = match result {
             Ok(tables) => tables,
             Err(error) => {
@@ -264,9 +273,6 @@ impl<'a> App<'a> {
                 }
                 app.fill_imported_strat(id, strat);
                 app.job_needs_gpu_upload();
-                if !geophysics.is_empty() {
-                    app.link_bundle_geophysics(id, geophysics);
-                }
             }
             Err(error) => userspace_warn!("{}", tr!("cmd-drill-hole-failed-load-drillholes-error", error = format!("{error:#}"))),
         };
@@ -323,27 +329,24 @@ impl<'a> App<'a> {
             };
             // Worked out here, off the UI thread, and written on the set
             // only by this import: opening a project never fills a column.
-            let strat = super::strat_check::imported_strat(&parsed.dataset);
+            let strat = super::strat_check::imported_strat(&parsed);
             progress.set_fraction(1.0);
             let loaded = LoadedDrillHoleDataset {
                 name,
                 source,
-                dataset: std::sync::Arc::new(parsed.dataset),
+                dataset: std::sync::Arc::new(parsed),
             };
-            Ok((loaded, parsed.geophysics, strat))
+            Ok((loaded, strat))
         };
         self.spawn_job_reporting_progress(label, vec![key], compute, apply_loaded_bundle);
         Ok(())
     }
 
-    /// A CSV bundle's dataset, then the link to its geophysics files.
+    /// A CSV bundle's dataset, its geophysics readings already on it.
     #[cfg(not(target_arch = "wasm32"))]
-    fn add_loaded_bundle(&mut self, (loaded, geophysics, strat): LoadedBundle) {
+    fn add_loaded_bundle(&mut self, (loaded, strat): LoadedBundle) {
         let id = self.add_as_one_step(|app| app.add_loaded_drill_holes(loaded));
         self.fill_imported_strat(id, strat);
-        if let Some(link) = geophysics {
-            self.keep_geophysics_link(id, link);
-        }
     }
 
     /// Add a loaded dataset under a fresh id, which is returned.
@@ -382,7 +385,6 @@ impl<'a> App<'a> {
             name,
             dataset: loaded.dataset,
             color: DrillColorState::for_logged_holes(),
-            geophysics: None,
         });
         self.touch_active_project_content();
         self.persist_session();
@@ -821,8 +823,8 @@ impl<'a> App<'a> {
         self.set_item_loaded(crate::model::ItemRef::DrillHole(id), false);
     }
 
-    /// A closed dataset gives back the geophysics read from its linked files
-    /// and the memory it held; the link stays with it.
+    /// A closed dataset gives back the memory it held; its geophysics readings
+    /// are part of the dataset and go with its payload.
     pub(crate) fn release_drillhole_runtime(&mut self, id: DrillHoleId) {
         self.keep_thickness_runs_through_unload(id);
         self.cancel_collar_move_touching(id);

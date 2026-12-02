@@ -4,9 +4,7 @@ pub(crate) mod commands; // Handles UI commands
 pub(crate) mod data_references; // OMF files whose contents every project shows, read-only
 pub(crate) mod events; // Handles window events
 pub(crate) mod explorer_preview; // The explorer's hover card: a turning picture of the row under the pointer
-pub(crate) mod geophysics; // Geophysics files linked to drill-hole datasets
-#[cfg(target_arch = "wasm32")]
-pub(crate) mod geophysics_web;
+pub(crate) mod geophysics; // Geophysics files read into drill-hole datasets
 pub(crate) mod haulage_pipeline; // The Haulage workspace's Setup run/invalidation model
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod headless; // `incline-design mcp --headless`: Incline with no window, for one MCP client
@@ -459,15 +457,6 @@ pub(crate) struct App<'a> {
     missing_project_paths: Vec<PathBuf>,
     #[cfg(not(target_arch = "wasm32"))]
     missing_projects_checked_at: Option<Instant>,
-    /// Whether each loaded dataset's linked geophysics files can be read
-    /// this session, and the holes read from them lately. The links
-    /// themselves are the datasets'.
-    pub(crate) well_logs: crate::model::geophysics::GeophysicsSession,
-    /// Geophysics files picked this session, by their identity, so a saved
-    /// link finds its file again without another pick. A page cannot open a
-    /// file by path.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) geophysics_files: Vec<(crate::model::geophysics::FileIdentity, web_sys::File)>,
     /// Latest non-zero window size awaiting surface reconfiguration. Resize
     /// events arrive in bursts while dragging, so intermediate sizes are
     /// deliberately replaced instead of configuring a swapchain for each one.
@@ -801,8 +790,7 @@ pub(crate) struct App<'a> {
     web_import_files: Option<(crate::ui::state::DataMenu, Vec<crate::model::input::InputFile>)>,
     /// Files picked for the current drillhole CSV bundle, in the order of
     /// `EditorState::import_drill_csv`. Only their heads were read, for the
-    /// mapping, so the import reads its tables from these and links its
-    /// geophysics files.
+    /// mapping, so the import reads its files whole from these.
     #[cfg(target_arch = "wasm32")]
     web_import_picked_files: Option<Vec<web_sys::File>>,
     window_focused: bool,
@@ -879,9 +867,6 @@ impl<'a> Default for App<'a> {
             missing_project_paths: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             missing_projects_checked_at: None,
-            well_logs: Default::default(),
-            #[cfg(target_arch = "wasm32")]
-            geophysics_files: Vec::new(),
             pending_resize: None,
             last_resize_event: None,
             last_render_time: None,
@@ -2010,7 +1995,6 @@ impl<'a> App<'a> {
         self.block_models.clear();
         self.next_block_model_id = 0;
         self.drill_holes.clear();
-        self.well_logs.clear();
         self.next_drill_hole_id = 0;
         self.point_clouds.clear();
         self.next_point_cloud_id = 0;
@@ -3111,7 +3095,6 @@ impl<'a> ApplicationHandler<AppEvent> for App<'a> {
         }
 
         self.poll_file_dialogs();
-        self.sync_geophysics();
         #[cfg(target_os = "windows")]
         let trackpad_active = self.poll_trackpad();
         #[cfg(not(target_os = "windows"))]
@@ -3398,29 +3381,17 @@ impl<'a> ApplicationHandler<AppEvent> for App<'a> {
                     self.redraw_requested = true;
                 }
             }
-            AppEvent::GeophysicsFileIdentified { dataset, files, report } => match report {
-                Some(report) => report.scope(|| self.handle_geophysics_file_identified(dataset, files)),
-                None => self.handle_geophysics_file_identified(dataset, files),
+            AppEvent::GeophysicsFilesRead { dataset, files, report } => match report {
+                Some(report) => report.scope(|| self.handle_geophysics_files_read(dataset, files)),
+                None => self.handle_geophysics_files_read(dataset, files),
             },
-            AppEvent::GeophysicsBundleIdentified { dataset, generation, result } => {
-                self.handle_geophysics_bundle_identified(dataset, generation, result);
-            }
-            AppEvent::GeophysicsHoleRunsRead {
-                dataset,
-                generation,
-                dhid,
-                runs,
-                reservation,
-            } => {
-                self.handle_geophysics_hole_runs_read(dataset, generation, dhid, runs, reservation);
-            }
             AppEvent::DrillHoleTablesRead {
                 key,
                 source,
-                geophysics,
                 ticket,
                 workspace,
                 result,
+                left_out,
             } => {
                 let active_runtime_id = self.workspace.active_project().map(|project| project.runtime_id);
                 if workspace != self.workspace_generation || jobs::drill_hole_load_is_stale(&key, active_runtime_id) {
@@ -3436,7 +3407,7 @@ impl<'a> ApplicationHandler<AppEvent> for App<'a> {
                     return;
                 }
                 self.finish_background_task(ticket, false);
-                self.continue_web_drill_hole_import(key, source, geophysics, result);
+                self.continue_web_drill_hole_import(key, source, result, left_out);
             }
         }
     }
@@ -3485,46 +3456,26 @@ pub(crate) enum AppEvent {
     BrowserClipboardPasted(String),
     /// The CJK faces finished downloading (`crate::fonts`).
     CjkFontsLoaded,
-    /// Picked geophysics files' identities, computed on the page thread.
-    GeophysicsFileIdentified {
+    /// Picked geophysics files, read whole on the page thread, each with its
+    /// name, ready to read in on the job queue.
+    GeophysicsFilesRead {
         dataset: crate::model::drill_hole::DrillHoleId,
-        files: Vec<(web_sys::File, std::result::Result<crate::model::geophysics::FileIdentity, String>)>,
+        files: Vec<(String, std::result::Result<crate::model::input::InputFile, String>)>,
         /// The pick's console report, which the handler's lines join.
         report: Option<crate::logging::ConsoleReportHandle>,
-    },
-    /// A freshly loaded CSV bundle's geophysics files' identities.
-    GeophysicsBundleIdentified {
-        dataset: crate::model::drill_hole::DrillHoleId,
-        generation: u64,
-        result: std::result::Result<
-            Vec<(
-                crate::model::formats::csv_drill_hole::CsvDrillFileMapping,
-                web_sys::File,
-                crate::model::geophysics::FileIdentity,
-            )>,
-            String,
-        >,
-    },
-    /// One hole's geophysics run bytes, read from the linked files on the
-    /// page thread and ready to parse on the job queue.
-    GeophysicsHoleRunsRead {
-        dataset: crate::model::drill_hole::DrillHoleId,
-        generation: u64,
-        dhid: String,
-        runs: std::result::Result<Vec<Vec<u8>>, String>,
-        /// Browser memory claimed for the bytes and their parse.
-        reservation: crate::app::memory::MemoryReservation,
     },
     /// A browser drillhole CSV bundle's table files, read whole on the page
     /// thread with their mappings; ready to parse on the job queue.
     DrillHoleTablesRead {
         key: crate::app::jobs::JobKey,
         source: crate::model::drill_hole::DrillHoleSource,
-        geophysics: Vec<(crate::model::formats::csv_drill_hole::CsvDrillFileMapping, web_sys::File)>,
         ticket: BackgroundTaskTicket,
         /// Which workspace the read started in; runtime ids are recycled.
         workspace: u64,
         result: std::result::Result<Vec<(crate::model::formats::csv_drill_hole::CsvDrillFileMapping, crate::model::input::InputFile)>, String>,
+        /// Geophysics files the page could not read, by name, with why:
+        /// left out, as the desktop does.
+        left_out: Vec<(String, String)>,
     },
 }
 

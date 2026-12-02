@@ -108,7 +108,6 @@ impl App<'_> {
         self.poll_saves();
         self.refresh_project_lock();
         self.poll_file_dialogs();
-        self.sync_geophysics();
         self.serve_mcp();
         self.poll_mcp_waits();
         self.poll_background_work();

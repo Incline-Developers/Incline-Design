@@ -144,12 +144,10 @@ pub(crate) enum JobKey {
         serial: u64,
     },
     ReserveStats(crate::model::block_model::BlockModelId, u64),
-    /// Work on a dataset's linked geophysics files: an index pass, a check
-    /// or a hole read. Stale once the dataset's link is taken up again
-    /// under another generation, by a relink or a reopen.
+    /// Reading geophysics files into a dataset. A new link to the dataset
+    /// cancels it; stale once the dataset is gone.
     Geophysics {
         dataset: crate::model::drill_hole::DrillHoleId,
-        generation: u64,
     },
     /// A drillhole bundle loading for the project with this runtime id,
     /// `source` a hash of the bundle's files and mappings. A second import of
@@ -361,7 +359,7 @@ impl<'a> App<'a> {
                 .pending_schedule_run
                 .as_ref()
                 .is_some_and(|pending| pending.runtime == runtime && pending.serial == serial),
-            JobKey::Geophysics { dataset, generation } => self.well_logs.generation(dataset) == Some(generation),
+            JobKey::Geophysics { dataset } => self.drill_holes.iter().any(|item| item.id == dataset && item.state.loaded),
             JobKey::DrillHoleLoad { runtime_id, .. } => self.workspace.active_project().is_some_and(|project| project.runtime_id == runtime_id),
             JobKey::ProjectOpen { runtime_id } => self.workspace.projects.iter().any(|project| project.runtime_id == runtime_id),
             JobKey::Raster(id) => self.raster_textures.iter().any(|item| item.id == id),

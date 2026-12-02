@@ -18,6 +18,9 @@ fn preserve_state(current: &ProjectItemState, replacement: &mut ProjectItemState
     state.deferred = replacement.deferred.take();
     state.summary = replacement.summary.take();
     state.restored_from = replacement.restored_from.take();
+    // What the payload was read from goes with the payload: an unloaded copy
+    // is copied out of it again on save, not read back to be written.
+    state.payload_source = replacement.payload_source.take();
     *replacement = state;
 }
 

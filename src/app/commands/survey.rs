@@ -520,6 +520,12 @@ fn transform_item(item: &mut OpenItem, transform: &SurveyTransform, target_syste
                     }
                 }
             }
+            // The readings hang at depths along the same holes, so a change
+            // of length unit moves them with the rest.
+            // A change of nothing keeps the same readings, not a copy.
+            if transform.length_scale() != 1.0 {
+                dataset.geophysics = dataset.geophysics.as_deref().map(|readings| Arc::new(readings.scaled_depths(transform.length_scale())));
+            }
             // Rebuilt rather than reconstructed through `DrillHoleDataset::new`,
             // which sorts the holes: the ties and initiations beside them name
             // holes by index, so a re-sort here would repoint every one of them.

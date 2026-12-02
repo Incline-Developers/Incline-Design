@@ -1030,10 +1030,6 @@ impl<'a> App<'a> {
                 self.choose_geophysics_file(id);
                 Ok(())
             }
-            UiCommand::ReadHoleGeophysics { dataset, dhid } => {
-                self.read_hole_geophysics(dataset, dhid);
-                Ok(())
-            }
             UiCommand::OpenReferencePoints => {
                 self.open_reference_points();
                 Ok(())

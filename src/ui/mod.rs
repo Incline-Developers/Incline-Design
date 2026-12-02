@@ -222,7 +222,6 @@ impl Gui {
         project: &UiProjectView,
         block_models: &[OpenBlockModel],
         drill_holes: &[crate::model::drill_hole::OpenDrillHoleDataset],
-        well_logs: &crate::model::geophysics::GeophysicsSession,
         screen_size: [u32; 2],
         orbit_marker: Option<(f32, f32)>,
         rotation_centre: Option<(f32, f32)>,
@@ -307,7 +306,6 @@ impl Gui {
                 project,
                 block_models,
                 drill_holes,
-                well_logs,
                 &mut commands,
                 frame_context,
                 &mut canvas_rect_logical,
@@ -882,7 +880,6 @@ fn draw_ui(
     project: &UiProjectView,
     block_models: &[OpenBlockModel],
     drill_holes: &[crate::model::drill_hole::OpenDrillHoleDataset],
-    well_logs: &crate::model::geophysics::GeophysicsSession,
     commands: &mut Vec<UiCommand>,
     frame_context: UiFrameContext<'_>,
     canvas_rect_out: &mut egui::Rect,
@@ -1107,7 +1104,7 @@ fn draw_ui(
     // the viewport bar, so it starts directly under it. Geology's own panel:
     // shown there on a per-session switch from its viewport bar run.
     let borehole_inspector_rect = (editor.active_workspace == state::Workspace::Geology && editor.show_borehole_inspector)
-        .then(|| elements::borehole_inspector::draw_borehole_inspector(root_ui, editor, drill_holes, well_logs, commands));
+        .then(|| elements::borehole_inspector::draw_borehole_inspector(root_ui, editor, drill_holes, commands));
     if borehole_inspector_rect.is_none() {
         // `Panel::show` creates one direct child of `root_ui`. Keep the root
         // auto-id sequence identical when this panel is absent, or every

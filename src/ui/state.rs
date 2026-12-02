@@ -7509,12 +7509,6 @@ pub(crate) enum UiCommand {
     /// Link a geophysics CSV to a loaded drillhole dataset, replacing any
     /// link it has.
     LinkGeophysics(DrillHoleId),
-    /// Read one hole's geophysics from its dataset's linked files, for
-    /// the log to draw.
-    ReadHoleGeophysics {
-        dataset: DrillHoleId,
-        dhid: String,
-    },
     OpenReferencePoints,
     OpenReferenceSurface,
     /// A new triangulation from the selected points the command was opened
@@ -8436,7 +8430,6 @@ impl UiCommand {
             | Self::SetDrillHoleWorkingSections { .. }
             | Self::CheckStratColumn { .. }
             | Self::OpenDrillHoleColorDialog(_)
-            | Self::ReadHoleGeophysics { .. }
             | Self::OpenReferencePoints
             | Self::OpenReferenceSurface
             | Self::OpenThicknessPoints
