@@ -5,7 +5,7 @@
 //!
 //! - **Left** - the project actions that are true in every workspace (save,
 //!   import, export, undo, redo), followed by the menus belonging to the
-//!   workspace itself.
+//!   workspace itself, and in Geology a divider and its polyline tools.
 //! - **Centre** - the working elevation shared by every workspace, plus what
 //!   the workspace's tools will act on next: in Production the active layer,
 //!   line colour and fill; in Drill & Blast the drill hole dataset being
@@ -121,6 +121,12 @@ pub(crate) fn draw_viewport_bar(
                             }
                         } else {
                             main_menu::draw_workspace_menus(ui, editor, project, commands, (side - MENU_ROW_INSET).max(1.0));
+                            if super::toolbars::polyline_tools_shown(editor) {
+                                // After the menus, which macOS keeps in its own bar.
+                                divider(ui, side);
+                                let editing_enabled = project.has_active_project && !editor.fly_mode_enabled;
+                                super::toolbars::draw_polyline_tools(ui, editor, editing_enabled, commands);
+                            }
                         }
                     });
                     let right = super::cluster(ui, strip, egui::Layout::right_to_left(egui::Align::Center), |ui| {

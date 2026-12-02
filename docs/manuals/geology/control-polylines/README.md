@@ -30,7 +30,7 @@ Polylines of one layer are used together, so keep the polylines of one surface o
 
 The Geology workspace's **Geology Design** menu holds the drawing tools, **Move to** (**Set X...**, **Set Y...**, **Set Z...**), **Reverse Polyline Direction**, **Clean Polylines**, the cutting tools, the **Insert Point** submenu, the vertex tools and the section's surface lines. The **Surface** menu beside it holds **Drape Following Triangles**, **Create Triangulation** and the surface tools. The drawing, whole-polyline and **Surface** tools are on this page; the cutting and vertex tools are on [Polyline Vertices](../polyline-vertices/README.md).
 
-The polyline tools below are in the Geology workspace only, except **Clean Polylines**, which the **Design** menu of the Production workspace also carries. The plain drawing tools are toolbar buttons, as in Production, and are not described here: every button on the left toolbar; **Edit Vertex**, **Set Z...**, **Insert Points at Crossings**, **Reverse Polyline Direction** and **Thin Polylines** on the polyline row under the viewport bar; **Strike and Dip** and **Measure Distance** on the bottom toolbar. **Insert Points at Crossings** is also **Geology Design > Insert Point > At intersection**. Only the segment readout **Measure Distance** shows in Geology has a section, on [Polyline Vertices](../polyline-vertices/README.md#14-measure-distance-segment-readout).
+The polyline tools below are in the Geology workspace only, except **Clean Polylines**, which the **Design** menu of the Production workspace also carries. The plain drawing tools are toolbar buttons, as in Production, and are not described here: every button on the left toolbar; **Edit Vertex**, **Set Z...**, **Insert Points at Crossings**, **Reverse Polyline Direction** and **Thin Polylines** at the left of the viewport bar; **Strike and Dip** and **Measure Distance** on the bottom toolbar. **Insert Points at Crossings** is also **Geology Design > Insert Point > At intersection**. Only the segment readout **Measure Distance** shows in Geology has a section, on [Polyline Vertices](../polyline-vertices/README.md#14-measure-distance-segment-readout).
 
 Tools that work in the plane of a section are on the [sections page](../sections/README.md).
 
@@ -237,11 +237,11 @@ Turns each selected polyline round, so its last vertex becomes its first, and le
 ### Why a geologist uses it
 The vertex table numbers a polyline's vertices from its first. Reversing lets you make a set of polylines run the same way, or put the end you want to work on first.
 ### Where it is
-Geology workspace: **Geology Design > Reverse Polyline Direction**. The polyline row under the viewport bar in the Geology workspace has a button with the tooltip *Reverse Polyline Direction*.
+Geology workspace: **Geology Design > Reverse Polyline Direction**. The viewport bar in the Geology workspace has a button at its left with the tooltip *Reverse Polyline Direction*.
 ### Before you start
 Select one or more polylines, open or closed, and the tool runs at once. The entry and the button are always enabled; with no polyline selected they open the **Pick from View** prompt "Select the polylines to reverse.", and **Done** stays disabled until at least one is picked, then the tool runs. Polylines that are hidden, on a locked layer or frozen are left alone.
 ### Steps
-1. Select the polylines and choose **Geology Design > Reverse Polyline Direction**, or click the button on the polyline row.
+1. Select the polylines and choose **Geology Design > Reverse Polyline Direction**, or click the button in the viewport bar.
 2. Open the vertex table. The rows run the other way: the former last vertex is row 1 and the former first vertex is the last row. The line on the canvas has not moved.
 3. Read the console: "Reversed" with the count of polylines turned round, for example "Reversed 2 polylines". The run is one undo step, however many polylines were selected.
 
