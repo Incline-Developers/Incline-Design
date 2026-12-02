@@ -1182,8 +1182,6 @@ block-model-z = Z
 block-model-regular-no-envelope = Set a model envelope first, in Modelling > Modelling Settings: the blocks start at its plan corner and fill it, in layers cut from RL 0.
 block-model-regular-not-multiple = Block size in x and y must be a whole multiple of every grid's cell size ({ $sizes } m)
 block-model-regular-title = Create Regular Block Model
-block-model-regular-too-small = Block size must be { $least } m or more until solver size is measured
-block-model-regular-over-budget = { $count } blocks in the model envelope, over the budget of { $budget }: use larger blocks
 block-model-regular-help = Lays cubes of one size across the model envelope, layered at whole multiples of that size from RL 0, and measures exactly how much of each prismoid lies in each. Ground no ticked grid models counts as nothing: a block keeps only its modelled volume, fill is its modelled share, and a block with none is left out. A block holding more than one interval takes as its category the one with the largest share, on a tie the one higher in the list below, and keeps each interval's share in its own column. A block holding ground without a density above 0 carries none: pit optimisation weighs it at the scenario's default density over the whole block, not its modelled part, and reserves count its tonnes as missing; every prismoid needs a density above 0 to avoid it. Grids are listed strata by strata, top interval first, then grids in no strata in project order.
 block-model-regular-grids-help = The prismoid grids whose ground the blocks measure. They are listed strata by strata, top interval first, then grids in no strata.
 block-model-regular-grid-row = { $name }: { $category }, { $size } m cells
@@ -1672,7 +1670,6 @@ cmd-point-cloud-tin-triangulated = Terrain TIN: triangulated { $vertex_count } u
 cmd-prismoid-grid-building = Building prismoid grid…
 cmd-prismoid-grid-mesh-failed = Could not build the mesh of prismoid grid '{ $name }'
 cmd-prismoid-grid-preparing = Preparing prismoid grid…
-cmd-prismoid-grid-too-large-to-draw = Prismoid grid '{ $name }' has { $corners } corners, over the budget of { $budget }, and is not drawn. It is still listed and saved.
 cmd-prismoid-grid-built = Built prismoid grid '{ $name }': { $columns } × { $rows } cells of { $size } m, { $active } active, vertical thickness { $min } to { $max } m
 cmd-prismoid-grid-crossed =
     { $count ->
@@ -1707,7 +1704,6 @@ cmd-prismoid-grid-created-block-model = Created block model '{ $name }' from pri
 cmd-prismoid-grid-block-model-name = { $grid } Block Model
 cmd-prismoid-grid-block-model-units = Carried to block columns: { $columns }; units are not kept
 cmd-prismoid-grid-block-model-density-as = { $name } as density
-cmd-prismoid-grid-cells-too-fine = Prismoid grid '{ $grid }' has { $size } m cells; block models for the schedule take { $least } m or more until solver size is measured. Build the grid at a larger cell size.
 cmd-prismoid-grid-adding-qualities = Adding qualities to prismoid grid…
 cmd-prismoid-grid-quality-corners = { $quality } from { $surface }: read at the prismoids' corners, { $read } cell(s), { $missing } without a value
 cmd-prismoid-grid-quality-centre = { $quality } from { $surface }: read at the cells' centres, { $read } cell(s), { $missing } without a value
@@ -1751,7 +1747,6 @@ cmd-prismoid-grid-trim-folded =
         [one] { $count } prismoid twice, centred at { $x }, { $y }
        *[other] { $count } prismoids twice, the first centred at { $x }, { $y }
     }. Nothing was trimmed.
-cmd-prismoid-grid-trim-too-many-cuts = Cutting '{ $grid }' along '{ $surface }' takes more than { $budget } triangles, more than a prismoid grid can hold. Nothing was trimmed. A coarser topography trims within it.
 cmd-prismoid-grid-changed-while-trimming = Prismoid grid '{ $grid }' changed while it was trimmed; no grid was made from it. Trim it again.
 cmd-prismoid-grid-trim-reaches-none = '{ $surface }' does not reach any of the ticked prismoid grids; nothing was trimmed.
 cmd-prismoid-grid-trim-subcrop-layer = Subcrop of { $surface }
@@ -1795,7 +1790,6 @@ cmd-prismoid-grid-created-block-model-grids = Created block model '{ $name }' fr
 cmd-prismoid-grid-block-model-grid-empty = Prismoid grid '{ $grid }' has no prismoid with height and adds no blocks
 cmd-prismoid-grid-block-model-overlap = { $count } blocks lie over ground another ticked grid holds at the same place: reserves count that ground twice
 cmd-prismoid-grid-block-model-left-blank = Left blank, never filled, on the blocks of each interval that lacks it: { $columns }. Reserves count a blank value as missing; a schedule refuses ground whose tracked quality is blank and counts no tonnes where density is blank.
-cmd-prismoid-grid-block-model-over-budget = { $count } prismoids in the ticked grids, over the budget of { $budget } blocks for one block model: tick fewer grids or build them at a larger cell size
 cmd-prismoid-grid-block-model-not-loaded = Prismoid grid '{ $grid }' is not loaded: load it and tick it again
 cmd-prismoid-grid-block-model-changed = Prismoid grid '{ $grid }' changed while its block model was being made; nothing was added. Create it again.
 cmd-prismoid-grid-block-model-envelope-changed = The model envelope changed while the block model was being made; nothing was added. Create it again.
@@ -1876,22 +1870,29 @@ cmd-reference-surface-no-memory-extent = Not enough memory for the extent
 cmd-reference-surface-no-memory-cells = Not enough memory for the surface cells
 cmd-reference-surface-no-memory-grid-rows = Not enough memory for the grid rows
 cmd-reference-surface-no-memory-grid-nodes = Not enough memory to allocate { $count } grid nodes
+cmd-reference-surface-point-not-finite = Point ({ $x }, { $y }, { $z }) is not a finite number
+cmd-reference-surface-fit-too-few-points = A surface needs at least three points, { $count } given
+cmd-reference-surface-points-close-differ-in-height = { $count } pair(s) of points are closer than { $distance } m in plan but differ in height:
+cmd-reference-surface-height-clash-pair = ({ $ax }, { $ay }, { $az }) and ({ $bx }, { $by }, { $bz })
+cmd-reference-surface-points-on-one-line = The { $count } points lie on one line in plan, within { $distance } m; a surface needs points off it
+cmd-reference-surface-system-wrong-shape = Surface system has the wrong shape
+cmd-reference-surface-system-singular = The points give a singular surface system
+cmd-reference-surface-system-overflows = Surface system size overflows
+cmd-reference-surface-no-memory-steep-pairs = Not enough memory for the steep pairs
+cmd-reference-surface-no-memory-system = Not enough memory to allocate { $count } surface system entries
+cmd-reference-surface-no-memory-weights = Not enough memory to allocate { $count } surface weights
 cmd-reference-surface-grid-extent-not-finite = Grid extent must be finite, with its lower corner below its upper
 cmd-reference-surface-grid-spacing-not-positive = Grid spacing must be a positive number of metres
 cmd-reference-surface-grid-extent-too-far = Grid extent is too far from the origin for a spacing of { $spacing } m
-cmd-reference-surface-grid-spans-over-budget = The grid spans { $columns } x { $rows } nodes, over { $budget } along a side; a spacing of { $spacing } m or more fits
 cmd-reference-surface-grid-runs-mismatch = Grid runs do not match the grid's rows
 cmd-reference-surface-grid-runs-out-of-order = Grid runs are out of order in row { $row }
-cmd-reference-surface-grid-nodes-over-budget = The grid needs { $count } nodes inside the extent, over the budget of { $budget }; a spacing of { $spacing } m or more fits
 cmd-reference-surface-left-out-ends-where-it-starts = Polyline { $string } left out: it ends where it starts, at ({ $x }, { $y })
 cmd-reference-surface-left-out-turns-back = Polyline { $string } left out: it turns back at ({ $x }, { $y })
 cmd-reference-surface-left-out-crosses-itself = Polyline { $string } left out: it crosses itself at ({ $x }, { $y })
 cmd-reference-surface-left-out-points-disagree = Polyline { $string } left out: two of its points at one place in plan are { $miss } m apart in height, at ({ $x }, { $y })
 cmd-reference-surface-left-out-none-left = Leaving out the polylines that clash or are misshapen would leave no control polyline, so nothing is built
-cmd-reference-surface-thinned = The control polylines were too many points for one surface, so the build thinned its copy of them: { $kept } point(s) kept, at their ends, where they cross and at every vertex more than { $tolerance } m off the polyline without it in plan or height{ $raised }, and points put along them every { $spacing } m; { $used } point(s) used of a budget of { $budget }
-cmd-reference-surface-thinned-raised = (raised from { $first } m, as fewer would not fit)
-cmd-reference-surface-thin-refused = The control polylines do not fit the budget of { $budget } points for one surface: even keeping only their ends, where they cross and the vertices more than { $tolerance } m off the polyline without them, they make { $kept } point(s), { $total } with the { $picks } pick(s); nothing is built
-cmd-reference-surface-picks-over-budget = The { $picks } pick(s) given, counted before repeats merge, leave the control polylines no room in the budget of { $budget } points for one surface; nothing is built
+cmd-reference-surface-local-fit = Over { $limit } points the spline is fitted in { $patches } overlapping patches blended smoothly; it still passes through every point
+cmd-reference-surface-fit-and-grid-time = Fitted and gridded in { $seconds } s
 cmd-reference-surface-count-refused-strings-selected = { $count } refused control polyline(s) are now selected
 cmd-reference-surface-extent-must-closed-string = The extent must be a closed polyline
 cmd-reference-surface-extent-string-crosses-itself-plan = The extent polyline crosses itself in plan
@@ -2104,7 +2105,6 @@ cmd-thin-thinned-count =
 cmd-thickness-not-a-grid = { $name } cannot be measured against: { $reason }
 cmd-thickness-not-a-grid-cells = it is not one regular grid of square cells, as Build Surface makes
 cmd-thickness-not-a-grid-heights = two of its vertices share a grid node at different heights
-cmd-thickness-not-a-grid-large = its grid would pass the node budget of { $budget }
 cmd-thickness-points-and-more = and { $more } more
 cmd-thickness-points-checking-grid = Checking the surface…
 cmd-thickness-points-column-clash = { $dataset } already holds a column "{ $column }" that came with the data, so no thickness was saved to it. The points were made all the same.
@@ -4097,6 +4097,7 @@ state-export-corrections-worksheet = Export Corrections Worksheet
 
 jobs-background-task-poll-label-ended = Background task '{ $poll_label }' ended without a result
 jobs-cancelled-label-its-project-no = Cancelled '{ $label }': its project is no longer active
+jobs-task-cancelled = Cancelled '{ $label }'
 jobs-discarded-stale-result = Discarded stale background result for '{ $poll_label }' because a source changed or closed
 jobs-drillhole-import = a drillhole import
 
@@ -4388,8 +4389,6 @@ reference-surface-extent = Extent
 reference-surface-extent-help = The selected closed polyline the finished surface is clipped to; points outside it still shape the surface.
 reference-surface-spacing = Grid spacing
 reference-surface-spacing-help = Distance between grid nodes along x and y. The spline is the same at every spacing; a finer grid reads it at more places.
-reference-surface-spacing-over-budget = About { $nodes } grid nodes in the box around the extent, over the budget of { $budget }: a spacing of { $spacing } m fits
-reference-surface-spacing-none-fits = About { $nodes } grid nodes in the box around the extent, over the budget of { $budget } at every spacing offered: pick a smaller extent
 
 ## Screenshot strings
 
@@ -6735,6 +6734,7 @@ err-bm-kriging-cell-overflow = The block grid has too many cells
 err-bm-kriging-no-samples = Ordinary kriging needs at least one finite sample
 err-bm-kriging-bad-variogram = The variogram range and sill must be positive and the nugget must not be negative
 err-bm-kriging-bad-neighbours = Neighbour counts must satisfy 1 <= minimum <= maximum <= 64
+err-grid-out-of-memory = Not enough memory for { $count } grid entries
 err-bm-kriging-out-of-memory = Not enough memory to hold { $count } kriging estimates
 
 # src/model/block_model.rs

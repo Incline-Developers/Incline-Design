@@ -6,7 +6,7 @@ use glam::DVec3;
 
 use super::triangulation::{PICKER_DIALOG_MAX_WIDTH, PICKER_DIALOG_MIN_WIDTH, picker_control_width};
 use crate::{
-    app::commands::triangulation::reference_surface::{GRID_SPACINGS, PlanExtent},
+    app::commands::triangulation::reference_surface::GRID_SPACINGS,
     i18n::tr,
     model::project::{LATTICE_UNIT, MIN_STEEP_DISTANCE, ModelEnvelope, ModellingSettings},
     ui::{
@@ -83,7 +83,7 @@ fn draw_reference_surface_dialog(ui: &mut egui::Ui, editor: &mut EditorState, co
                 .width(width)
                 .hint_text(tr!("tri-create-output-name-hint"))
                 .show(ui);
-            let blocker = reference_surface_blocker(draft.problem.as_deref(), draft.plan_extent, editor.reference_surface_spacing, &draft.name);
+            let blocker = reference_surface_blocker(draft.problem.as_deref(), &draft.name);
             ui.add_space(6.0);
             ui.separator();
             menu::menu_actions(ui, |ui| {
@@ -115,21 +115,12 @@ fn draw_reference_surface_dialog(ui: &mut egui::Ui, editor: &mut EditorState, co
     }
 }
 
-/// Why Make is grey, if it is: the input's own problem, then a grid too fine
-/// for the plan extent, then a blank name.
-pub(crate) fn reference_surface_blocker(problem: Option<&str>, plan: Option<PlanExtent>, spacing: f64, name: &str) -> Option<String> {
+/// Why Make is grey, if it is: the input's own problem, then a blank name.
+/// No spacing is too fine for the extent: a grid is limited by memory, which
+/// the build reports if it runs out.
+pub(crate) fn reference_surface_blocker(problem: Option<&str>, name: &str) -> Option<String> {
     if let Some(problem) = problem {
         return Some(problem.to_owned());
-    }
-    if let Some(plan) = plan
-        && plan.over_budget(spacing)
-    {
-        let nodes = plan.nodes(spacing).to_string();
-        let budget = crate::model::rbf::NODE_BUDGET.to_string();
-        return Some(match plan.finest_fitting() {
-            Some(fits) => tr!("reference-surface-spacing-over-budget", nodes = nodes, budget = budget, spacing = fits.to_string()),
-            None => tr!("reference-surface-spacing-none-fits", nodes = nodes, budget = budget),
-        });
     }
     name.trim().is_empty().then(|| tr!("tri-prismoid-needs-name"))
 }

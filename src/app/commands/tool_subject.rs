@@ -660,7 +660,6 @@ impl App<'_> {
             Some(open) if open.name != self.reference_surface_name(&open.points) => open.name.clone(),
             _ => offered,
         };
-        let plan_extent = crate::app::commands::triangulation::reference_surface::plan_extent(&self.scene_document, &input);
         // Shown only when the points agree on one; a mix is refused
         // and a unit clash warned at Build.
         let marks = input.layers.iter().map(|id| self.scene_document.layer(*id).and_then(|layer| layer.quality.as_ref()));
@@ -676,7 +675,6 @@ impl App<'_> {
             points_label,
             controls_label,
             extent_label,
-            plan_extent,
             quality,
         });
     }

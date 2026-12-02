@@ -20,9 +20,8 @@ use crate::{
     model::{
         Command,
         drill_hole::{DrillHole, DrillHoleDataset, DrillHoleId, DrillValue, ReferenceSide, section_run},
-        grid_surface::GridSurface,
+        grid_surface::{Dip, GridSurface},
         prismoid_grid::{PlanMiss, PrismoidGrid},
-        rbf::Dip,
         triangulation::{QualityMark, same_quality_name},
     },
 };

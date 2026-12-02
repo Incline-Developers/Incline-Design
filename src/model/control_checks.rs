@@ -110,15 +110,6 @@ pub(crate) fn control_vertices_disagree(index: usize, position: DVec2) -> String
     )
 }
 
-/// The points the controls enter the fit as: where they cross, then each
-/// control's vertices with its segments densified at the grid spacing in
-/// between. A point within [`MERGE_DISTANCE`] of one already entered is the
-/// same point and goes in once; every two points that close must agree on
-/// their height, as [`PointsCheck`] judges them.
-pub(crate) fn control_points(controls: &[Vec<DVec3>], names: &[usize], crossings: &[Crossing], cancelled: &dyn Fn() -> bool) -> Result<Vec<DVec3>> {
-    control_points_spaced(controls, names, crossings, DEFAULT_SPACING, cancelled)
-}
-
 /// The most points one segment is cut into. At the grid spacing that is a
 /// segment 500 km long, longer than any control or seam string, and the fit
 /// takes far fewer points than that, so a segment needing more is a stray.
@@ -131,9 +122,13 @@ pub(crate) fn pieces_along(start: DVec3, end: DVec3, spacing: f64) -> Option<usi
     (pieces <= MOST_PIECES as f64).then_some(pieces as usize)
 }
 
-/// [`control_points`] with the segments densified at `spacing` in plan;
-/// an infinite spacing enters the crossings and the vertices alone.
-pub(crate) fn control_points_spaced(controls: &[Vec<DVec3>], names: &[usize], crossings: &[Crossing], spacing: f64, cancelled: &dyn Fn() -> bool) -> Result<Vec<DVec3>> {
+/// The points the controls enter the fit as: where they cross, then each
+/// control's vertices with its segments densified at [`DEFAULT_SPACING`] in
+/// between. A point within [`MERGE_DISTANCE`] of one already entered is the
+/// same point and goes in once; every two points that close must agree on
+/// their height, as [`PointsCheck`] judges them.
+pub(crate) fn control_points(controls: &[Vec<DVec3>], names: &[usize], crossings: &[Crossing], cancelled: &dyn Fn() -> bool) -> Result<Vec<DVec3>> {
+    let spacing = DEFAULT_SPACING;
     let mut check = PointsCheck::default();
     for index in 0..crossings.len() {
         if let Err(earlier) = check.read_crossing(crossings, index) {

@@ -40,11 +40,8 @@ pub(crate) mod prismoid_grid;
 pub(crate) mod progress;
 pub(crate) mod project;
 pub(crate) mod raster;
-// Build Surface grids through `rbf_spans`, so the spline's own grid
-// calls and the whole-box `Lattice` have no caller. rbf.rs allows that
-// itself outside test builds.
-#[cfg_attr(test, allow(dead_code))]
 pub(crate) mod rbf;
+pub(crate) mod rbf_local;
 pub(crate) mod rbf_spans;
 pub(crate) mod schedule;
 pub(crate) mod simplify;

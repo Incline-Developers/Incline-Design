@@ -41,15 +41,14 @@ use crate::{
         grid_surface::{GridSurface, surface_at},
         numbers::format_quantity,
         prismoid_grid::{
-            AddedValues, BuildRecord, BuildRefusal, CUT_BUDGET, CellReading, CellValueRole, CellValues, DEFAULT_PRISMOID_GRID_COLOR, DifferenceRefusal, DifferenceReport, Gone,
-            HoleRecords, Lattice, Moved, OpenPrismoidGrid, PrismoidBuild, PrismoidColorBy, PrismoidGrid, PrismoidGridId, PrismoidGridSummary, ProjectSources, QualitySurface,
-            Quantity, SectionCrossing, SectionPoint, SetPrint, SourceStamp, Staleness, Stratum, TrimRefusal, Trimmed, ValueFrom, ValueSource, ValuesRefusal, Weighting,
-            build_strata, check_difference_name, hole_prints, names_once, present_name, ramp_position,
+            AddedValues, BuildRecord, BuildRefusal, CellReading, CellValueRole, CellValues, DEFAULT_PRISMOID_GRID_COLOR, DifferenceRefusal, DifferenceReport, Gone, HoleRecords,
+            Lattice, Moved, OpenPrismoidGrid, PrismoidBuild, PrismoidColorBy, PrismoidGrid, PrismoidGridId, PrismoidGridSummary, ProjectSources, QualitySurface, Quantity,
+            SectionCrossing, SectionPoint, SetPrint, SourceStamp, Staleness, Stratum, TrimRefusal, Trimmed, ValueFrom, ValueSource, ValuesRefusal, Weighting, build_strata,
+            check_difference_name, hole_prints, names_once, present_name, ramp_position,
         },
         progress::{Phase, Progress},
         project::{ModelEnvelope, ProjectItemState, unique_item_name},
         raster::{OpenRasterTexture, RasterTextureId},
-        rbf::NODE_BUDGET,
         solid_reserves::NumericTotal,
         spatial::TriangleBvh,
         triangulation::{GeneratedTriangulationLog, GeometryVersion, OpenTriangulation, QualityMark, TriangulationId, same_quality_name, spatial_surface_face_order, unit_label},
@@ -85,20 +84,44 @@ type PrismoidSource = (String, Arc<Triangulation>, Arc<TriangleBvh>, SectionKind
 
 /// Why a grid is not drawn as it is, kept so the warning comes once.
 pub(crate) enum DrawRefusal {
-    /// More corners than the node budget; holds while the lattice keeps
-    /// this count, whatever its cells hold.
-    Budget(usize),
     /// The mesh job failed on this read of the grid, which is not kept alive.
     Fault(Weak<PrismoidGrid>),
+    /// The user cancelled the draw of this read of the grid, which is not
+    /// kept alive. It stands until the grid's content or style changes, or
+    /// the grid is shown again.
+    Cancelled {
+        read: Weak<PrismoidGrid>,
+        color: [f32; 4],
+        color_by: PrismoidColorBy,
+        shaded: bool,
+        /// Whether the grid was hidden when last looked at.
+        hidden: bool,
+    },
 }
 
 impl DrawRefusal {
     /// Whether the refusal still stands for `grid`.
     fn holds_for(&self, grid: &Arc<PrismoidGrid>) -> bool {
         match self {
-            Self::Budget(corners) => grid.lattice.corner_count() == *corners,
-            Self::Fault(read) => std::ptr::eq(read.as_ptr(), Arc::as_ptr(grid)),
+            Self::Fault(read) | Self::Cancelled { read, .. } => std::ptr::eq(read.as_ptr(), Arc::as_ptr(grid)),
         }
+    }
+
+    /// Whether a cancel no longer stands for `item`: its style changed, or it
+    /// went from hidden to shown. A fault only ends with the content.
+    /// Remembers a hiding, so the next showing is seen.
+    fn lifted_by(&mut self, item: &OpenPrismoidGrid, hidden_now: bool) -> bool {
+        let Self::Cancelled {
+            color, color_by, shaded, hidden, ..
+        } = self
+        else {
+            return false;
+        };
+        if *color != item.color || *color_by != item.color_by || *shaded != item.shaded || (*hidden && !hidden_now) {
+            return true;
+        }
+        *hidden = hidden_now;
+        false
     }
 }
 
@@ -908,7 +931,7 @@ impl App<'_> {
             let mut outcomes = Vec::new();
             for (index, (grid, grid_name, interval)) in reads.iter().enumerate() {
                 let phase = progress.phase(index as f32 / count, (index + 1) as f32 / count);
-                let trimmed = match grid.trimmed(read, &overlaps, slack, keep_below, allowance, CUT_BUDGET, cancel, &phase) {
+                let trimmed = match grid.trimmed(read, &overlaps, slack, keep_below, allowance, cancel, &phase) {
                     Ok(trimmed) => trimmed,
                     Err(TrimRefusal::Malformed(error)) => return Ok(Err(error.context(grid_name.clone()))),
                     Err(TrimRefusal::Cancelled) => anyhow::bail!(crate::app::jobs::Cancelled),
@@ -941,7 +964,7 @@ impl App<'_> {
         };
         let mut keys: Vec<JobKey> = grids.iter().map(|id| JobKey::PrismoidGrid(*id)).collect();
         keys.push(JobKey::Triangulation(surface));
-        self.spawn_job_reporting_progress(tr!("cmd-prismoid-grid-trimming"), keys, compute, apply);
+        self.spawn_cancellable_job(tr!("cmd-prismoid-grid-trimming"), keys, compute, apply);
         Ok(())
     }
 
@@ -1164,6 +1187,13 @@ impl App<'_> {
                 grids
                     .iter()
                     .any(|item| Some(item.id) == drawn.surface.prismoid_grid && item.state.loaded && Arc::ptr_eq(&item.grid, &drawn.source))
+            });
+            let hidden = &self.editor.hidden_handles;
+            self.prismoid_refused.retain(|id, refusal| {
+                grids
+                    .iter()
+                    .find(|item| item.id == *id)
+                    .is_none_or(|item| !(refusal.holds_for(&item.grid) && refusal.lifted_by(item, hidden.contains(&item.entity_id()))))
             });
             let wanted: Vec<_> = grids
                 .iter()
@@ -1413,36 +1443,20 @@ impl App<'_> {
             .or_else(|| drawn.filter_map(taken).next())
     }
 
-    /// Whether drawing grid `id` was refused for the grid it holds now: over
-    /// the budget while its lattice keeps that size, or a fault until its
-    /// content is replaced.
+    /// Whether drawing grid `id` was refused, or cancelled, for the grid it
+    /// holds now.
     fn prismoid_grid_refused(&self, id: PrismoidGridId) -> bool {
         let held = self.prismoid_grids.iter().find(|item| item.id == id);
         self.prismoid_refused.get(&id).is_some_and(|refusal| held.is_some_and(|item| refusal.holds_for(&item.grid)))
     }
 
-    /// Prepare a grid's mesh on the job queue. A grid over the node budget is
-    /// refused, not drawn; only a file can hold one.
+    /// Prepare a grid's mesh on the job queue, with progress and a Cancel.
     fn spawn_prismoid_drawing(&mut self, id: PrismoidGridId) {
         let Some(item) = self.prismoid_grids.iter().find(|item| item.id == id) else {
             return;
         };
         let (grid, name, color, color_by, shaded) = (Arc::clone(&item.grid), item.name.clone(), item.color, item.color_by.clone(), item.shaded);
         let (index, range) = map_inputs(item);
-        let corners = grid.lattice.corner_count();
-        if corners > NODE_BUDGET {
-            self.prismoid_refused.insert(id, DrawRefusal::Budget(corners));
-            userspace_warn!(
-                "{}",
-                tr!(
-                    "cmd-prismoid-grid-too-large-to-draw",
-                    name = name,
-                    corners = corners.to_string(),
-                    budget = NODE_BUDGET.to_string()
-                )
-            );
-            return;
-        }
         let read = Arc::downgrade(&grid);
         let compute = move |cancel: &CancelFlag, progress: &Progress| -> Result<DrawnPrismoidGrid> {
             let phase = progress.phase(0.0, 1.0);
@@ -1453,7 +1467,7 @@ impl App<'_> {
                 Ok(())
             };
             let failed = || tr!("cmd-prismoid-grid-mesh-failed", name = name.clone());
-            let closed = grid.closed_mesh().with_context(failed)?;
+            let closed = grid.closed_mesh(cancel, &phase.phase(0.0, 0.3)).with_context(failed)?.with_context(failed)?;
             let mesh = Triangulation::from_vertices_and_faces(closed.vertices, closed.faces).with_context(failed)?;
             phase.set_fraction(0.3);
             proceed()?;
@@ -1504,7 +1518,22 @@ impl App<'_> {
             }
             Err(_) => {}
         };
-        self.spawn_job_reporting_progress(tr!("cmd-prismoid-grid-preparing"), vec![JobKey::PrismoidGrid(id)], compute, apply);
+        // A cancelled draw stays cancelled: nothing here asks again until the
+        // grid's content or style changes or it is shown.
+        let cancelled = move |app: &mut App| {
+            let hidden = app.editor.hidden_handles.contains(&SceneEntityId::PrismoidGrid(id));
+            if let Some(item) = app.prismoid_grids.iter().find(|item| item.id == id) {
+                let refusal = DrawRefusal::Cancelled {
+                    read: Arc::downgrade(&item.grid),
+                    color: item.color,
+                    color_by: item.color_by.clone(),
+                    shaded: item.shaded,
+                    hidden,
+                };
+                app.prismoid_refused.insert(id, refusal);
+            }
+        };
+        self.spawn_cancellable_job_noting(tr!("cmd-prismoid-grid-preparing"), vec![JobKey::PrismoidGrid(id)], compute, apply, cancelled);
     }
 
     /// Rebuild only a drawn grid's colours, for a new choice of what it is
@@ -2636,12 +2665,6 @@ fn trim_refusal_words(refusal: TrimRefusal, grid: &str, surface: &str) -> String
         ),
         TrimRefusal::Cancelled => tr!("common-cancelled"),
         TrimRefusal::Malformed(error) => format!("{:#}", error.context(grid.to_owned())),
-        TrimRefusal::TooLarge { budget } => tr!(
-            "cmd-prismoid-grid-trim-too-many-cuts",
-            grid = grid.to_owned(),
-            surface = surface.to_owned(),
-            budget = budget.to_string()
-        ),
     }
 }
 

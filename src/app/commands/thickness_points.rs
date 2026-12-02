@@ -1078,7 +1078,7 @@ impl<'a> App<'a> {
             Err(error) if !crate::app::jobs::is_cancelled(&error) => userspace_warn!("{}", tr!("cmd-seam-surface-failed", error = format!("{error:#}"))),
             Err(_) => {}
         };
-        self.spawn_job_reporting_progress(tr!("cmd-seam-surface-making"), vec![project_key], compute, apply);
+        self.spawn_cancellable_job(tr!("cmd-seam-surface-making"), vec![project_key], compute, apply);
         Ok(())
     }
 
@@ -1371,7 +1371,7 @@ pub(super) fn not_a_grid_reason(problem: NotAGrid) -> String {
     match problem {
         NotAGrid::NoCells => tr!("cmd-thickness-not-a-grid-cells"),
         NotAGrid::TwoHeights => tr!("cmd-thickness-not-a-grid-heights"),
-        NotAGrid::TooLarge => tr!("cmd-thickness-not-a-grid-large", budget = crate::model::rbf::NODE_BUDGET.to_string()),
+        NotAGrid::NoMemory(nodes) => tr!("cmd-reference-surface-no-memory-grid-nodes", count = nodes.to_string()),
     }
 }
 

@@ -235,6 +235,8 @@ struct ReportedTask {
     label: String,
     progress: crate::model::progress::Progress,
     started: Instant,
+    /// Whether the status bar offers to stop it.
+    cancellable: bool,
 }
 
 #[derive(Default)]
@@ -267,12 +269,13 @@ impl BackgroundTaskState {
         }
     }
 
-    fn report(&mut self, ticket: BackgroundTaskTicket, label: String, progress: crate::model::progress::Progress) {
+    fn report(&mut self, ticket: BackgroundTaskTicket, label: String, progress: crate::model::progress::Progress, cancellable: bool) {
         self.reported.push(ReportedTask {
             ticket,
             label,
             progress,
             started: Instant::now(),
+            cancellable,
         });
     }
 
@@ -294,6 +297,7 @@ impl BackgroundTaskState {
                     progress: snapshot.map(|snapshot| snapshot.fraction),
                     units: snapshot.and_then(|snapshot| snapshot.units),
                     started: task.started,
+                    cancellable: task.cancellable,
                 }
             })
             .collect()
@@ -2357,9 +2361,15 @@ impl<'a> App<'a> {
     /// the worker, which reports through it; the bar samples it each frame and
     /// stops showing the task when its ticket settles or is cancelled.
     pub(crate) fn begin_reported_task(&mut self, label: impl Into<String>) -> (BackgroundTaskTicket, crate::model::progress::Progress) {
+        self.begin_reported_task_as(label, false)
+    }
+
+    /// As [`App::begin_reported_task`], with `cancellable` saying whether the
+    /// status bar's list offers to stop it.
+    pub(crate) fn begin_reported_task_as(&mut self, label: impl Into<String>, cancellable: bool) -> (BackgroundTaskTicket, crate::model::progress::Progress) {
         let ticket = self.begin_topology_load();
         let progress = crate::model::progress::Progress::new();
-        self.background_tasks.report(ticket, label.into(), progress.clone());
+        self.background_tasks.report(ticket, label.into(), progress.clone(), cancellable);
         (ticket, progress)
     }
 

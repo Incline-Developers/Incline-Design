@@ -25,7 +25,6 @@ use crate::{
         grid_surface::{GridSurface, HEIGHT_TOLERANCE, NODE_TOLERANCE, SurfaceAt, surface_z_single},
         progress::{Phase, Progress},
         project::{ModelEnvelope, ProjectItemState},
-        rbf::NODE_BUDGET,
         solid_reserves::NumericTotal,
         spatial::{TriangleBvh, ray_triangle},
         triangulation::{GeometryVersion, quality_key, same_quality_name},
@@ -394,10 +393,6 @@ pub(crate) enum CellValueRole {
 /// How far the topography must pass a roof or floor for a prismoid to be
 /// cut: nearer, it is taken as meeting it.
 const CUT_CONTACT: f64 = 1e-6;
-
-/// The most cut triangles one trimmed grid holds: as many as the corners a
-/// grid is drawn with.
-pub(crate) const CUT_BUDGET: usize = NODE_BUDGET;
 
 /// A point of a cut prismoid's triangles: its plan position in the lattice's
 /// frame (distances along `u` and `v` from the origin) and the kept roof and
@@ -1206,26 +1201,56 @@ impl PrismoidGrid {
     /// [`Self::outline_walls`] less the triangles a closed corner flattens.
     /// A cut cell gives its stored triangles twice, the kept roof facing up
     /// and the kept floor down, with no wall inside it; its wires follow the
-    /// cut. `None` with no active cell.
-    pub(crate) fn closed_mesh(&self) -> Option<PrismoidMesh> {
+    /// cut. `None` with no active cell. Checks `cancel` every few thousand
+    /// cells and reports the cells it has gone over into `progress`; an index
+    /// the mesh cannot number in 32 bits is an error, not a wrap.
+    pub(crate) fn closed_mesh(&self, cancel: &CancelFlag, progress: &Phase) -> Result<Option<PrismoidMesh>> {
         const UNSET: u32 = u32::MAX;
+        const CHECK_EVERY: usize = 4096;
+        let overflow = std::cell::Cell::new(false);
+        // An index past 32 bits reads as UNSET and raises the flag, which the
+        // loops below and the end of the build check before it is used.
+        let index = |len: usize| {
+            u32::try_from(len).ok().filter(|index| *index != UNSET).unwrap_or_else(|| {
+                overflow.set(true);
+                UNSET
+            })
+        };
+        let overflowed = || -> Result<()> {
+            if overflow.get() {
+                bail!(tr!("err-omf-grid-vertex-overflow"));
+            }
+            Ok(())
+        };
+        let active_cells = self.active.iter().filter(|active| **active).count();
+        let seen_cells = progress.counter(2 * active_cells);
         let columns = self.lattice.columns();
         let plan = self.lattice.corners();
-        let mut vertices = Vec::new();
-        let mut roof_at = vec![UNSET; plan.len()];
-        let mut floor_at = vec![UNSET; plan.len()];
+        // The plain cells' vertices (a corner once on roof and floor) and
+        // faces (four a cell) are reserved at their most, so memory that
+        // runs out is an error here; a cut cell's pushes may still grow them.
+        let mut vertices = try_with_capacity(active_cells.saturating_mul(8).min(plan.len().saturating_mul(2)))?;
+        let mut roof_at = try_filled(UNSET, plan.len())?;
+        let mut floor_at = try_filled(UNSET, plan.len())?;
         let place = |vertices: &mut Vec<mesh_data::Vertex>, at: &mut [u32], heights: &[f64], corner: usize| {
             if at[corner] == UNSET {
-                at[corner] = vertices.len() as u32;
+                at[corner] = index(vertices.len());
                 vertices.push(mesh_vertex(plan[corner].extend(heights[corner])));
             }
             at[corner]
         };
-        let mut faces = Vec::new();
-        let (mut cut_roof_at, mut cut_floor_at) = (vec![UNSET; self.cut.points.len()], vec![UNSET; self.cut.points.len()]);
-        for (cell, _) in self.active.iter().enumerate().filter(|(_, active)| **active) {
-            if let Some(index) = self.cut.cell_index(cell) {
-                for triangle in self.cut.indices_at(index) {
+        let mut faces = try_with_capacity(active_cells.saturating_mul(4))?;
+        let (mut cut_roof_at, mut cut_floor_at) = (try_filled(UNSET, self.cut.points.len())?, try_filled(UNSET, self.cut.points.len())?);
+        for (visited, (cell, _)) in self.active.iter().enumerate().filter(|(_, active)| **active).enumerate() {
+            if visited % CHECK_EVERY == 0 {
+                if cancel.is_cancelled() {
+                    bail!(crate::app::jobs::Cancelled);
+                }
+                overflowed()?;
+            }
+            seen_cells.advance_by(1);
+            if let Some(cut_index) = self.cut.cell_index(cell) {
+                for triangle in self.cut.indices_at(cut_index) {
                     let [a, b, c] = triangle.map(|point| self.cut.points[point as usize].plan);
                     // Anticlockwise in the lattice's frame faces up.
                     let [x, y, z] = if (b - a).perp_dot(c - a) >= 0.0 {
@@ -1235,7 +1260,7 @@ impl PrismoidGrid {
                     };
                     let mut at = |placed: &mut [u32], point: u32, height: fn(&CutPoint) -> f64| {
                         if placed[point as usize] == UNSET {
-                            placed[point as usize] = vertices.len() as u32;
+                            placed[point as usize] = index(vertices.len());
                             let held = self.cut.points[point as usize];
                             vertices.push(mesh_vertex(self.lattice.to_world(held.plan).extend(height(&held))));
                         }
@@ -1254,23 +1279,31 @@ impl PrismoidGrid {
             let [fa, fb, fc, fd] = corners.map(|corner| place(&mut vertices, &mut floor_at, &self.floor, corner));
             faces.extend([[ra, rb, rc], [ra, rc, rd], [fa, fc, fb], [fa, fd, fc]]);
         }
+        overflowed()?;
         if faces.is_empty() {
-            return None;
+            return Ok(None);
         }
         // Each active cell's sides on roof and floor, a side two active
         // cells share by the lower or left one, and each corner's vertical,
         // less what a closed corner flattens.
         let flat = |corner: usize| self.roof[corner] == self.floor[corner];
         let active = |column: usize, row: usize| self.active[row * columns + column];
-        let mut seen = vec![false; plan.len()];
+        let mut seen = try_filled(false, plan.len())?;
         let (u_edges, v_edges) = (edges(&self.lattice.u_sizes), edges(&self.lattice.v_sizes));
-        let mut lattice = Vec::new();
-        let mut lattice_cells: Vec<[u32; 4]> = Vec::new();
+        let mut lattice: Vec<[u32; 2]> = try_with_capacity(active_cells.saturating_mul(4))?;
+        let mut lattice_cells: Vec<[u32; 4]> = try_with_capacity(active_cells.saturating_mul(4))?;
         // The strokes along the lines trims cut inside cells, which the
         // outline below draws too.
         let mut cut_strokes: Vec<[u32; 2]> = Vec::new();
         let rows = self.lattice.rows();
-        for (cell, _) in self.active.iter().enumerate().filter(|(_, active)| **active) {
+        for (visited, (cell, _)) in self.active.iter().enumerate().filter(|(_, active)| **active).enumerate() {
+            if visited % CHECK_EVERY == 0 {
+                if cancel.is_cancelled() {
+                    bail!(crate::app::jobs::Cancelled);
+                }
+                overflowed()?;
+            }
+            seen_cells.advance_by(1);
             let (column, row) = (cell % columns, cell / columns);
             let a = row * (columns + 1) + column;
             let d = a + columns + 1;
@@ -1282,16 +1315,16 @@ impl PrismoidGrid {
             ];
             let neighbour = |column: usize, row: usize| {
                 if column < columns && row < rows && active(column, row) {
-                    (row * columns + column) as u32
+                    index(row * columns + column)
                 } else {
                     UNSET
                 }
             };
             let side_cells = [
-                [cell as u32, UNSET, UNSET, UNSET],
-                [cell as u32, neighbour(column + 1, row), UNSET, UNSET],
-                [cell as u32, neighbour(column, row + 1), UNSET, UNSET],
-                [cell as u32, UNSET, UNSET, UNSET],
+                [index(cell), UNSET, UNSET, UNSET],
+                [index(cell), neighbour(column + 1, row), UNSET, UNSET],
+                [index(cell), neighbour(column, row + 1), UNSET, UNSET],
+                [index(cell), UNSET, UNSET, UNSET],
             ];
             for (side, (from, to, _)) in sides.into_iter().enumerate().filter(|(_, (_, _, drawn))| *drawn) {
                 let node = |corner: usize| (corner % (columns + 1), corner / (columns + 1));
@@ -1300,7 +1333,7 @@ impl PrismoidGrid {
                         for height in [|end: &CutPoint| end.roof, |end: &CutPoint| end.floor] {
                             let [one, other] = ends.map(|end| {
                                 vertices.push(mesh_vertex(self.lattice.to_world(end.plan).extend(height(&end))));
-                                vertices.len() as u32 - 1
+                                index(vertices.len() - 1)
                             });
                             lattice.push([one, other]);
                             lattice_cells.push(side_cells[side]);
@@ -1317,11 +1350,11 @@ impl PrismoidGrid {
             }
             for line in self.cut_lines(cell, &u_edges, &v_edges) {
                 for stroke in self.cut_line_strokes(line) {
-                    let first = vertices.len() as u32;
+                    let first = index(vertices.len());
                     vertices.extend(stroke.map(mesh_vertex));
-                    lattice.push([first, first + 1]);
-                    lattice_cells.push([cell as u32, UNSET, UNSET, UNSET]);
-                    cut_strokes.push([first, first + 1]);
+                    lattice.push([first, first.wrapping_add(1)]);
+                    lattice_cells.push([index(cell), UNSET, UNSET, UNSET]);
+                    cut_strokes.push([first, first.wrapping_add(1)]);
                 }
             }
             for corner in [a, a + 1, d + 1, d] {
@@ -1346,8 +1379,12 @@ impl PrismoidGrid {
             }
         }
         let (walls, wall_faces) = self.outline_walls();
-        let offset = vertices.len() as u32;
+        let offset = index(vertices.len());
         vertices.extend(walls.iter().map(|position| mesh_vertex(*position)));
+        // Every index below is under the vertex count, so one check covers
+        // the walls' too.
+        index(vertices.len());
+        overflowed()?;
         faces.extend(
             wall_faces
                 .into_iter()
@@ -1358,7 +1395,7 @@ impl PrismoidGrid {
                 .map(|face| face.map(|index| index + offset)),
         );
         // Each wall quad runs from-roof, from-floor, to-roof, to-floor.
-        let mut outline: Vec<[u32; 2]> = (0..walls.len() as u32 / 4)
+        let mut outline: Vec<[u32; 2]> = (0..(walls.len() / 4) as u32)
             .flat_map(|quad| {
                 let first = offset + 4 * quad;
                 [[first, first + 2], [first + 1, first + 3]]
@@ -1366,13 +1403,14 @@ impl PrismoidGrid {
             .collect();
         // The rim also runs along every line a trim cut inside a cell.
         outline.extend(cut_strokes);
-        Some(PrismoidMesh {
+        overflowed()?;
+        Ok(Some(PrismoidMesh {
             vertices,
             faces,
             outline,
             lattice,
             lattice_cells,
-        })
+        }))
     }
 
     /// A surface whose height is the vertical thickness with `None`: the
@@ -2256,8 +2294,8 @@ impl PrismoidGrid {
     /// all, and otherwise cut, its kept roof (or floor) following the
     /// surface inside it. The two sides' kept thicknesses add up to the
     /// source's at every point. A cell the surface covers twice over (it folds
-    /// there), or a cut grid past `budget` triangles, refuses the whole trim;
-    /// a step standing upright on a node line does not.
+    /// there) refuses the whole trim; a step standing upright on a node line
+    /// does not.
     ///
     /// Where the surface lies within `allowance` metres of a roof or floor it
     /// is taken as exactly on it (the nearer one where two are that close),
@@ -2271,12 +2309,9 @@ impl PrismoidGrid {
         slack: f64,
         keep_below: bool,
         allowance: f64,
-        budget: usize,
         cancel: &CancelFlag,
         progress: &Phase,
     ) -> Result<Trimmed, TrimRefusal> {
-        use std::sync::atomic::AtomicBool;
-
         use rayon::prelude::*;
         let lattice = &self.lattice;
         let (columns, rows, cells) = (lattice.columns(), lattice.rows(), lattice.cell_count());
@@ -2285,7 +2320,12 @@ impl PrismoidGrid {
         let taken = self.taken();
         let nodes = self.read_trim_nodes(&read, &taken, &plan, cancel)?;
         progress.set_fraction(0.1);
-        let (mut roof, mut floor) = (self.roof.clone(), self.floor.clone());
+        let copy = |heights: &[f64]| -> Result<Vec<f64>, TrimRefusal> {
+            let mut copied = try_with_capacity(heights.len()).map_err(TrimRefusal::Malformed)?;
+            copied.extend_from_slice(heights);
+            Ok(copied)
+        };
+        let (mut roof, mut floor) = (copy(&self.roof)?, copy(&self.floor)?);
         for (node, at) in nodes.iter().enumerate() {
             // Where the surface gives two heights the node takes the one that
             // leaves the whole cells beside it as they were: the highest to
@@ -2310,14 +2350,14 @@ impl PrismoidGrid {
                 }
             }
         }
-        let (stop, stored, swept) = (AtomicBool::new(false), AtomicUsize::new(0), AtomicUsize::new(0));
+        let swept = AtomicUsize::new(0);
         let sweep = progress.phase(0.1, 0.9);
         let swept_rows: Option<Vec<Vec<(usize, CellCut, f64)>>> = (0..rows)
             .into_par_iter()
             .map_init(CutScratch::default, |scratch, row| {
                 let mut found = Vec::new();
                 for cell in (row * columns..(row + 1) * columns).filter(|cell| taken[*cell]) {
-                    if stop.load(Ordering::Relaxed) || cancel.is_cancelled() {
+                    if cancel.is_cancelled() {
                         return None;
                     }
                     let beyond = self.cell_corners(cell).iter().any(|node| nodes[*node] == Some(SurfaceAt::Beyond));
@@ -2327,24 +2367,12 @@ impl PrismoidGrid {
                     } else {
                         self.cut_cell(cell, &relative, &overlaps, slack, keep_below, allowance, scratch)
                     };
-                    let held = match &outcome {
-                        CellCut::Whole => self.cut.cell_index(cell).map_or(0, |index| (self.cut.starts[index + 1] - self.cut.starts[index]) as usize),
-                        CellCut::Cut(_, triangles, _) => triangles.len(),
-                        _ => 0,
-                    };
-                    if held > 0 && stored.fetch_add(held, Ordering::Relaxed) + held > budget {
-                        stop.store(true, Ordering::Relaxed);
-                        return None;
-                    }
                     found.push((cell, outcome, scratch.touching));
                 }
                 sweep.set_items(swept.fetch_add(1, Ordering::Relaxed) as u64 + 1, rows as u64);
                 Some(found)
             })
             .collect();
-        if stop.load(Ordering::Relaxed) {
-            return Err(TrimRefusal::TooLarge { budget });
-        }
         let swept_rows = swept_rows.ok_or(TrimRefusal::Cancelled)?;
         let folded_cells = swept_rows
             .iter()
@@ -2367,10 +2395,23 @@ impl PrismoidGrid {
             floor_contacts: Vec::new(),
             touching_area: 0.0,
         };
-        let (mut active, mut masked) = (vec![false; cells], vec![false; cells]);
-        let mut reached = vec![false; cells];
-        let mut cut_cells = Vec::new();
-        let mut made = Vec::new();
+        let flags = || try_filled(false, cells).map_err(TrimRefusal::Malformed);
+        let (mut active, mut masked) = (flags()?, flags()?);
+        let mut reached = flags()?;
+        // Every cell the sweep did not drop or fold may add a cut piece, so
+        // the lists are reserved for them here; the pieces' own points and
+        // triangles are small and still grow as they are built.
+        let pieces = swept_rows
+            .iter()
+            .flatten()
+            .filter(|(cell, outcome, _)| match outcome {
+                CellCut::Whole => self.cut.triangles_of(*cell).is_some(),
+                CellCut::Cut(..) => true,
+                _ => false,
+            })
+            .count();
+        let mut cut_cells = try_with_capacity(pieces).map_err(TrimRefusal::Malformed)?;
+        let mut made = try_with_capacity(pieces).map_err(TrimRefusal::Malformed)?;
         for (cell, outcome, touching) in swept_rows.into_iter().flatten() {
             let was_active = usize::from(self.active[cell]);
             if self.active[cell] {
@@ -2920,10 +2961,6 @@ pub(crate) enum TrimRefusal {
     Cancelled,
     /// The trimmed grid failed [`PrismoidGrid::check`].
     Malformed(anyhow::Error),
-    /// The cuts would hold more than `budget` triangles.
-    TooLarge {
-        budget: usize,
-    },
 }
 
 /// A prismoid grid as one closed mesh, with the line round its roof and floor
@@ -4108,7 +4145,27 @@ pub(crate) enum RegularRefusal {
         second: String,
         second_grid: usize,
     },
+    /// The sums or the boxes need `count` entries more than memory holds (or
+    /// than a `usize` counts).
+    OutOfMemory {
+        count: usize,
+    },
     Cancelled,
+}
+
+/// An empty `Vec` with room for `len` items, or the out-of-memory error.
+pub(crate) fn try_with_capacity<T>(len: usize) -> Result<Vec<T>> {
+    let mut vec = Vec::new();
+    vec.try_reserve_exact(len)
+        .map_err(|_| anyhow::anyhow!(tr!("err-grid-out-of-memory", count = len.to_string())))?;
+    Ok(vec)
+}
+
+/// A `Vec` of `len` copies of `value`, or the out-of-memory error.
+pub(crate) fn try_filled<T: Clone>(value: T, len: usize) -> Result<Vec<T>> {
+    let mut vec = try_with_capacity(len)?;
+    vec.resize(len, value);
+    Ok(vec)
 }
 
 /// One grid as [`regular_boxes`] reads it.
@@ -4137,6 +4194,9 @@ pub(crate) fn regular_frame(envelope: &ModelEnvelope, size: f64) -> (DVec3, DVec
     let (lower, upper) = (envelope.lower(), envelope.upper());
     (lower.with_z(snap(lower.z, f64::floor)), upper.with_z(snap(upper.z, f64::ceil)))
 }
+
+/// One row's kept boxes and their records, or nothing when the row keeps none.
+type RegularRow = Option<(Vec<[usize; 3]>, Vec<f64>)>;
 
 /// Cubes of `size` laid across `envelope` from its plan corner, in layers
 /// cut at whole multiples of `size` from RL 0 by [`regular_frame`], and how
@@ -4223,88 +4283,111 @@ pub(crate) fn regular_boxes(grids: &[(&PrismoidGrid, &str)], envelope: &ModelEnv
         let ([_, per_y], [_, offset_y]) = (source.per_block, source.offset);
         (row as i64 * per_y - offset_y).max(0)..((row as i64 + 1) * per_y - offset_y).min(source.grid.lattice.rows() as i64)
     };
-    let measured: Vec<_> = (0..rows)
-        .into_par_iter()
-        .map(|row| {
-            if cancel.is_cancelled() {
-                return None;
-            }
-            if sources.iter().all(|source| cell_rows(source, row).is_empty()) {
-                return Some((Vec::new(), Vec::new()));
-            }
-            let mut sums = vec![0.0; columns * layers * stride];
-            for source in &sources {
-                let grid = source.grid;
-                let cell_columns = grid.lattice.columns() as i64;
-                let [per_x, _] = source.per_block;
-                let [offset_x, _] = source.offset;
-                for cell_row in cell_rows(source, row) {
-                    for cell_column in 0..cell_columns {
-                        let cell = (cell_row * cell_columns + cell_column) as usize;
-                        let column = (cell_column + offset_x).div_euclid(per_x);
-                        if !grid.active[cell] || !(0..columns as i64).contains(&column) {
-                            continue;
-                        }
-                        // As the grid's own summary weighs a cell, a density at
-                        // or below 0 is none; values keep their sign, as the
-                        // derived model of one grid carries them.
-                        let density = source.density.and_then(|values| values.values[cell]).filter(|value| value.is_finite() && *value > 0.0);
-                        grid.layer_volumes(cell, source.stretch, lower.z, size.z, layers, |layer, volume| {
-                            let at = (layer * columns + column as usize) * stride;
-                            let sum = &mut sums[at..at + stride];
-                            sum[0] += volume;
-                            match density {
-                                Some(density) => sum[1] += volume * density,
-                                None => sum[2] += volume,
-                            }
-                            sum[3 + source.label] += volume;
-                            for (values, merged) in &source.qualities {
-                                let Some(value) = values.values[cell].filter(|value| value.is_finite()) else {
-                                    continue;
-                                };
-                                let at = 3 + label_count + 4 * merged;
-                                sum[at] += volume * value;
-                                sum[at + 1] += volume;
-                                if let Some(density) = density {
-                                    sum[at + 2] += volume * density * value;
-                                    sum[at + 3] += volume * density;
-                                }
-                            }
-                        });
-                    }
-                }
-            }
-            let (mut at, mut records) = (Vec::new(), Vec::new());
-            for layer in 0..layers {
-                for column in 0..columns {
-                    let sum = &sums[(layer * columns + column) * stride..][..stride];
-                    if sum[0] <= sliver {
+    // One box row's sums are `columns * layers * stride` numbers; a size that
+    // overflows, or that memory cannot hold, is refused, not aborted on.
+    let slab_len = columns
+        .checked_mul(layers)
+        .and_then(|boxes| boxes.checked_mul(stride))
+        .filter(|len| len.checked_mul(std::mem::size_of::<f64>()).is_some())
+        .ok_or(RegularRefusal::OutOfMemory { count: usize::MAX })?;
+    // Rows run side by side in batches whose slabs together stay within
+    // `SLAB_BATCH_BYTES` bytes (one row at least), and each batch's results are
+    // joined into the output before the next starts, so the peak is the
+    // output plus `min(threads, batch)` slabs, not a slab per row.
+    const SLAB_BATCH_BYTES: usize = 256 << 20;
+    let batch = (SLAB_BATCH_BYTES / (slab_len * std::mem::size_of::<f64>()).max(1)).max(1);
+    let measure = |row: usize| -> Result<RegularRow, RegularRefusal> {
+        if cancel.is_cancelled() {
+            return Ok(None);
+        }
+        if sources.iter().all(|source| cell_rows(source, row).is_empty()) {
+            return Ok(Some((Vec::new(), Vec::new())));
+        }
+        let mut sums: Vec<f64> = Vec::new();
+        sums.try_reserve_exact(slab_len).map_err(|_| RegularRefusal::OutOfMemory { count: slab_len })?;
+        sums.resize(slab_len, 0.0);
+        for source in &sources {
+            let grid = source.grid;
+            let cell_columns = grid.lattice.columns() as i64;
+            let [per_x, _] = source.per_block;
+            let [offset_x, _] = source.offset;
+            for cell_row in cell_rows(source, row) {
+                for cell_column in 0..cell_columns {
+                    let cell = (cell_row * cell_columns + cell_column) as usize;
+                    let column = (cell_column + offset_x).div_euclid(per_x);
+                    if !grid.active[cell] || !(0..columns as i64).contains(&column) {
                         continue;
                     }
-                    let known = sum[2] <= sliver;
-                    at.push([column, row, layer]);
-                    records.push(sum[0]);
-                    records.push(if known { sum[1] } else { f64::NAN });
-                    records.extend_from_slice(&sum[3..3 + label_count]);
-                    for quality in 0..quality_count {
-                        let sums = &sum[3 + label_count + 4 * quality..][..4];
-                        let (weighted, weight) = if known { (sums[2], sums[3]) } else { (sums[0], sums[1]) };
-                        records.push(if weight > 0.0 { weighted / weight } else { f64::NAN });
-                    }
+                    // As the grid's own summary weighs a cell, a density at
+                    // or below 0 is none; values keep their sign, as the
+                    // derived model of one grid carries them.
+                    let density = source.density.and_then(|values| values.values[cell]).filter(|value| value.is_finite() && *value > 0.0);
+                    grid.layer_volumes(cell, source.stretch, lower.z, size.z, layers, |layer, volume| {
+                        let at = (layer * columns + column as usize) * stride;
+                        let sum = &mut sums[at..at + stride];
+                        sum[0] += volume;
+                        match density {
+                            Some(density) => sum[1] += volume * density,
+                            None => sum[2] += volume,
+                        }
+                        sum[3 + source.label] += volume;
+                        for (values, merged) in &source.qualities {
+                            let Some(value) = values.values[cell].filter(|value| value.is_finite()) else {
+                                continue;
+                            };
+                            let at = 3 + label_count + 4 * merged;
+                            sum[at] += volume * value;
+                            sum[at + 1] += volume;
+                            if let Some(density) = density {
+                                sum[at + 2] += volume * density * value;
+                                sum[at + 3] += volume * density;
+                            }
+                        }
+                    });
                 }
             }
-            progress.set_items(finished.fetch_add(1, Ordering::Relaxed) + 1, rows as u64);
-            Some((at, records))
-        })
-        .collect();
-    // Rows joined in order, each freed as it is taken.
-    let count = measured.iter().map(|row| row.as_ref().map_or(0, |(at, _)| at.len())).sum::<usize>();
-    let mut at = Vec::with_capacity(count);
-    let mut records = Vec::with_capacity(count * width);
-    for row in measured {
-        let (row_at, row_records) = row.ok_or(RegularRefusal::Cancelled)?;
-        at.extend(row_at);
-        records.extend(row_records);
+        }
+        let kept = sums.chunks_exact(stride).filter(|sum| sum[0] > sliver).count();
+        let (mut at, mut records) = (Vec::new(), Vec::new());
+        let held = kept.checked_mul(width).ok_or(RegularRefusal::OutOfMemory { count: kept })?;
+        at.try_reserve_exact(kept).map_err(|_| RegularRefusal::OutOfMemory { count: kept })?;
+        records.try_reserve_exact(held).map_err(|_| RegularRefusal::OutOfMemory { count: held })?;
+        for layer in 0..layers {
+            for column in 0..columns {
+                let sum = &sums[(layer * columns + column) * stride..][..stride];
+                if sum[0] <= sliver {
+                    continue;
+                }
+                let known = sum[2] <= sliver;
+                at.push([column, row, layer]);
+                records.push(sum[0]);
+                records.push(if known { sum[1] } else { f64::NAN });
+                records.extend_from_slice(&sum[3..3 + label_count]);
+                for quality in 0..quality_count {
+                    let sums = &sum[3 + label_count + 4 * quality..][..4];
+                    let (weighted, weight) = if known { (sums[2], sums[3]) } else { (sums[0], sums[1]) };
+                    records.push(if weight > 0.0 { weighted / weight } else { f64::NAN });
+                }
+            }
+        }
+        progress.set_items(finished.fetch_add(1, Ordering::Relaxed) + 1, rows as u64);
+        Ok(Some((at, records)))
+    };
+    let (mut at, mut records): (Vec<[usize; 3]>, Vec<f64>) = (Vec::new(), Vec::new());
+    for first in (0..rows).step_by(batch) {
+        if cancel.is_cancelled() {
+            return Err(RegularRefusal::Cancelled);
+        }
+        let measured = (first..(first + batch).min(rows)).into_par_iter().map(&measure).collect::<Result<Vec<_>, _>>()?;
+        for row in measured {
+            let (row_at, row_records) = row.ok_or(RegularRefusal::Cancelled)?;
+            at.try_reserve(row_at.len()).map_err(|_| RegularRefusal::OutOfMemory { count: at.len() + row_at.len() })?;
+            records.try_reserve(row_records.len()).map_err(|_| RegularRefusal::OutOfMemory {
+                count: records.len() + row_records.len(),
+            })?;
+            at.extend(row_at);
+            records.extend(row_records);
+        }
     }
     Ok(RegularBoxes {
         dims,

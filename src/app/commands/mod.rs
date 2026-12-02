@@ -50,7 +50,7 @@ use crate::{
     i18n::tr,
     model::Command,
     ui::state::{ActiveTool, UiCommand},
-    userspace_error, userspace_log, userspace_warn,
+    userspace_error, userspace_log,
 };
 
 impl<'a> App<'a> {
@@ -790,6 +790,10 @@ impl<'a> App<'a> {
             }
             UiCommand::CancelVideoExport => {
                 self.cancel_video_export();
+                Ok(())
+            }
+            UiCommand::CancelTask(ticket) => {
+                self.cancel_task(ticket);
                 Ok(())
             }
             UiCommand::SetAutoRun(auto_run) => {
@@ -2002,30 +2006,6 @@ impl<'a> App<'a> {
                 Ok(())
             }
             UiCommand::CreateBlockModelFromPrismoidGrids(grid_ids) => {
-                let items: Vec<_> = self.prismoid_grids.iter().filter(|item| grid_ids.contains(&item.id)).collect();
-                let too_fine = items
-                    .iter()
-                    .find_map(|item| block_model::prismoid_cells_too_fine(&item.grid).map(|size| (item.name.clone(), size)));
-                if let Some((grid, size)) = too_fine {
-                    userspace_warn!(
-                        "{}",
-                        tr!(
-                            "cmd-prismoid-grid-cells-too-fine",
-                            grid = grid,
-                            size = prismoid_grid::cell_size(size),
-                            least = prismoid_grid::cell_size(block_model::LEAST_PRISMOID_BLOCK_SIZE)
-                        )
-                    );
-                    return Ok(());
-                }
-                // Several grids make one model; one keeps no count budget.
-                let active: Vec<usize> = items.iter().map(|item| item.summary.active_cells).collect();
-                if grid_ids.len() > 1
-                    && let Some(issue) = block_model::stacked_over_budget(&active)
-                {
-                    userspace_warn!("{issue}");
-                    return Ok(());
-                }
                 let result = self.create_block_model_from_prismoid_grids(grid_ids);
                 if result.is_ok() {
                     self.editor.tri_prismoid_block_open = false;
