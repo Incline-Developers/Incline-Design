@@ -3,7 +3,7 @@ use anyhow::{Context, Result};
 use crate::{
     app::App,
     i18n::tr,
-    model::{Command, Document, Layer, LayerId, Object, SceneEntityId, SectionKind},
+    model::{Command, Document, Layer, LayerId, MemberTarget, Object, SceneEntityId, SectionKind},
     userspace_log,
 };
 
@@ -46,6 +46,7 @@ impl<'a> App<'a> {
             folder: None,
             section: SectionKind::natural_layer(),
             reference: None,
+            shown_with_folder: false,
         };
         self.execute_edit(Command::AddLayerSnapshot { layer, objects: Vec::new() });
 
@@ -130,6 +131,7 @@ impl<'a> App<'a> {
             folder: source_layer.folder,
             section: source_layer.section,
             reference: None,
+            shown_with_folder: false,
         };
         let duplicate_objects: Vec<Object> = source_objects
             .into_iter()
@@ -154,6 +156,13 @@ impl<'a> App<'a> {
     }
 
     fn set_layer_loaded(&mut self, layer_id: LayerId, loaded: bool) {
+        self.set_layer_loaded_as(layer_id, loaded, loaded);
+    }
+
+    /// [`Self::set_layer_loaded`], saying whether this is a show that drops the
+    /// layer's collection's remembered set: a failed unload putting the layer
+    /// back is not.
+    pub(crate) fn set_layer_loaded_as(&mut self, layer_id: LayerId, loaded: bool, shown: bool) {
         self.activate_project_for_layer(layer_id);
         if !loaded {
             self.cancel_jobs(|key| matches!(key, crate::app::jobs::JobKey::LayerResidency { layer: pending, restoring: true, .. } if *pending == layer_id));
@@ -166,24 +175,26 @@ impl<'a> App<'a> {
         if layer.loaded == loaded {
             return;
         }
-        let set_loaded = Command::SetLayerLoaded {
+        let mut commands = vec![Command::SetLayerLoaded {
             id: layer_id,
             before: layer.loaded,
             after: loaded,
-        };
+        }];
         // Loading always brings a layer in visible, whatever its eye said
         // before it was unloaded.
         if loaded && layer.hidden {
-            self.execute_edit(Command::Batch(vec![
-                set_loaded,
-                Command::SetLayerHidden {
-                    id: layer_id,
-                    before: true,
-                    after: false,
-                },
-            ]));
-        } else {
-            self.execute_edit(set_loaded);
+            commands.push(Command::SetLayerHidden {
+                id: layer_id,
+                before: true,
+                after: false,
+            });
+        }
+        // Shown, it drops its collection's remembered set in the same step.
+        if shown {
+            commands.extend(self.forget_folder_commands(MemberTarget::Layer(layer_id)));
+        }
+        if let Some(command) = Command::step(commands) {
+            self.execute_edit(command);
         }
     }
 
@@ -202,11 +213,18 @@ impl<'a> App<'a> {
             return;
         }
         let before = layer.hidden;
-        self.execute_edit(Command::SetLayerHidden {
+        let mut commands = vec![Command::SetLayerHidden {
             id: layer_id,
             before,
             after: !visible,
-        });
+        }];
+        // Shown, it drops its collection's remembered set in the same step.
+        if visible {
+            commands.extend(self.forget_folder_commands(MemberTarget::Layer(layer_id)));
+        }
+        if let Some(command) = Command::step(commands) {
+            self.execute_edit(command);
+        }
         self.invalidate_geometry();
     }
 

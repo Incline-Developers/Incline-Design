@@ -121,6 +121,11 @@ pub(crate) struct Layer {
     /// `loaded`.
     #[serde(skip)]
     pub(crate) hidden: bool,
+    /// Set when the layer's collection eye hid it while it was showing; the
+    /// collection's eye un-hides it. For the session only, never written: a
+    /// hidden layer reopens unloaded, and the eye loads nothing.
+    #[serde(skip)]
+    pub(crate) shown_with_folder: bool,
     pub(crate) elevation: f32,
     /// Folder this layer sits in, or `None` for the section root.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1770,6 +1775,7 @@ impl Document {
             color,
             loaded,
             hidden: false,
+            shown_with_folder: false,
             elevation,
             folder: None,
             section: SectionKind::natural_layer(),
@@ -2402,6 +2408,14 @@ impl Document {
             self.touch();
         }
         true
+    }
+
+    /// Mark a layer as hidden by its collection's eye while it was showing.
+    /// Never written, so not an unsaved change.
+    pub(crate) fn set_layer_shown_with_folder(&mut self, id: LayerId, shown: bool) {
+        if let Some(layer) = self.layers.iter_mut().find(|layer| layer.id == id) {
+            layer.shown_with_folder = shown;
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -3092,6 +3106,14 @@ impl EditTarget<'_> {
         triangulations.chain(rasters).chain(point_clouds).chain(block_models).chain(drill_holes).collect()
     }
 
+    /// Set an item's collection-eye flag. Never written, so not an edit to
+    /// the item: its epoch stays.
+    fn set_item_shown_with_folder(&mut self, item: ItemRef, shown: bool) {
+        if let Some(state) = self.item_state_mut(item) {
+            state.shown_with_folder = shown;
+        }
+    }
+
     fn item_folder(&self, item: ItemRef) -> Option<FolderId> {
         self.item_state(item).and_then(|state| state.folder)
     }
@@ -3609,6 +3631,15 @@ pub(crate) enum Command {
         before: Placement,
         after: Placement,
     },
+    /// Set or clear a member's collection-eye flag: it was showing when its
+    /// collection's eye hid it. Layers keep it in the document, items in their
+    /// [`project::ProjectItemState`].
+    #[serde(skip)]
+    SetShownWithFolder {
+        member: MemberTarget,
+        before: bool,
+        after: bool,
+    },
     /// Load or unload a design layer.
     SetLayerLoaded {
         id: LayerId,
@@ -3800,7 +3831,7 @@ impl Command {
                     .saturating_add(layers.len().saturating_mul(size_of::<LayerId>()))
                     .saturating_add(items.len().saturating_mul(size_of::<ItemRef>())),
                 Command::RenameFolder { before, after, .. } => before.len().saturating_add(after.len()),
-                Command::SetLayerPlacement { .. } | Command::SetItemPlacement { .. } => 0,
+                Command::SetLayerPlacement { .. } | Command::SetItemPlacement { .. } | Command::SetShownWithFolder { .. } => 0,
                 Command::ReplaceItem { other, .. } => other.as_ref().map_or(0, OpenItem::estimated_bytes),
                 Command::SetItemStyle { before, after, .. } => before.estimated_bytes().saturating_add(after.estimated_bytes()),
                 Command::SetSchedulePlan { before, after } => before.estimated_bytes().saturating_add(after.estimated_bytes()),
@@ -3960,6 +3991,13 @@ impl Command {
                     into.push(*item);
                 }
             }
+            Command::SetShownWithFolder {
+                member: MemberTarget::Item(item), ..
+            } => {
+                if !into.contains(item) {
+                    into.push(*item);
+                }
+            }
             Command::DeleteFolder { items, .. } => {
                 for item in items {
                     if !into.contains(item) {
@@ -3995,6 +4033,9 @@ impl Command {
             | Command::AddFolder { .. }
             | Command::RenameFolder { .. }
             | Command::SetLayerPlacement { .. }
+            | Command::SetShownWithFolder {
+                member: MemberTarget::Layer(_), ..
+            }
             | Command::SetHaulNetwork { .. }
             | Command::EditSolid { .. }
             | Command::SetSchedulePlan { .. } => {}
@@ -4118,6 +4159,10 @@ impl Command {
             Command::SetItemPlacement { item, after, .. } => {
                 target.place_item(*item, *after);
             }
+            Command::SetShownWithFolder { member, after, .. } => match member {
+                MemberTarget::Layer(id) => target.document.set_layer_shown_with_folder(*id, *after),
+                MemberTarget::Item(item) => target.set_item_shown_with_folder(*item, *after),
+            },
             Command::SetLayerLoaded { id, after, .. } => {
                 target.document.set_layer_loaded(*id, *after);
                 target.effects.document_changed = true;
@@ -4282,6 +4327,10 @@ impl Command {
             Command::SetItemPlacement { item, before, .. } => {
                 target.place_item(*item, *before);
             }
+            Command::SetShownWithFolder { member, before, .. } => match member {
+                MemberTarget::Layer(id) => target.document.set_layer_shown_with_folder(*id, *before),
+                MemberTarget::Item(item) => target.set_item_shown_with_folder(*item, *before),
+            },
             Command::SetLayerLoaded { id, before, .. } => {
                 target.document.set_layer_loaded(*id, *before);
                 target.effects.document_changed = true;

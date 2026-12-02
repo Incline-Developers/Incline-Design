@@ -552,6 +552,7 @@ impl<'a> App<'a> {
             color: source.color,
             loaded: true,
             hidden: false,
+            shown_with_folder: false,
             elevation: source.elevation,
             folder: place.and_then(|(_, folder)| folder),
             section: place.map_or(source.section, |(section, _)| section),
