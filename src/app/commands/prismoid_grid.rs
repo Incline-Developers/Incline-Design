@@ -2967,6 +2967,7 @@ fn ramp_raster(name: &str, positions: impl Iterator<Item = Option<f32>>, size: [
         projection: String::new(),
         driver_name: String::new(),
         nearest,
+        draped_only: true,
     }
 }
 
