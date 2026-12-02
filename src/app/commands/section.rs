@@ -7,7 +7,7 @@
 use crate::{
     app::App,
     i18n::tr,
-    model::{Command, FolderId, ItemRef, LayerId, MemberKind, SceneEntityId, SectionKind},
+    model::{Command, FolderId, ItemRef, LayerId, MemberKind, MemberTarget, SceneEntityId, SectionKind},
     ui::state::ExplorerSection,
     userspace_log,
 };
@@ -98,8 +98,14 @@ impl<'a> App<'a> {
 
     /// Show or hide everything filed in one explorer folder (a collection),
     /// as a single undo step, as its heading's right-click menu does.
-    /// Showing loads whatever is unloaded; hiding unloads nothing.
-    pub(crate) fn set_folder_visible(&mut self, section: SectionKind, folder: FolderId, visible: bool) {
+    /// Showing loads whatever is unloaded; hiding unloads nothing. Without
+    /// `load`, as the collection's eye does it, showing un-hides only what is
+    /// loaded, bringing back what the last hide had showing.
+    pub(crate) fn set_folder_visible(&mut self, section: SectionKind, folder: FolderId, visible: bool, load: bool) {
+        if visible && !load {
+            self.unhide_folder(section, folder);
+            return;
+        }
         let Some(project) = self.workspace.active_project() else {
             return;
         };
@@ -120,7 +126,7 @@ impl<'a> App<'a> {
             .map(|layer| layer.id)
             .collect();
         let items = self.folder_items(section, folder);
-        let Some(changed) = self.set_rows_visible(items, layers, visible, false, move |app| app.set_folder_visible(section, folder, visible)) else {
+        let Some(changed) = self.set_rows_visible(items, layers, visible, false, move |app| app.set_folder_visible(section, folder, visible, load)) else {
             return;
         };
         userspace_log!(
@@ -216,7 +222,59 @@ impl<'a> App<'a> {
                 }
             })
         }));
+        // The collections' remembered sets go with it, in the same step.
+        commands.extend(self.collection_set_commands(items, layers, visible));
         commands
+    }
+
+    /// The command that un-hides one loaded collection member.
+    fn unhide_member_command(&self, target: MemberTarget) -> Option<Command> {
+        match target {
+            MemberTarget::Layer(id) => Some(Command::SetLayerHidden { id, before: true, after: false }),
+            MemberTarget::Item(item) => self.item_style_command(item, |style| style.with_hidden(false)),
+        }
+    }
+
+    /// The collection eye's show: un-hide the members its hide remembered, or
+    /// every member when none is remembered, as one undo step, and forget the
+    /// set. It never loads anything: an unloaded member stays so until it is
+    /// loaded itself. With nothing loaded to bring back it changes nothing.
+    fn unhide_folder(&mut self, section: SectionKind, folder: FolderId) {
+        let members: Vec<_> = self
+            .collection_members()
+            .into_iter()
+            .filter(|member| member.section == section && member.folder == folder)
+            .collect();
+        let any_flagged = members.iter().any(|member| member.flagged);
+        let unhiding: Vec<_> = members
+            .iter()
+            .filter(|member| member.loaded && !member.visible && (!any_flagged || member.flagged))
+            .map(|member| member.target)
+            .collect();
+        if unhiding.is_empty() {
+            return;
+        }
+        let mut commands: Vec<Command> = members
+            .iter()
+            .filter(|member| member.flagged)
+            .map(|member| Command::SetShownWithFolder {
+                member: member.target,
+                before: true,
+                after: false,
+            })
+            .collect();
+        commands.extend(unhiding.iter().filter_map(|target| self.unhide_member_command(*target)));
+        for target in unhiding {
+            if let MemberTarget::Item(item) = target
+                && let Some(entity) = item_entity(item)
+            {
+                self.editor.hidden_handles.remove(&entity);
+            }
+        }
+        if let Some(command) = Command::step(commands) {
+            self.execute_edit(command);
+        }
+        self.invalidate_geometry();
     }
 
     /// Lock or unlock every item in one explorer section.

@@ -519,12 +519,33 @@ fn tagged_count<T: SectionEntry>(items: &[T], section: SectionKind) -> usize {
 /// Draw one explorer folder: a collapsible group holding its members, whose
 /// heading row is both its right-click menu and the target a row of a kind
 /// `Z` listens for is dropped onto to move it in here.
-fn folder_group<Z: DropZone>(ui: &mut egui::Ui, section: SectionKind, folder: &Folder, commands: &mut Vec<UiCommand>, body: impl FnOnce(&mut egui::Ui, &mut Vec<UiCommand>)) {
+///
+/// `visible` is the collection's eye: whether any member shows, or `None` for a
+/// collection with no member, which has nothing to show or hide.
+fn folder_group<Z: DropZone>(
+    ui: &mut egui::Ui,
+    section: SectionKind,
+    folder: &Folder,
+    visible: Option<bool>,
+    commands: &mut Vec<UiCommand>,
+    body: impl FnOnce(&mut egui::Ui, &mut Vec<UiCommand>),
+) {
     // Keyed by section and id, not by name, so renaming a folder leaves it as
     // open or as shut as the user left it.
-    let (toggle, heading, _) = ExplorerHeader::new(egui::Id::unique((section.key(), folder.id)), folder.name.as_str())
-        .icon(unthemed_icon!("folder.svg"))
-        .show(ui, |ui| body(ui, commands));
+    let mut header = ExplorerHeader::new(egui::Id::unique((section.key(), folder.id)), folder.name.as_str()).icon(unthemed_icon!("folder.svg"));
+    if let Some(visible) = visible {
+        header = header.visibility_toggle(visible);
+    }
+    let (toggle, heading, _, visibility_clicked) = header.show_with_visibility(ui, |ui| body(ui, commands));
+    // The eye un-hides only what is loaded; Reveal All below loads the rest.
+    if visibility_clicked && let Some(visible) = visible {
+        commands.push(UiCommand::SetFolderVisible {
+            section,
+            folder: folder.id,
+            visible: !visible,
+            load: false,
+        });
+    }
     let row = toggle.union(heading.inner);
     if let Some(member) = Z::dropped(&row, section) {
         // `section` is this zone's own section, not necessarily where
@@ -550,6 +571,7 @@ fn folder_group<Z: DropZone>(ui: &mut egui::Ui, section: SectionKind, folder: &F
                 section,
                 folder: folder.id,
                 visible: true,
+                load: true,
             });
             ui.close();
         }
@@ -558,6 +580,7 @@ fn folder_group<Z: DropZone>(ui: &mut egui::Ui, section: SectionKind, folder: &F
                 section,
                 folder: folder.id,
                 visible: false,
+                load: true,
             });
             ui.close();
         }
@@ -893,6 +916,9 @@ fn layer_row(ui: &mut egui::Ui, commands: &mut Vec<UiCommand>, layer: &UiLayerEn
 trait RowSource {
     /// Draw the entries shown at `folder`, and report whether there were any.
     fn draw(&mut self, ui: &mut egui::Ui, commands: &mut Vec<UiCommand>, rows: &mut Vec<ExplorerRow>, section: SectionKind, folder: Option<FolderId>, folders: &[Folder]) -> bool;
+    /// How many entries sit in `folder` under `section`, and how many of
+    /// them are visible (loaded and not hidden).
+    fn folder_visibility(&self, section: SectionKind, folder: FolderId) -> (usize, usize);
     /// Whether any entry under `section` is shown from `reference`.
     fn has_referenced(&self, section: SectionKind, reference: ReferenceId) -> bool;
     /// Draw the entries under `section` shown from `reference`.
@@ -922,6 +948,17 @@ impl<T: SectionEntry, F: FnMut(&mut egui::Ui, &mut Vec<UiCommand>, &mut Vec<Expl
             (self.draw)(ui, commands, rows, item);
         }
         any
+    }
+
+    fn folder_visibility(&self, section: SectionKind, folder: FolderId) -> (usize, usize) {
+        let members = self
+            .items
+            .iter()
+            .filter(|item| item.section() == section && item.reference().is_none() && item.folder() == Some(folder));
+        members.fold((0, 0), |(all, shown), item| {
+            let row = item.referenced_row();
+            (all + 1, shown + usize::from(row.loaded && !row.hidden))
+        })
     }
 
     fn has_referenced(&self, section: SectionKind, reference: ReferenceId) -> bool {
@@ -957,7 +994,11 @@ fn draw_section_body<Z: DropZone>(
     sources: &mut [&mut dyn RowSource],
 ) {
     for folder in folders {
-        folder_group::<Z>(ui, section, folder, commands, |ui, commands| {
+        let (members, shown) = sources.iter().fold((0, 0), |(all, shown), source| {
+            let (members, visible) = source.folder_visibility(section, folder.id);
+            (all + members, shown + visible)
+        });
+        folder_group::<Z>(ui, section, folder, (members > 0).then_some(shown > 0), commands, |ui, commands| {
             let mut any = false;
             for source in sources.iter_mut() {
                 any |= source.draw(ui, commands, rows, section, Some(folder.id), folders);
