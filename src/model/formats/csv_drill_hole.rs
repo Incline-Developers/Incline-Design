@@ -744,13 +744,6 @@ pub(crate) fn bundle_anchor<'a>(files: impl IntoIterator<Item = &'a CsvDrillFile
     segments
 }
 
-/// A bundle's dataset and, when it carries geophysics files, their link.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) struct ParsedBundle {
-    pub(crate) dataset: DrillHoleDataset,
-    pub(crate) geophysics: Option<crate::model::geophysics::GeophysicsLink>,
-}
-
 /// Every mapping is checked before any file is read, so a bad one fails the
 /// import at once; geophysics hangs off the holes the [`bundle_anchor`]
 /// defines, the same rule the import dialog applies.
@@ -766,10 +759,10 @@ fn check_purposes<'a>(files: impl IntoIterator<Item = &'a CsvDrillFileMapping>) 
     Ok(())
 }
 
-/// Tables are read whole; geophysics files are read through for their
-/// index, never held whole.
+/// Tables are read whole; geophysics files are read through once, a row at
+/// a time, and their readings kept on the dataset.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn parse_paths(files: &[CsvDrillFileMapping], control: StreamControl<'_>) -> Result<ParsedBundle, CsvDrillError> {
+pub(crate) fn parse_paths(files: &[CsvDrillFileMapping], control: StreamControl<'_>) -> Result<DrillHoleDataset, CsvDrillError> {
     check_purposes(files)?;
     let (streams, tables): (Vec<_>, Vec<_>) = files
         .iter()
@@ -779,25 +772,39 @@ pub(crate) fn parse_paths(files: &[CsvDrillFileMapping], control: StreamControl<
         .iter()
         .map(|mapping| std::fs::read(&mapping.path).map_err(CsvDrillError::Io))
         .collect::<Result<Vec<_>, _>>()?;
-    let sizes = streams
-        .iter()
-        .map(|mapping| std::fs::metadata(&mapping.path).map_or(0, |metadata| metadata.len()))
-        .collect::<Vec<_>>();
-    let mut work = BundleWork::new(buffers.iter().map(|bytes| bytes.len() as u64).sum(), sizes.iter().sum(), control);
-    let dataset = parse_tables(tables.iter().copied().zip(buffers.iter().map(Vec::as_slice)))?;
+    let sizes: u64 = streams.iter().map(|mapping| std::fs::metadata(&mapping.path).map_or(0, |metadata| metadata.len())).sum();
+    let work = BundleWork::new(buffers.iter().map(|bytes| bytes.len() as u64).sum(), sizes, control);
+    let mut dataset = parse_tables(tables.iter().copied().zip(buffers.iter().map(Vec::as_slice)))?;
     drop(buffers);
     work.tables_done();
+    // A file that will not open is left out like one that will not read.
     let opened = streams
         .into_iter()
-        .zip(sizes)
-        .map(|(mapping, size)| (mapping, size, super::csv_geophysics::open_for_index(&mapping.path)));
-    let geophysics = link_geophysics(&dataset, opened, &mut work)?;
-    Ok(ParsedBundle { dataset, geophysics })
+        .filter_map(|mapping| {
+            let name = mapping.path.display().to_string();
+            match std::fs::File::open(&mapping.path) {
+                Ok(file) => Some(super::csv_geophysics::GeophysicsFile {
+                    name,
+                    columns: super::csv_geophysics::ColumnSource::Mapped(&mapping.columns),
+                    input: std::io::BufReader::with_capacity(1024 * 1024, file),
+                }),
+                Err(error) => {
+                    userspace_warn!(
+                        "{}",
+                        crate::i18n::tr!("common-file-was-left-out-downhole", file = name, error = CsvDrillError::Io(error).to_string())
+                    );
+                    None
+                }
+            }
+        })
+        .collect();
+    dataset.geophysics = read_geophysics(&dataset, opened, &work)?;
+    Ok(dataset)
 }
 
-/// A bundle's tables, in memory as the browser hands them over. Its
-/// geophysics files are not among them: they are linked once the dataset
-/// exists, and read from the picked files a hole at a time.
+/// A bundle's files in memory as the browser hands them over: the tables
+/// and the geophysics files, which are read from their bytes the same way
+/// as from disk.
 #[cfg(any(target_arch = "wasm32", test))]
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code, reason = "the browser import uses this; native builds it only for tests"))]
 pub(crate) fn parse_bundle_tables<'a>(
@@ -809,10 +816,23 @@ pub(crate) fn parse_bundle_tables<'a>(
     if (control.cancelled)() {
         return Err(CsvDrillError::Cancelled);
     }
-    let tables = tables.into_iter().collect::<Vec<_>>();
-    let work = BundleWork::new(tables.iter().map(|(_, bytes)| bytes.len() as u64).sum(), 0, control);
-    let dataset = parse_tables(tables)?;
+    let (streams, tables): (Vec<_>, Vec<_>) = tables.into_iter().partition(|(mapping, _)| mapping.role == CsvDrillFileRole::Geophysics);
+    let work = BundleWork::new(
+        tables.iter().map(|(_, bytes)| bytes.len() as u64).sum(),
+        streams.iter().map(|(_, bytes)| bytes.len() as u64).sum(),
+        control,
+    );
+    let mut dataset = parse_tables(tables)?;
     work.tables_done();
+    let opened = streams
+        .into_iter()
+        .map(|(mapping, bytes)| super::csv_geophysics::GeophysicsFile {
+            name: mapping.path.display().to_string(),
+            columns: super::csv_geophysics::ColumnSource::Mapped(&mapping.columns),
+            input: bytes,
+        })
+        .collect();
+    dataset.geophysics = read_geophysics(&dataset, opened, &work)?;
     Ok(dataset)
 }
 
@@ -823,9 +843,6 @@ struct BundleWork<'c> {
     control: StreamControl<'c>,
     tables: u64,
     whole: u64,
-    /// Geophysics bytes of the files already read.
-    #[cfg(not(target_arch = "wasm32"))]
-    streamed: u64,
 }
 
 impl<'c> BundleWork<'c> {
@@ -834,8 +851,6 @@ impl<'c> BundleWork<'c> {
             control,
             tables,
             whole: (tables + geophysics).max(1),
-            #[cfg(not(target_arch = "wasm32"))]
-            streamed: 0,
         }
     }
 
@@ -848,50 +863,29 @@ impl<'c> BundleWork<'c> {
     }
 }
 
-/// Index every geophysics file for the dataset's holes. The geophysics
-/// hangs off the dataset, not the other way round, and each file stands
-/// alone: one that fails is left out with a warning, the others are linked,
-/// and the drillholes load either way.
-#[cfg(not(target_arch = "wasm32"))]
-fn link_geophysics<'m, R: std::io::BufRead>(
+/// Read every geophysics file for the dataset's holes. The geophysics hangs
+/// off the dataset, not the other way round: a file that fails is left out
+/// with a warning, and the drillholes load either way.
+fn read_geophysics<R: std::io::BufRead>(
     dataset: &DrillHoleDataset,
-    streams: impl IntoIterator<Item = (&'m CsvDrillFileMapping, u64, Result<(crate::model::geophysics::FileIdentity, R), CsvDrillError>)>,
-    work: &mut BundleWork<'_>,
-) -> Result<Option<crate::model::geophysics::GeophysicsLink>, CsvDrillError> {
-    let known = dataset.holes.iter().map(|hole| hole.dhid.clone()).collect::<std::collections::HashSet<_>>();
-    let mut files = Vec::new();
-    for (mapping, size, input) in streams {
-        if (work.control.cancelled)() {
-            return Err(CsvDrillError::Cancelled);
+    files: Vec<super::csv_geophysics::GeophysicsFile<'_, R>>,
+    work: &BundleWork<'_>,
+) -> Result<Option<std::sync::Arc<crate::model::geophysics::Geophysics>>, CsvDrillError> {
+    if files.is_empty() {
+        return Ok(None);
+    }
+    let known = dataset.holes.iter().map(|hole| hole.dhid.clone()).collect::<HashSet<_>>();
+    match super::csv_geophysics::read_files(files, &known, work.control.cancelled, &mut |bytes| work.report(bytes)) {
+        Ok(read) => {
+            (work.control.progress)(1.0);
+            Ok((!read.is_empty()).then(|| std::sync::Arc::new(read)))
         }
-        let streamed = work.streamed;
-        let outcome = input.and_then(|(identity, input)| {
-            let path = mapping.path.clone();
-            super::csv_geophysics::index_file(
-                path,
-                identity,
-                super::csv_geophysics::ColumnSource::Mapped(&mapping.columns),
-                &known,
-                input,
-                work.control.cancelled,
-                &mut |bytes| work.report(streamed + bytes),
-            )
-        });
-        work.streamed += size;
-        work.report(work.streamed);
-        match outcome {
-            Ok(indexed) => {
-                indexed.report.log(&indexed.file);
-                files.push(indexed.file);
-            }
-            Err(CsvDrillError::Cancelled) => return Err(CsvDrillError::Cancelled),
-            Err(error) => userspace_warn!(
-                "{}",
-                crate::i18n::tr!("common-file-was-left-out-downhole", file = mapping.path.display().to_string(), error = error.to_string())
-            ),
+        Err(CsvDrillError::Cancelled) => Err(CsvDrillError::Cancelled),
+        Err(error) => {
+            userspace_warn!("{}", crate::i18n::tr!("csv-geophysics-readings-not-kept", error = error.to_string()));
+            Ok(None)
         }
     }
-    Ok((!files.is_empty()).then(|| crate::model::geophysics::GeophysicsLink::new(files)))
 }
 
 /// Enough to find the bad rows without burying the console.

@@ -154,7 +154,20 @@ pub(crate) fn seam_grid(reference: &GridSurface, side: ReferenceSide, samples: &
         );
     }
     let points: Vec<DVec3> = samples.iter().map(|sample| sample.at.extend(sample.thickness)).collect();
+    // The spline is a function of the samples alone; it is read at the
+    // reference surface's vertices, wherever they lie, those on the edge of
+    // a clipped reference up to a cell outside its first-to-last node box.
     let spline = RbfSurface::fit(&points, cancel, &progress.phase(0.0, 0.3))?;
+    if let Some(patches) = spline.patches() {
+        crate::userspace_log!(
+            "{}",
+            tr!(
+                "cmd-reference-surface-local-fit",
+                limit = crate::model::rbf::GLOBAL_FIT_POINTS.to_string(),
+                patches = patches.to_string()
+            )
+        );
+    }
     // The fit has refused points on one line, so the outline has an area.
     let outline = super::plan_hull(spline.points())?;
     // A node further out than the reach takes the thickness the reach out

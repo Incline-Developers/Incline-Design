@@ -14,7 +14,7 @@ use crate::{
             BoundaryMove, BoundarySide, CorrectionNote, DrillField, DrillFieldKind, DrillHole, DrillHoleId, DrillHoleRef, OpenDrillHoleDataset, RenameScope, UNKNOWN_NAME,
             WorkingSection, field_codes, offered_codes, section_color_key,
         },
-        geophysics::{HoleView, LinkState},
+        geophysics::Geophysics,
         strat_order::{FlagKind, FlagLevel, HoleFlag, flagged_holes, is_repeat_code},
     },
     ui::{
@@ -60,13 +60,7 @@ fn max_width(window_width: f32) -> f32 {
 }
 
 /// Draw the borehole inspector panel and return what it claimed.
-pub(crate) fn draw_borehole_inspector(
-    ui: &mut egui::Ui,
-    editor: &mut EditorState,
-    datasets: &[OpenDrillHoleDataset],
-    well_logs: &crate::model::geophysics::GeophysicsSession,
-    commands: &mut Vec<UiCommand>,
-) -> egui::Rect {
+pub(crate) fn draw_borehole_inspector(ui: &mut egui::Ui, editor: &mut EditorState, datasets: &[OpenDrillHoleDataset], commands: &mut Vec<UiCommand>) -> egui::Rect {
     // Reuse the explorer's row colours so the two panels share a palette.
     let (surface, _stripe) = crate::ui::widgets::tree_row_colors(ui);
     let widest = max_width(ui.ctx().content_rect().width());
@@ -92,7 +86,7 @@ pub(crate) fn draw_borehole_inspector(
             body_ui.set_clip_rect(body.intersect(ui.clip_rect()));
             // The same controls the floating menus and settings pages use.
             menu::apply_menu_style(&mut body_ui, surface);
-            draw_body(&mut body_ui, editor, datasets, well_logs, commands);
+            draw_body(&mut body_ui, editor, datasets, commands);
         })
         .response
         .rect
@@ -102,13 +96,7 @@ pub(crate) fn draw_borehole_inspector(
 ///
 /// The tab strip and hole name sit above the tab's sections, so neither
 /// scrolls or folds out of view.
-fn draw_body(
-    ui: &mut egui::Ui,
-    editor: &mut EditorState,
-    datasets: &[OpenDrillHoleDataset],
-    well_logs: &crate::model::geophysics::GeophysicsSession,
-    commands: &mut Vec<UiCommand>,
-) {
+fn draw_body(ui: &mut egui::Ui, editor: &mut EditorState, datasets: &[OpenDrillHoleDataset], commands: &mut Vec<UiCommand>) {
     draw_tab_strip(ui, editor);
 
     let Some((dataset, hole, hole_index)) = inspected_hole(editor, datasets) else {
@@ -146,33 +134,15 @@ fn draw_body(
             }
         }
         BoreholeInspectorTab::Log => {
-            let curve_names = dataset.geophysics.as_deref().map(crate::model::geophysics::GeophysicsLink::curve_names);
+            let geophysics = dataset.dataset.geophysics.as_deref();
+            let curve_names = geophysics.map(Geophysics::curve_names);
             CollapsibleSection::new(egui::Id::unique("borehole_inspector_log_display"), tr!("borehole-inspector-display"))
                 .default_open(true)
                 .show(ui, |ui| draw_log_field_pickers(ui, editor, dataset, curve_names, commands));
             ui.add_space(4.0);
             // Matched on the hole id exactly as the dataset spells it.
-            let view = well_logs.view(dataset, &hole.dhid);
-            if matches!(view, HoleView::Wanted) {
-                commands.push(UiCommand::ReadHoleGeophysics {
-                    dataset: dataset.id,
-                    dhid: hole.dhid.clone(),
-                });
-            }
-            let index = dataset.geophysics.as_deref();
-            let (logs, linked, reading) = match view {
-                HoleView::Shown(logs) => (Some(logs), true, None),
-                HoleView::NotInFiles => (None, true, None),
-                // Laid out from the index, so the readings only fill in.
-                HoleView::Wanted | HoleView::Reading => (None, true, index.map(|link| link.kinds_of(&hole.dhid))),
-                _ => (None, false, None),
-            };
-            // Only until shown: the index counts a stray reading the read
-            // leaves out.
-            let logged = matches!(view, HoleView::Wanted | HoleView::Reading)
-                .then(|| index.and_then(|link| link.depths_of(&hole.dhid)))
-                .flatten();
-            draw_geophysics_note(ui, &view, dataset.id, commands);
+            let logs = geophysics.and_then(|g| g.hole(&hole.dhid));
+            let linked = geophysics.is_some();
             // The log's wheel zooms rather than scrolling an enclosing area,
             // so it takes the rest of the panel instead of sitting in one.
             // While a roof or floor of this hole is being moved, the log
@@ -187,8 +157,6 @@ fn draw_body(
             let output = crate::ui::widgets::borehole_log::BoreholeLog::new(("borehole_log", dataset.id), preview.as_deref().unwrap_or(hole), dataset)
                 .strat_field(strat_choice_for(editor, dataset))
                 .well_logs(logs, linked)
-                .reading(reading)
-                .logged_depths(logged)
                 .curves(curve_choice_for(editor, dataset.id, curve_names.unwrap_or_default()))
                 .well_log_style(editor.well_log_style)
                 .guide_depth(guide)
@@ -986,7 +954,7 @@ fn curve_choice_for<'d>(editor: &EditorState, id: DrillHoleId, names: &'d [Strin
 }
 
 /// What either trace column can show, as the pickers list it: density,
-/// gamma, each other curve the linked files carry, then nothing. Another
+/// gamma, each other curve the dataset's readings carry, then nothing. Another
 /// curve named like a fixed entry is marked as the file's, so no two
 /// entries read alike.
 fn curve_options<'d>(names: &'d [String]) -> Vec<(crate::ui::widgets::log_traces::ColumnCurve<&'d str>, std::borrow::Cow<'d, str>)> {
@@ -1014,8 +982,8 @@ fn curve_options<'d>(names: &'d [String]) -> Vec<(crate::ui::widgets::log_traces
 }
 
 /// What the two trace columns show, the panel's own choice like strat,
-/// offered whenever the dataset has geophysics linked; `names` are its
-/// link's curve names, `None` without a link.
+/// offered whenever the dataset holds geophysics; `names` are its
+/// curve names, `None` without any.
 fn draw_curve_pickers(ui: &mut egui::Ui, editor: &mut EditorState, id: DrillHoleId, names: Option<&[String]>) {
     let Some(names) = names else {
         return;
@@ -1080,41 +1048,6 @@ fn draw_strat_field_picker(ui: &mut egui::Ui, editor: &mut EditorState, dataset:
             None => editor.borehole_log_strat_field.remove(&dataset.id),
         };
     }
-}
-
-/// A short note above the log for the states between a link existing and its
-/// logs being on screen; nothing is drawn once the logs are shown or being
-/// read, or when there was never a link, since the log covers those itself.
-fn draw_geophysics_note(ui: &mut egui::Ui, view: &HoleView, dataset_id: DrillHoleId, commands: &mut Vec<UiCommand>) {
-    let (weak, message, button) = match view {
-        HoleView::Link(LinkState::Checking) => (true, tr!("borehole-inspector-checking-linked-geophysics-file"), None),
-        HoleView::Link(LinkState::Indexing) => (true, tr!("borehole-inspector-reading-geophysics-file-its-index"), None),
-        HoleView::Link(LinkState::Missing { file }) => (
-            false,
-            tr!("borehole-inspector-file-not-where-was-linked", file = file.to_string()),
-            Some(tr!("common-link-geophysics")),
-        ),
-        HoleView::Link(LinkState::NeedsPick { file }) => (
-            false,
-            tr!("borehole-inspector-pick-file-again-show-its", file = file.to_string()),
-            Some(tr!("borehole-inspector-pick-file", file = file.to_string())),
-        ),
-        HoleView::Link(LinkState::Failed(error)) => (false, error.clone(), Some(tr!("common-link-geophysics"))),
-        HoleView::Failed(error) => (false, (*error).to_owned(), None),
-        HoleView::Link(LinkState::Ready) | HoleView::Reading | HoleView::Wanted | HoleView::Shown(_) | HoleView::NotInFiles | HoleView::Unlinked => return,
-    };
-
-    let mut text = egui::RichText::new(message);
-    if weak {
-        text = text.weak();
-    }
-    ui.add(egui::Label::new(text).wrap());
-    if let Some(label) = button
-        && ui.add(MenuButton::new(label)).clicked()
-    {
-        commands.push(UiCommand::LinkGeophysics(dataset_id));
-    }
-    ui.add_space(4.0);
 }
 
 /// The shift dialog's opening state for the hole's names: what the shift

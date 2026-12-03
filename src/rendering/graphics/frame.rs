@@ -110,8 +110,6 @@ pub(crate) struct RenderInput<'frame> {
     pub(crate) triangulations: &'frame [OpenTriangulation],
     pub(crate) block_models: &'frame [OpenBlockModel],
     pub(crate) drill_holes: &'frame [OpenDrillHoleDataset],
-    /// Read by the borehole inspector's log, beside the inspected hole.
-    pub(crate) well_logs: &'frame crate::model::geophysics::GeophysicsSession,
     pub(crate) point_clouds: &'frame [OpenPointCloud],
     pub(crate) rasters: &'frame [OpenRasterTexture],
     /// The Solids Setup page's inspection mesh, when one is being shown. It
@@ -136,7 +134,6 @@ impl<'a> Graphics<'a> {
             triangulations,
             block_models,
             drill_holes,
-            well_logs,
             point_clouds,
             rasters,
             solid_preview,
@@ -226,7 +223,6 @@ impl<'a> Graphics<'a> {
             project,
             block_models,
             drill_holes,
-            well_logs,
             [self.size.width, self.size.height],
             orbit_marker_screen,
             rotation_centre_screen,

@@ -339,11 +339,6 @@ pub(crate) struct BoreholeLog<'a> {
     /// Whether any hole of the dataset has traces: only then is a hole
     /// without one worth a note.
     logs_loaded: bool,
-    /// The drawn curves a hole being read has, by `LogKind::index`.
-    reading: Option<[bool; 3]>,
-    /// The depths the index says the hole's drawn curves have readings at,
-    /// while the hole is read. A chosen curve's are not in the index.
-    logged: Option<[f64; 2]>,
     /// See [`Self::curves`].
     curves: [ColumnCurve<&'a str>; 2],
     well_log_style: WellLogStyle,
@@ -403,8 +398,6 @@ impl<'a> BoreholeLog<'a> {
             strat_field: None,
             well_logs: None,
             logs_loaded: false,
-            reading: None,
-            logged: None,
             curves: ColumnCurve::defaults(),
             well_log_style: WellLogStyle::default(),
             guide: None,
@@ -422,20 +415,6 @@ impl<'a> BoreholeLog<'a> {
     pub(crate) fn well_logs(mut self, hole: Option<&'a crate::model::geophysics::HoleLogs>, loaded: bool) -> Self {
         self.well_logs = hole;
         self.logs_loaded = loaded;
-        self
-    }
-
-    /// Lay the trace columns out for a hole's curves while it is read, so no
-    /// column moves when its readings land. A curve whose readings make no
-    /// trace drops its column then; the read says why in the console.
-    pub(crate) fn reading(mut self, kinds: Option<[bool; 3]>) -> Self {
-        self.reading = kinds;
-        self
-    }
-
-    /// Span the index's geophysics depths while the hole is read.
-    pub(crate) fn logged_depths(mut self, depths: Option<[f64; 2]>) -> Self {
-        self.logged = depths;
         self
     }
 
@@ -823,25 +802,21 @@ impl<'a> BoreholeLog<'a> {
         output
     }
 
-    /// The left and right columns: as read, or laid out ahead while the
-    /// hole is read; `None` for a hidden one. Another curve takes a colour
+    /// The left and right columns; `None` for a hidden one or one the hole
+    /// has no curve for. Another curve takes a colour
     /// the column beside it does not use.
     fn trace_columns(&self) -> [Option<ColumnTraces<'a>>; 2] {
-        let link = self.dataset.geophysics.as_deref();
         let [left, right] = self.curves;
         let [left_colour, right_colour] = log_traces::other_colours(&self.curves);
-        [(left_colour, left), (right_colour, right)].map(|(colour, chosen)| match (chosen, self.reading) {
-            (ColumnCurve::Hidden, _) => None,
-            (ColumnCurve::Other(name), Some(_)) => ColumnTraces::reading_curve(colour, name, link.is_some_and(|link| link.has_curve(&self.hole.dhid, name))),
-            (ColumnCurve::Other(name), None) => ColumnTraces::of_curve(colour, name, self.well_logs),
-            (ColumnCurve::Own(column), Some(kinds)) => ColumnTraces::reading(column, kinds),
-            (ColumnCurve::Own(column), None) => ColumnTraces::of(column, self.well_logs),
+        [(left_colour, left), (right_colour, right)].map(|(colour, chosen)| match chosen {
+            ColumnCurve::Hidden => None,
+            ColumnCurve::Other(name) => ColumnTraces::of_curve(colour, name, self.well_logs),
+            ColumnCurve::Own(column) => ColumnTraces::of(column, self.well_logs),
         })
     }
 
     /// Where the log's parts go in `body` for its trace columns `traces`. It
-    /// reads which columns the hole has, never their readings, so it is the
-    /// same while they are read.
+    /// reads which columns the hole has, never their readings.
     fn layout(&self, traces: [Option<ColumnTraces<'a>>; 2], body: egui::Rect, strat: bool, line_height: f32) -> LogLayout {
         let [left, right] = traces.map(|traces| traces.is_some());
         let columns = log_columns((body.width() - LOG_EDGE_MARGIN).max(0.0), strat, left, right);
@@ -883,7 +858,7 @@ impl<'a> BoreholeLog<'a> {
         };
         let (density, gamma) = (ColumnCurve::Own(TraceColumn::Density), ColumnCurve::Own(TraceColumn::Gamma));
         let pair = (left, right) == (density, gamma) || (left, right) == (gamma, density);
-        let bare = self.well_logs.is_none() && self.reading.is_none();
+        let bare = self.well_logs.is_none();
         let blank = !held.contains(&true) && !self.has_drawn_curves();
         let lacks = |curve: ColumnCurve<&str>, held: bool| curve != ColumnCurve::Hidden && !held;
         let missing = match [lacks(left, held[0]), lacks(right, held[1])] {
@@ -908,28 +883,14 @@ impl<'a> BoreholeLog<'a> {
         [missing, narrow]
     }
 
-    /// Whether the hole has curves beyond density and gamma: as read, or
-    /// while it is read, as the index says.
+    /// Whether the hole has curves beyond density and gamma.
     fn has_other_curves(&self) -> bool {
-        match (self.well_logs, self.reading) {
-            (Some(logs), _) => logs.traces().iter().any(|trace| trace.kind().is_none()),
-            (None, Some(_)) => self
-                .dataset
-                .geophysics
-                .as_deref()
-                .is_some_and(|link| link.curve_names().iter().any(|name| link.has_curve(&self.hole.dhid, name))),
-            (None, None) => false,
-        }
+        self.well_logs.is_some_and(|logs| logs.traces().iter().any(|trace| trace.kind().is_none()))
     }
 
-    /// Whether the hole has density or gamma: as read, or while it is read,
-    /// as the index says.
+    /// Whether the hole has density or gamma.
     fn has_drawn_curves(&self) -> bool {
-        match (self.well_logs, self.reading) {
-            (Some(logs), _) => logs.traces().iter().any(|trace| trace.kind().is_some()),
-            (None, Some(kinds)) => kinds.contains(&true),
-            (None, None) => false,
-        }
+        self.well_logs.is_some_and(|logs| logs.traces().iter().any(|trace| trace.kind().is_some()))
     }
 
     /// The strip above the plot: reset button, depth/bearing readout, compass.
@@ -977,10 +938,7 @@ impl<'a> BoreholeLog<'a> {
 
     /// The depths the log spans: the hole to its end as corrections see it
     /// (`end_of`), or the hole it previews if that goes deeper, widened to
-    /// cover any well log past it: the index's depths while the hole is
-    /// read, the traces' once they are shown. The index holds only the drawn
-    /// curves' depths, so a chosen curve running past them widens the log as
-    /// it lands.
+    /// cover any well log past it.
     fn depth_range(&self) -> Option<(f64, f64)> {
         let first = self.hole.trace.first()?.depth;
         let logs = || {
@@ -993,12 +951,8 @@ impl<'a> BoreholeLog<'a> {
                 drawn.chain(others)
             })
         };
-        let [shallowest, deepest] = self.logged.unwrap_or_else(|| {
-            [
-                logs().map(|trace| trace.start_depth()).fold(f64::INFINITY, f64::min),
-                logs().map(|trace| trace.end_depth()).fold(f64::NEG_INFINITY, f64::max),
-            ]
-        });
+        let shallowest = logs().map(|trace| trace.start_depth()).fold(f64::INFINITY, f64::min);
+        let deepest = logs().map(|trace| trace.end_depth()).fold(f64::NEG_INFINITY, f64::max);
         let first = first.min(shallowest);
         let ends = self.dataset.dataset.end_of(self.hole);
         let ends = self.previewing.map_or(ends, |hole| ends.max(self.dataset.dataset.end_of(hole)));

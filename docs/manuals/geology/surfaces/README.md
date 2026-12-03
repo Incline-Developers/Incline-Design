@@ -105,10 +105,10 @@ A pick that lies on a control polyline in plan, within 1 cm of it, is left out a
 - The entry is always enabled. Hover a greyed **Make** for the reason.
 - Too few points, for example "2 point(s) selected; a surface needs at least 3", or with polylines "1 point(s) and 1 control polyline vertex(es) selected; a surface needs at least 3 between them".
 - More than one closed polyline selected: "Select exactly one closed polyline to clip the surface to".
-- Too many grid nodes: **Make** stays greyed and its hover reads "About", the node count, "grid nodes in the box around the extent, over the budget of 4000000", then the finest spacing that fits.
+- There is no limit on grid nodes or points. Over 4,000 points the surface is fitted in overlapping patches and still passes through every point; the console says so. Every long build shows progress and can be cancelled: click the status bar's task readout, then the Close button on the task's row.
 - Extent: "The extent polyline crosses itself in plan"; "No part of the surface falls inside the extent"; "1 point(s) inside the extent; a surface needs at least 3".
 - "Open a project before building a surface" with no project.
-- Polylines: the build cleans its own copy (**Clean Polylines**, **Join all at halfway**; the polylines in your project are unchanged) and says what it changed. A polyline that clashes is left out by name, for example "Polyline 2 left out: it runs along polyline 1 at (1100.000, 1000.000)". Too many points: "The control polylines do not fit the budget of 4000 points for one surface"; nothing is built. Refusals ring the places, see [section 4](#4-rings-after-a-build-surface-refusal).
+- Polylines: the build cleans its own copy (**Clean Polylines**, **Join all at halfway**; the polylines in your project are unchanged) and says what it changed. A polyline that clashes is left out by name, for example "Polyline 2 left out: it runs along polyline 1 at (1100.000, 1000.000)". Refusals ring the places, see [section 4](#4-rings-after-a-build-surface-refusal).
 - Error alert "Build Surface failed: ..." carries any other reason.
 - No output name: **Make** stays greyed and its hover says so.
 - Steep pairs, for example "1 pair(s) of points closer than 5 m in plan are steeper than 80 degrees", is a warning only, in the **Build Surface** alert; the surface is built.

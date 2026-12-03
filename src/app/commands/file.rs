@@ -164,11 +164,12 @@ pub(crate) enum FileDialogAction {
     ImportRaster(Vec<PathBuf>),
     #[cfg(not(target_arch = "wasm32"))]
     SetImportSourcePaths { kind: DataMenu, paths: Vec<PathBuf> },
-    /// Link the geophysics CSVs at `paths` to a drillhole dataset.
+    /// Read the geophysics CSVs at `paths` into a drillhole dataset, in place
+    /// of any readings it has.
     #[cfg(not(target_arch = "wasm32"))]
     LinkGeophysics { dataset: DrillHoleId, paths: Vec<PathBuf> },
-    /// Link picked geophysics CSVs to a drillhole dataset, or give a saved
-    /// link its files again this session.
+    /// Read picked geophysics CSVs into a drillhole dataset, in place of any
+    /// readings it has.
     #[cfg(target_arch = "wasm32")]
     WebLinkGeophysics { dataset: DrillHoleId, files: Vec<web_sys::File> },
     #[cfg(target_arch = "wasm32")]
@@ -1795,10 +1796,9 @@ impl<'a> App<'a> {
                 dialog.pick_files().await?
             };
             let (files, picked_files) = if kind == DataMenu::CsvDrillHole {
-                // A bundle's geophysics file runs to gigabytes: only the
-                // head is read here, for the mapping preview. The `File`
-                // handles are kept so importing can read a table whole, or
-                // stream a geophysics file, once a role is chosen for each.
+                // Only the head is read here, for the mapping preview. The
+                // `File` handles are kept so importing can read each file
+                // whole once a role is chosen for it.
                 let picked: Vec<web_sys::File> = handles.iter().map(|handle| handle.inner().clone()).collect();
                 let mut previews = Vec::with_capacity(picked.len());
                 for file in &picked {
@@ -1842,8 +1842,8 @@ impl<'a> App<'a> {
         });
     }
 
-    /// Ask for geophysics files to link to a dataset, replacing any link it
-    /// has. Several are linked in name order, `_2` before `_10`.
+    /// Ask for geophysics files to read into a dataset, replacing any readings
+    /// it has. Several are read in name order, `_2` before `_10`.
     pub(crate) fn choose_geophysics_file(&mut self, id: DrillHoleId) {
         if self.known_holes(id).is_none() {
             userspace_warn!("{}", tr!("common-load-drillholes-before-linking-geophysics"));

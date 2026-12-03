@@ -1,32 +1,26 @@
-//! The lattice a surface grid is held on when only part of its box is
-//! wanted: [`Lattice`]'s snapped nodes, kept row by row as runs of the
-//! columns a build needs, so the node budget counts those nodes and memory
-//! follows them rather than the box. A long thin extent on the diagonal is
-//! not refused for the empty box around it.
+//! The lattice a surface grid is held on: nodes at whole multiples of the
+//! spacing in project coordinates, kept row by row as runs of the columns a
+//! build needs, so memory follows those nodes rather than the box. A long
+//! thin extent on the diagonal costs nothing for the empty box around it.
+//! No count of nodes is refused for being large: only a grid the lattice
+//! cannot number, or the memory cannot hold, is.
 //!
-//! Node positions use exactly [`Lattice`]'s arithmetic, so a node
-//! here and the same node there are the same bits, and grids built either
-//! way at one spacing still share their common nodes exactly.
-//!
-//! [`Lattice`]: crate::model::rbf::Lattice
+//! Snapped so, any two grids at one spacing share their common nodes
+//! exactly, to the bit.
 
 use anyhow::{Context, Result};
 use glam::DVec2;
 use rayon::prelude::*;
 
-use crate::{
-    app::jobs::CancelFlag,
-    i18n::tr,
-    model::{progress::Phase, rbf::NODE_BUDGET},
-};
+use crate::{app::jobs::CancelFlag, i18n::tr, model::progress::Phase};
 
 /// Nodes between cancellation checks and progress reports.
 const PROGRESS_STRIDE: usize = 4096;
 
 /// The box of lattice nodes covering an extent, snapped to multiples of the
-/// spacing in project coordinates as [`Lattice`] snaps it. It holds
-/// no nodes, so it carries no node budget; only its sides are limited, so
-/// every column and row index fits in 32 bits.
+/// spacing in project coordinates. It holds no nodes; only its sides are
+/// limited, so that every column and row index, and the run ends and cell
+/// corners made from them, fit in 32 bits.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct LatticeBox {
     spacing: f64,
@@ -36,8 +30,8 @@ pub(crate) struct LatticeBox {
 }
 
 impl LatticeBox {
-    /// The smallest box covering `lower..=upper`, by [`Lattice`]'s own
-    /// arithmetic and its guard on index magnitude.
+    /// The smallest box covering `lower..=upper`, its node indices kept to
+    /// integers an f64 holds exactly.
     pub(crate) fn covering(lower: DVec2, upper: DVec2, spacing: f64) -> Result<Self> {
         if !lower.is_finite() || !upper.is_finite() || lower.cmpgt(upper).any() {
             anyhow::bail!("{}", tr!("cmd-reference-surface-grid-extent-not-finite"));
@@ -54,25 +48,21 @@ impl LatticeBox {
         }
         let columns = last.x - first.x + 1.0;
         let rows = last.y - first.y + 1.0;
-        if columns.max(rows) > NODE_BUDGET as f64 {
-            // A snapped side has at most ceil(extent / spacing) + 2 nodes.
-            let longest = (upper - lower).max_element();
-            anyhow::bail!(
-                "{}",
-                tr!(
-                    "cmd-reference-surface-grid-spans-over-budget",
-                    columns = columns.to_string(),
-                    rows = rows.to_string(),
-                    budget = NODE_BUDGET.to_string(),
-                    spacing = ((10.0 * longest / (NODE_BUDGET - 2) as f64).ceil() / 10.0).to_string()
-                )
-            );
+        // A run's end is one past its last column and a kept cell's far
+        // corner two, so a side stops two short of what 32 bits number. Not a
+        // count to refuse: no memory holds a side this long.
+        const SIDE_LIMIT: f64 = (u32::MAX - 2) as f64;
+        let too_many = || anyhow::anyhow!("{}", tr!("cmd-reference-surface-no-memory-grid-nodes", count = (columns * rows).to_string()));
+        if columns.max(rows) > SIDE_LIMIT {
+            return Err(too_many());
         }
+        // Whole numbers within the limit, so the casts lose nothing.
+        let side = |count: f64| usize::try_from(count as u64).map_err(|_| too_many());
         Ok(Self {
             spacing,
             first: [first.x as i64, first.y as i64],
-            columns: columns as usize,
-            rows: rows as usize,
+            columns: side(columns)?,
+            rows: side(rows)?,
         })
     }
 
@@ -169,8 +159,7 @@ impl RowRuns {
 
 /// The nodes of a [`LatticeBox`] a build needs, held as runs of columns row
 /// by row and numbered in row order from the lowest y, then by column: the
-/// order of the box's own nodes with the rest left out. Never more than
-/// [`NODE_BUDGET`] nodes.
+/// order of the box's own nodes with the rest left out.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SpanLattice {
     bounds: LatticeBox,
@@ -182,14 +171,14 @@ pub(crate) struct SpanLattice {
 
 impl SpanLattice {
     /// The nodes of `runs` in `bounds`, one row of runs per row of nodes.
-    /// Refuses, before anything the size of the nodes is allocated, more
-    /// nodes than the budget, naming the count and a spacing at which the
-    /// same extent, `ring`, fits.
-    pub(crate) fn new(bounds: LatticeBox, runs: RowRuns, ring: &[DVec2]) -> Result<Self> {
+    /// Refuses, before anything the size of the nodes is allocated, runs out
+    /// of order, and a count of nodes that `usize` cannot hold (the heights
+    /// would not fit in memory either); no other count.
+    pub(crate) fn new(bounds: LatticeBox, runs: RowRuns) -> Result<Self> {
         if runs.rows() != bounds.rows {
             anyhow::bail!("{}", tr!("cmd-reference-surface-grid-runs-mismatch"));
         }
-        let mut count = 0usize;
+        let mut count = 0u128;
         for row in 0..runs.rows() {
             let mut end = 0;
             for (index, &[start, stop]) in runs.row(row).iter().enumerate() {
@@ -197,20 +186,10 @@ impl SpanLattice {
                     anyhow::bail!("{}", tr!("cmd-reference-surface-grid-runs-out-of-order", row = row.to_string()));
                 }
                 end = stop;
-                count = count.saturating_add((stop - start) as usize);
+                count += u128::from(stop - start);
             }
         }
-        if count > NODE_BUDGET {
-            anyhow::bail!(
-                "{}",
-                tr!(
-                    "cmd-reference-surface-grid-nodes-over-budget",
-                    count = count.to_string(),
-                    budget = NODE_BUDGET.to_string(),
-                    spacing = fitting_spacing(ring, NODE_BUDGET).to_string()
-                )
-            );
-        }
+        let count = usize::try_from(count).map_err(|_| anyhow::anyhow!("{}", tr!("cmd-reference-surface-no-memory-grid-nodes", count = count.to_string())))?;
         let mut run_starts = Vec::new();
         run_starts
             .try_reserve_exact(runs.runs.len())
@@ -309,27 +288,4 @@ impl SpanLattice {
         progress.finish();
         Ok(heights)
     }
-}
-
-/// A spacing, rounded up to 0.1 m, at which the nodes a build needs inside
-/// or beside `ring` fit `budget`. Every such node is a corner of a cell
-/// meeting the ring's area, so within a cell's diagonal of it, and each
-/// node owns a square of the spacing t about it; so they all lie within
-/// r = t (sqrt 2 + 1 / sqrt 2), under 2.2 t, of the area, which holds at
-/// most A + 2 r P + pi r^2 square metres for an area A and perimeter P.
-/// This solves A u^2 + 4.4 P u + 4.84 pi = budget for u, the nodes per
-/// metre along a side.
-pub(crate) fn fitting_spacing(ring: &[DVec2], budget: usize) -> f64 {
-    let count = ring.len();
-    let edges = (0..count).map(|index| (ring[index], ring[(index + 1) % count]));
-    let area = edges.clone().map(|(a, b)| a.perp_dot(b)).sum::<f64>().abs() / 2.0;
-    let perimeter: f64 = edges.map(|(a, b)| a.distance(b)).sum();
-    let spare = budget as f64 - 4.84 * std::f64::consts::PI;
-    let half = 2.2 * perimeter;
-    let per_metre = if area > 0.0 {
-        ((half * half + area * spare).sqrt() - half) / area
-    } else {
-        spare / (2.0 * half)
-    };
-    (10.0 / per_metre).ceil() / 10.0
 }

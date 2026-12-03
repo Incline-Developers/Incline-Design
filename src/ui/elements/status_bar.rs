@@ -253,7 +253,7 @@ pub(crate) fn draw_status_bar(ui: &mut egui::Ui, editor: &EditorState, commands:
                         // Its padding is part of its hover fill, given back as
                         // the language picker's is.
                         ui.add_space(-progress::READOUT_PADDING);
-                        progress::draw_task_progress(ui, editor);
+                        progress::draw_task_progress(ui, editor, commands);
                     }
                 });
             });

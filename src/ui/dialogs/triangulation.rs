@@ -2386,13 +2386,9 @@ pub(crate) fn draw_prismoid_block_model_dialog(ui: &mut egui::Ui, editor: &mut E
 }
 
 /// Why Create Block Model from Prismoid Grid cannot run on the `ticked`
-/// grids yet; `None` when it can. One grid keeps no block budget.
+/// grids yet; `None` when it can. No size or count of blocks stops it.
 pub(crate) fn prismoid_block_blocker(ticked: &[&UiPrismoidGridEntry]) -> Option<String> {
-    match ticked {
-        [] => Some(tr!("tri-prismoid-block-model-needs-grids")),
-        [_] => None,
-        _ => crate::app::commands::block_model::stacked_over_budget(&ticked.iter().map(|entry| entry.summary.active_cells).collect::<Vec<_>>()),
-    }
+    ticked.is_empty().then(|| tr!("tri-prismoid-block-model-needs-grids"))
 }
 
 pub(crate) fn draw_cut_topology_to_pit_shell_dialog(ui: &mut egui::Ui, editor: &mut EditorState, project: &UiProjectView, commands: &mut Vec<UiCommand>) {

@@ -1,8 +1,9 @@
 //! The well-log trace columns either side of the borehole log's hole track:
 //! by default density (long- and short-spaced, one shared scale) to its
 //! left, gamma to its right, each column set apart by [`ColumnCurve`]. Drawn
-//! from [`crate::model::geophysics::GeophysicsSession`] at a cost set by the
-//! column's height in pixels, never by the trace's length.
+//! from the readings held on the dataset
+//! ([`crate::model::geophysics::Geophysics`]) at a cost set by the column's
+//! height in pixels, never by the trace's length.
 
 use serde::{Deserialize, Serialize};
 
@@ -247,13 +248,12 @@ pub(crate) enum Clip {
 pub(crate) struct ColumnTraces<'a> {
     pub(crate) column: TraceColumn,
     traces: [Option<&'a LogTrace>; 2],
-    /// The curves the column shows: those read, or while the hole is read,
-    /// those its index says it has.
+    /// The curves the column shows: those the hole has.
     shown: [bool; 2],
-    /// A curve drawn instead of the column's own: its name, its trace once
-    /// read, and the curve whose colour it takes (see [`other_colours`]). It
-    /// has no known unit, so it is scaled to its readings.
-    other: Option<(&'a str, Option<&'a LogTrace>, LogKind)>,
+    /// A curve drawn instead of the column's own: its name, its trace, and
+    /// the curve whose colour it takes (see [`other_colours`]). It has no
+    /// known unit, so it is scaled to its readings.
+    other: Option<(&'a str, &'a LogTrace, LogKind)>,
 }
 
 impl<'a> ColumnTraces<'a> {
@@ -272,36 +272,14 @@ impl<'a> ColumnTraces<'a> {
         })
     }
 
-    /// The column of a hole still being read, laid out for the curves it
-    /// has, by [`LogKind::index`].
-    pub(crate) fn reading(column: TraceColumn, kinds: [bool; 3]) -> Option<Self> {
-        let mut shown = [false; 2];
-        for (slot, kind) in shown.iter_mut().zip(column.kinds()) {
-            *slot = kinds[kind.index()];
-        }
-        shown.contains(&true).then_some(Self {
-            column,
-            traces: [None; 2],
-            shown,
-            other: None,
-        })
-    }
-
     /// A column drawing the curve named `name` in `colour`'s colour; `None`
     /// when the hole has none of it.
     pub(crate) fn of_curve(colour: LogKind, name: &'a str, hole: Option<&'a HoleLogs>) -> Option<Self> {
         let trace = hole?.curve(name)?;
-        Some(Self::other(colour, name, Some(trace)))
+        Some(Self::other(colour, name, trace))
     }
 
-    /// The same for a hole still being read, laid out when its index says
-    /// it `has` the curve. Readings that make no trace leave the column to
-    /// [`Self::of_curve`], which drops it.
-    pub(crate) fn reading_curve(colour: LogKind, name: &'a str, has: bool) -> Option<Self> {
-        has.then(|| Self::other(colour, name, None))
-    }
-
-    fn other(colour: LogKind, name: &'a str, trace: Option<&'a LogTrace>) -> Self {
+    fn other(colour: LogKind, name: &'a str, trace: &'a LogTrace) -> Self {
         Self {
             // Never read for its scale: only its colour's column, for show.
             column: if colour == LogKind::Gamma { TraceColumn::Gamma } else { TraceColumn::Density },
@@ -316,25 +294,16 @@ impl<'a> ColumnTraces<'a> {
         self.other.is_some()
     }
 
-    fn is_reading(&self) -> bool {
-        self.iter().next().is_none()
-    }
-
-    /// Whether the scale is known: an auto one waits for the readings.
-    fn has_range(&self, style: &WellLogStyle) -> bool {
-        !self.is_reading() || (!self.is_other() && !style.scale(self.column).auto)
-    }
-
     /// The present traces, in column order.
     pub(crate) fn iter(&self) -> impl Iterator<Item = &'a LogTrace> + '_ {
-        self.traces.into_iter().flatten().chain(self.other.and_then(|(_, trace, _)| trace))
+        self.traces.into_iter().flatten().chain(self.other.map(|(_, trace, _)| trace))
     }
 
     /// Each curve the column shows, with its name, colour and trace once
     /// read, in column order.
     fn entries(&self, style: &WellLogStyle) -> Vec<(String, [u8; 4], Option<&'a LogTrace>)> {
         match self.other {
-            Some((name, trace, colour)) => vec![(name.to_owned(), style.color(colour), trace)],
+            Some((name, trace, colour)) => vec![(name.to_owned(), style.color(colour), Some(trace))],
             None => self
                 .column
                 .kinds()
@@ -355,7 +324,7 @@ impl<'a> ColumnTraces<'a> {
             .iter()
             .zip(self.traces)
             .filter_map(|(&kind, trace)| trace.map(|trace| (style.color(kind), trace)));
-        let other = self.other.and_then(|(_, trace, colour)| trace.map(|trace| (style.color(colour), trace)));
+        let other = self.other.map(|(_, trace, colour)| (style.color(colour), trace));
         own.chain(other)
     }
 }
@@ -555,18 +524,15 @@ pub(crate) fn draw_header(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Re
     }
 
     let weak = ui.visuals().weak_text_color();
-    let (mut left_bound, mut right_bound) = (rect.left(), rect.right());
-    if traces.has_range(style) {
-        let min_galley = painter.layout_no_wrap(edge_label(range[0], range), font.clone(), weak);
-        let min_size = min_galley.size();
-        painter.galley(egui::pos2(rect.left(), y), min_galley, weak);
-        let max_galley = painter.layout_no_wrap(edge_label(range[1], range), font.clone(), weak);
-        let max_size = max_galley.size();
-        let max_pos = egui::pos2(rect.right() - max_size.x, y);
-        painter.galley(max_pos, max_galley, weak);
-        left_bound += min_size.x + UNIT_LABEL_GAP;
-        right_bound = max_pos.x - UNIT_LABEL_GAP;
-    }
+    let min_galley = painter.layout_no_wrap(edge_label(range[0], range), font.clone(), weak);
+    let min_size = min_galley.size();
+    painter.galley(egui::pos2(rect.left(), y), min_galley, weak);
+    let max_galley = painter.layout_no_wrap(edge_label(range[1], range), font.clone(), weak);
+    let max_size = max_galley.size();
+    let max_pos = egui::pos2(rect.right() - max_size.x, y);
+    painter.galley(max_pos, max_galley, weak);
+    let left_bound = rect.left() + min_size.x + UNIT_LABEL_GAP;
+    let right_bound = max_pos.x - UNIT_LABEL_GAP;
     let unit = if traces.is_other() { "" } else { traces.column.unit() };
     let unit_galley = painter.layout_no_wrap(unit.to_owned(), font, weak);
     let unit_size = unit_galley.size();
@@ -778,20 +744,10 @@ pub(crate) fn draw_body(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect
     );
 
     let grid_color = ui.visuals().weak_text_color().gamma_multiply(GRID_ALPHA);
-    if traces.has_range(style) {
-        for value in gridlines(range) {
-            let (x, _) = value_x(value, range, rect.left(), rect.right());
-            clipped.line_segment([egui::pos2(x, rect.top()), egui::pos2(x, rect.bottom())], egui::Stroke::new(1.0, grid_color));
-        }
+    for value in gridlines(range) {
+        let (x, _) = value_x(value, range, rect.left(), rect.right());
+        clipped.line_segment([egui::pos2(x, rect.top()), egui::pos2(x, rect.bottom())], egui::Stroke::new(1.0, grid_color));
     }
-    if traces.is_reading() {
-        let font = egui::TextStyle::Small.resolve(ui.style());
-        let mut job = egui::text::LayoutJob::simple_singleline(tr!("log-traces-reading"), font, ui.visuals().weak_text_color());
-        job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width());
-        let galley = clipped.layout_job(job);
-        clipped.galley(rect.center() - 0.5 * galley.size(), galley, egui::Color32::PLACEHOLDER);
-    }
-
     let (top, bottom) = view;
     let view_span = bottom - top;
     let buckets = ((rect.height() * ui.ctx().pixels_per_point()).round().max(1.0)) as usize;

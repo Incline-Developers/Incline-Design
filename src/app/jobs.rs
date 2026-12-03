@@ -75,6 +75,8 @@ enum Announce {
     /// Report in the bottom-right readout, turn the pointer to the busy
     /// cursor, and keep the frame redrawing so a percentage advances.
     StatusBar,
+    /// As `StatusBar`, and the readout's list offers to stop the job.
+    Cancellable,
     /// Say nothing anywhere.
     Quietly,
 }
@@ -144,12 +146,10 @@ pub(crate) enum JobKey {
         serial: u64,
     },
     ReserveStats(crate::model::block_model::BlockModelId, u64),
-    /// Work on a dataset's linked geophysics files: an index pass, a check
-    /// or a hole read. Stale once the dataset's link is taken up again
-    /// under another generation, by a relink or a reopen.
+    /// Reading geophysics files into a dataset. A new link to the dataset
+    /// cancels it; stale once the dataset is gone.
     Geophysics {
         dataset: crate::model::drill_hole::DrillHoleId,
-        generation: u64,
     },
     /// A drillhole bundle loading for the project with this runtime id,
     /// `source` a hash of the bundle's files and mappings. A second import of
@@ -252,9 +252,15 @@ pub(crate) struct BackgroundJob<'a> {
     /// Polls the worker channel. Returns `true` once the job has settled
     /// (result applied, or the worker vanished) and should be dropped.
     poll: Box<dyn FnMut(&mut App<'a>) -> bool + 'a>,
+    /// Run when the user cancels this job from the status bar's list
+    /// ([`App::cancel_task`]), and by no other cancellation.
+    on_cancel: Option<CancelHook<'a>>,
 }
 
 type PoolTask = Box<dyn FnOnce() + Send>;
+
+/// What a cancellable job runs on the UI thread when the user cancels it.
+type CancelHook<'a> = Box<dyn FnOnce(&mut App<'a>) + 'a>;
 
 #[cfg(not(target_arch = "wasm32"))]
 fn build_pool(name: &'static str, workers: usize) -> mpsc::Sender<PoolTask> {
@@ -361,7 +367,7 @@ impl<'a> App<'a> {
                 .pending_schedule_run
                 .as_ref()
                 .is_some_and(|pending| pending.runtime == runtime && pending.serial == serial),
-            JobKey::Geophysics { dataset, generation } => self.well_logs.generation(dataset) == Some(generation),
+            JobKey::Geophysics { dataset } => self.drill_holes.iter().any(|item| item.id == dataset && item.state.loaded),
             JobKey::DrillHoleLoad { runtime_id, .. } => self.workspace.active_project().is_some_and(|project| project.runtime_id == runtime_id),
             JobKey::ProjectOpen { runtime_id } => self.workspace.projects.iter().any(|project| project.runtime_id == runtime_id),
             JobKey::Raster(id) => self.raster_textures.iter().any(|item| item.id == id),
@@ -449,6 +455,35 @@ impl<'a> App<'a> {
         self.spawn_job_sharing_progress(label, keys, compute, apply);
     }
 
+    /// As [`App::spawn_job_reporting_progress`], and the status bar's list
+    /// offers a Cancel for it ([`App::cancel_task`]). Its apply never runs once
+    /// cancelled, so `compute` should poll the flag and return early.
+    pub(crate) fn spawn_cancellable_job<T, C, A>(&mut self, label: impl Into<String>, keys: Vec<JobKey>, compute: C, apply: A)
+    where
+        T: Send + 'static,
+        C: FnOnce(&CancelFlag, &Progress) -> anyhow::Result<T> + Send + 'static,
+        A: FnOnce(&mut App<'a>, anyhow::Result<T>) + 'a,
+    {
+        self.spawn_announced_job(Announce::Cancellable, label, keys, compute, apply);
+    }
+
+    /// As [`App::spawn_cancellable_job`], and `on_cancel` runs when the user
+    /// cancels it from the status bar's list, so the caller can record that
+    /// the work was declined. Cancels for any other reason (a source closing
+    /// or changing) do not run it.
+    pub(crate) fn spawn_cancellable_job_noting<T, C, A, N>(&mut self, label: impl Into<String>, keys: Vec<JobKey>, compute: C, apply: A, on_cancel: N)
+    where
+        T: Send + 'static,
+        C: FnOnce(&CancelFlag, &Progress) -> anyhow::Result<T> + Send + 'static,
+        A: FnOnce(&mut App<'a>, anyhow::Result<T>) + 'a,
+        N: FnOnce(&mut App<'a>) + 'a,
+    {
+        self.spawn_announced_job(Announce::Cancellable, label, keys, compute, apply);
+        if let Some(job) = self.pending_jobs.last_mut() {
+            job.on_cancel = Some(Box::new(on_cancel));
+        }
+    }
+
     /// As [`App::spawn_job_reporting_progress`], returning the job's
     /// [`Progress`] so a dialog can show it too.
     pub(crate) fn spawn_job_sharing_progress<T, C, A>(&mut self, label: impl Into<String>, keys: Vec<JobKey>, compute: C, apply: A) -> Progress
@@ -469,6 +504,7 @@ impl<'a> App<'a> {
         let label = label.into();
         let (ticket, progress) = match announce {
             Announce::StatusBar => self.begin_reported_task(label.clone()),
+            Announce::Cancellable => self.begin_reported_task_as(label.clone(), true),
             Announce::Quietly => self.begin_quiet_task(),
         };
         let shared = progress.clone();
@@ -549,7 +585,13 @@ impl<'a> App<'a> {
             settled
         });
 
-        self.pending_jobs.push(BackgroundJob { ticket, keys, cancel, poll });
+        self.pending_jobs.push(BackgroundJob {
+            ticket,
+            keys,
+            cancel,
+            poll,
+            on_cancel: None,
+        });
         shared
     }
 
@@ -680,11 +722,39 @@ impl<'a> App<'a> {
     /// can bail) and their results are discarded. Settles the progress
     /// counter for each so the progress cursor doesn't stick.
     pub(crate) fn cancel_jobs(&mut self, pred: impl Fn(&JobKey) -> bool) {
+        self.cancel_jobs_where(|job| job.keys.iter().any(&pred));
+    }
+
+    /// Stop the job running under `ticket` when it was started cancellable,
+    /// from the status bar's list: its apply never runs, so nothing lands, and
+    /// the console says it was cancelled. Any other ticket is left alone.
+    pub(crate) fn cancel_task(&mut self, ticket: u64) {
+        let Some(task) = self.background_tasks.reported.iter().find(|task| task.ticket.0 == ticket && task.cancellable) else {
+            return;
+        };
+        let label = task.label.clone();
+        let ticket = task.ticket;
+        let before = self.pending_jobs.len();
+        let noted = self.cancel_jobs_where(|job| job.ticket == ticket);
+        if self.pending_jobs.len() < before {
+            crate::userspace_log!("{}", tr!("jobs-task-cancelled", label = label.to_string()));
+        }
+        for note in noted {
+            note(self);
+        }
+    }
+
+    /// Drop the pending jobs `pred` picks: flag them cancelled, discard their
+    /// results and settle their tasks. Returns the cancelled jobs' `on_cancel`
+    /// hooks, for the caller to run or drop.
+    fn cancel_jobs_where(&mut self, pred: impl Fn(&BackgroundJob<'a>) -> bool) -> Vec<CancelHook<'a>> {
         let mut cancelled_tickets = Vec::new();
-        self.pending_jobs.retain(|job| {
-            if job.keys.iter().any(&pred) {
+        let mut notes = Vec::new();
+        self.pending_jobs.retain_mut(|job| {
+            if pred(job) {
                 job.cancel.cancel();
                 cancelled_tickets.push(job.ticket);
+                notes.extend(job.on_cancel.take());
                 false
             } else {
                 true
@@ -693,6 +763,7 @@ impl<'a> App<'a> {
         for ticket in cancelled_tickets {
             self.cancel_background_task(ticket);
         }
+        notes
     }
 
     /// Cancel any drillhole bundle load left over for a project that is no

@@ -1,20 +1,10 @@
-//! Downhole geophysics: the traces of one hole, and the link that finds a
-//! hole's rows in a CSV file too large to hold. The file is read through
-//! once for an index saved with the dataset, then a hole at a time.
+//! Downhole geophysics: the traces of one hole, and every hole's traces as
+//! a dataset holds them. The readings are read in when a file is linked and
+//! saved with the dataset.
 
-use std::{
-    collections::{HashMap, HashSet, VecDeque},
-    ops::Range,
-    path::PathBuf,
-    sync::Arc,
-};
+use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
-
-use crate::{
-    i18n::tr,
-    model::drill_hole::{DrillHoleId, OpenDrillHoleDataset},
-};
 
 /// The curves the log draws, each on a fixed scale of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -406,6 +396,57 @@ impl LogTrace {
         })
     }
 
+    /// Rebuild a trace from samples on a grid, as a save wrote them: one
+    /// value or none for each depth `start + i * step`. Nothing is
+    /// resampled and no reading is left out. A curve of no `kind` takes the
+    /// `fitted` scale it was saved with, `(offset, resolution)` from
+    /// [`Self::fitted_scale`], or without one is scaled to the values.
+    pub(crate) fn from_grid(kind: Option<LogKind>, fitted: Option<(f64, f64)>, start: f64, step: f64, values: &[Option<f64>]) -> Result<LogTrace, TraceError> {
+        let first = values.iter().position(Option::is_some).ok_or(TraceError::NoSamples)?;
+        let last = values.iter().rposition(Option::is_some).unwrap_or(first);
+        if !start.is_finite() || !(step.is_finite() && step > 0.0) {
+            return Err(TraceError::BadStep);
+        }
+        let values = &values[first..=last];
+        let scale = match (kind, fitted) {
+            (Some(kind), _) => Scale::Fixed(kind),
+            (None, Some((offset, resolution))) if offset.is_finite() && resolution.is_finite() && resolution > 0.0 => Scale::Fitted { offset, resolution },
+            (None, _) => Scale::fitted(values.iter().flatten().copied()),
+        };
+        let raw = values.iter().map(|value| value.map_or(NULL_RAW, |value| scale.encode(value))).collect::<Vec<_>>();
+        let robust = robust_percentiles(raw.iter().copied().filter(|&value| value != NULL_RAW).collect());
+        let pyramid = build_pyramid(&raw);
+        Ok(LogTrace {
+            scale,
+            start: start + first as f64 * step,
+            step,
+            values: raw,
+            pyramid,
+            robust,
+            source: String::new(),
+            key: String::new(),
+        })
+    }
+
+    /// The offset and resolution a curve of no kind is stored on, `None`
+    /// for a drawn curve, whose scale its kind fixes.
+    pub(crate) fn fitted_scale(&self) -> Option<(f64, f64)> {
+        match self.scale {
+            Scale::Fixed(_) => None,
+            Scale::Fitted { offset, resolution } => Some((offset, resolution)),
+        }
+    }
+
+    /// The same trace with every depth multiplied by `factor`, as a change
+    /// of length unit moves it.
+    pub(crate) fn scaled_depths(&self, factor: f64) -> LogTrace {
+        LogTrace {
+            start: self.start * factor,
+            step: self.step * factor,
+            ..self.clone()
+        }
+    }
+
     /// The drawn curve this is, if it is one.
     pub(crate) fn kind(&self) -> Option<LogKind> {
         match self.scale {
@@ -434,6 +475,16 @@ impl LogTrace {
 
     pub(crate) fn sample(&self, i: usize) -> Option<f32> {
         self.values.get(i).and_then(|&raw| self.scale.decode(raw))
+    }
+
+    /// The reading stored at sample `i` exactly, decoded in f64 rather than
+    /// rounded to the f32 the log draws.
+    pub(crate) fn exact_sample(&self, i: usize) -> Option<f64> {
+        let raw = *self.values.get(i).filter(|&&raw| raw != NULL_RAW)?;
+        Some(match self.scale {
+            Scale::Fixed(kind) => f64::from(raw) * kind.resolution(),
+            Scale::Fitted { offset, resolution } => offset + f64::from(raw) * resolution,
+        })
     }
 
     /// Base-sample index range `[from, to)` covering depths in the closed
@@ -649,7 +700,7 @@ impl<'a> ExactSizeIterator for Envelope<'a> {}
 
 /// Every trace read for one drill hole: the drawn curves and any other
 /// curve column its files carry.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct HoleLogs {
     traces: Vec<LogTrace>,
 }
@@ -694,526 +745,107 @@ pub(crate) fn same_curve(a: &str, b: &str) -> bool {
     folded(a).eq(folded(b))
 }
 
-/// A hole's rows past this many bytes are not read: tens of thousands of
-/// metres at a centimetre step, so a file not grouped as its index says.
-pub(crate) const MAX_HOLE_BYTES: u64 = 256 * 1024 * 1024;
-
-/// Geophysics files linked to a drill-hole dataset, saved with it. Only the
-/// index is kept: the readings stay in the files, read a hole at a time.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct GeophysicsLink {
-    /// In the order they were read: a later file adds only depths an
-    /// earlier one has no reading at. [`Self::settle`] after a change.
-    pub(crate) files: Vec<LinkedFile>,
-    /// See [`Self::curve_names`]. Worked out by [`Self::settle`], not
-    /// saved: the log reads it every frame, and a shared link never changes.
-    #[serde(skip)]
-    curve_names: Vec<String>,
-}
-
-impl GeophysicsLink {
-    /// A link of `files`, settled.
-    pub(crate) fn new(files: Vec<LinkedFile>) -> Self {
-        let mut link = Self { files, curve_names: Vec::new() };
-        link.settle();
-        link
-    }
-
-    /// The runs of `dhid`'s rows, by file, in the order they are read.
-    pub(crate) fn runs_of<'a>(&'a self, dhid: &'a str) -> impl Iterator<Item = (usize, [u64; 2])> + 'a {
-        self.files
-            .iter()
-            .enumerate()
-            .flat_map(move |(index, file)| file.hole(dhid).into_iter().flat_map(move |hole| hole.runs.iter().map(move |run| (index, *run))))
-    }
-
-    pub(crate) fn holds(&self, dhid: &str) -> bool {
-        self.files.iter().any(|file| file.hole(dhid).is_some())
-    }
-
+/// The downhole geophysics of a drill-hole dataset: each hole's traces,
+/// read in from the files linked and saved with the dataset.
+#[derive(Clone)]
+pub(crate) struct Geophysics {
+    /// Sorted by hole id.
+    holes: Vec<(String, HoleLogs)>,
     /// The curves the log does not draw by itself, named as the first file
     /// carrying each spells it, in file and column order.
+    curve_names: Vec<String>,
+    /// Holds the traces' bytes of the browser's working set.
+    _reservation: crate::app::memory::MemoryReservation,
+}
+
+/// The browser's working set has no room for a set's readings. Not damage:
+/// a load that meets it fails, and the set stays as it was.
+#[derive(Debug)]
+pub(crate) struct ReadingsOverBudget(pub(crate) String);
+
+impl std::fmt::Display for ReadingsOverBudget {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ReadingsOverBudget {}
+
+/// Bytes `samples` grid samples take as traces: two each, and about one
+/// more for the min/max pyramid.
+pub(crate) fn expected_bytes(samples: usize) -> usize {
+    samples.saturating_mul(3)
+}
+
+/// Claim `bytes` of the browser's working set for readings, before they are
+/// built. Always granted on the desktop.
+pub(crate) fn reserve_readings(bytes: usize) -> Result<crate::app::memory::MemoryReservation, ReadingsOverBudget> {
+    crate::app::memory::reserve(bytes, &crate::i18n::tr!("err-memory-what-geophysics")).map_err(ReadingsOverBudget)
+}
+
+impl std::fmt::Debug for Geophysics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Geophysics")
+            .field("holes", &self.holes.len())
+            .field("curve_names", &self.curve_names)
+            .finish()
+    }
+}
+
+impl Geophysics {
+    /// Holes with no trace are left out. The traces built are counted
+    /// against the browser's working set; past it, why not.
+    pub(crate) fn new(holes: impl IntoIterator<Item = (String, HoleLogs)>, curve_names: Vec<String>) -> Result<Self, ReadingsOverBudget> {
+        let holes = holes.into_iter().collect::<Vec<_>>();
+        let bytes = holes.iter().map(|(dhid, logs)| dhid.capacity() + logs.memory_bytes()).sum::<usize>();
+        let reservation = reserve_readings(bytes)?;
+        Ok(Self::with_reservation(holes, curve_names, reservation))
+    }
+
+    /// As [`Self::new`], with the room claimed before the traces were built
+    /// (see [`reserve_readings`]).
+    pub(crate) fn with_reservation(holes: impl IntoIterator<Item = (String, HoleLogs)>, curve_names: Vec<String>, reservation: crate::app::memory::MemoryReservation) -> Self {
+        let mut holes = holes.into_iter().filter(|(_, logs)| !logs.traces().is_empty()).collect::<Vec<_>>();
+        holes.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        Self {
+            holes,
+            curve_names,
+            _reservation: reservation,
+        }
+    }
+
+    /// The same readings with every depth multiplied by `factor`.
+    pub(crate) fn scaled_depths(&self, factor: f64) -> Self {
+        Self {
+            holes: self
+                .holes
+                .iter()
+                .map(|(dhid, logs)| (dhid.clone(), HoleLogs::new(logs.traces().iter().map(|trace| trace.scaled_depths(factor)).collect())))
+                .collect(),
+            ..self.clone()
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.holes.is_empty()
+    }
+
+    pub(crate) fn hole(&self, dhid: &str) -> Option<&HoleLogs> {
+        self.holes.binary_search_by(|(held, _)| held.as_str().cmp(dhid)).ok().map(|index| &self.holes[index].1)
+    }
+
+    /// Every hole with traces, by hole id.
+    pub(crate) fn holes(&self) -> impl Iterator<Item = (&str, &HoleLogs)> {
+        self.holes.iter().map(|(dhid, logs)| (dhid.as_str(), logs))
+    }
+
     pub(crate) fn curve_names(&self) -> &[String] {
         &self.curve_names
     }
 
-    /// Whether `dhid` has readings of the curve named `name` in any file.
-    pub(crate) fn has_curve(&self, dhid: &str, name: &str) -> bool {
-        self.files.iter().any(|file| {
-            file.hole(dhid).is_some_and(|hole| {
-                file.columns
-                    .iter()
-                    .enumerate()
-                    .any(|(index, column)| column.role == (ColumnRole::Curve { kind: None }) && hole.curves.contains(index) && same_curve(&column.header, name))
-            })
-        })
-    }
-
-    /// Which drawn curves `dhid` has readings for, by [`LogKind::index`],
-    /// across its files as a read joins them.
-    pub(crate) fn kinds_of(&self, dhid: &str) -> [bool; 3] {
-        let mut kinds = [false; 3];
-        for (file, hole) in self.files.iter().filter_map(|file| file.hole(dhid).map(|hole| (file, hole))) {
-            for (held, has) in kinds.iter_mut().zip(file.kinds(hole)) {
-                *held |= has;
-            }
-        }
-        kinds
-    }
-
-    /// The shallowest and deepest depth `dhid`'s drawn curves have readings
-    /// at across its files, known before any is read.
-    pub(crate) fn depths_of(&self, dhid: &str) -> Option<[f64; 2]> {
-        self.files
-            .iter()
-            .filter_map(|file| file.hole(dhid).filter(|hole| file.kinds(hole).contains(&true)))
-            .map(|hole| hole.depths)
-            .reduce(|[top, bottom], [from, to]| [top.min(from), bottom.max(to)])
-    }
-
-    /// Put the holes back in the order lookups rely on, whatever wrote them,
-    /// and list the curves again.
-    pub(crate) fn settle(&mut self) {
-        for file in &mut self.files {
-            file.holes.sort_unstable_by(|a, b| a.dhid.cmp(&b.dhid));
-        }
-        let mut names: Vec<String> = Vec::new();
-        for column in self.files.iter().flat_map(|file| &file.columns) {
-            if column.role == (ColumnRole::Curve { kind: None }) && !names.iter().any(|name| same_curve(name, &column.header)) {
-                names.push(column.header.trim().to_owned());
-            }
-        }
-        self.curve_names = names;
-    }
-}
-
-/// One linked file and where each hole's rows are in it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct LinkedFile {
-    /// Where the file was linked from: its full path on the desktop, only
-    /// its name in the browser.
-    pub(crate) path: PathBuf,
-    pub(crate) identity: FileIdentity,
-    /// Every column of the header, in order.
-    pub(crate) columns: Vec<LinkedColumn>,
-    /// Sorted by hole id.
-    pub(crate) holes: Vec<HoleRuns>,
-}
-
-impl LinkedFile {
-    pub(crate) fn hole(&self, dhid: &str) -> Option<&HoleRuns> {
-        self.holes.binary_search_by(|hole| hole.dhid.as_str().cmp(dhid)).ok().map(|index| &self.holes[index])
-    }
-
-    /// Which drawn curves `hole` has in this file, by [`LogKind::index`].
-    fn kinds(&self, hole: &HoleRuns) -> [bool; 3] {
-        let mut kinds = [false; 3];
-        for (index, column) in self.columns.iter().enumerate() {
-            if let ColumnRole::Curve { kind: Some(kind) } = column.role
-                && hole.curves.contains(index)
-            {
-                kinds[kind.index()] = true;
-            }
-        }
-        kinds
-    }
-}
-
-/// What tells one version of a file from another without reading it all.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub(crate) struct FileIdentity {
-    pub(crate) name: String,
-    pub(crate) size: u64,
-    /// Milliseconds since 1970, where the platform gives one.
-    pub(crate) modified: Option<i64>,
-    /// XXH64 of the file's first and last [`FileIdentity::END_BYTES`].
-    pub(crate) ends_hash: u64,
-}
-
-impl FileIdentity {
-    pub(crate) const END_BYTES: u64 = 64 * 1024;
-
-    /// The head and tail hashed, as byte ranges of a file of `size` bytes.
-    /// A small file's tail starts where its head ends.
-    pub(crate) fn end_ranges(size: u64) -> [Range<u64>; 2] {
-        let head = 0..size.min(Self::END_BYTES);
-        let tail = size.saturating_sub(Self::END_BYTES).max(head.end)..size;
-        [head, tail]
-    }
-
-    pub(crate) fn new(name: String, size: u64, modified: Option<i64>, head: &[u8], tail: &[u8]) -> Self {
-        use std::hash::Hasher;
-
-        let mut hasher = twox_hash::XxHash64::with_seed(0);
-        hasher.write(head);
-        hasher.write(tail);
-        Self {
-            name,
-            size,
-            modified,
-            ends_hash: hasher.finish(),
-        }
-    }
-
-    /// Whether `other` is this file unchanged. The name is left out: a file
-    /// renamed or moved is still the file its index describes.
-    pub(crate) fn matches(&self, other: &FileIdentity) -> bool {
-        self.size == other.size && self.modified == other.modified && self.ends_hash == other.ends_hash
-    }
-
-    /// A file's last-modified time in milliseconds since 1970, where the
-    /// platform gives one.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn modified_millis(metadata: &std::fs::Metadata) -> Option<i64> {
-        metadata
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|since| since.as_millis() as i64)
-    }
-
-    /// Read a file's identity from disk: its metadata and its two ends.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn of_path(path: &std::path::Path) -> std::io::Result<Self> {
-        use std::io::{Read, Seek, SeekFrom};
-
-        let mut file = std::fs::File::open(path)?;
-        let metadata = file.metadata()?;
-        let modified = Self::modified_millis(&metadata);
-        let mut ends = [Vec::new(), Vec::new()];
-        for (range, bytes) in Self::end_ranges(metadata.len()).into_iter().zip(&mut ends) {
-            file.seek(SeekFrom::Start(range.start))?;
-            (&mut file).take(range.end - range.start).read_to_end(bytes)?;
-        }
-        let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-        Ok(Self::new(name, metadata.len(), modified, &ends[0], &ends[1]))
-    }
-}
-
-/// One header column of a linked file.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct LinkedColumn {
-    pub(crate) header: String,
-    pub(crate) role: ColumnRole,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum ColumnRole {
-    Dhid,
-    Depth,
-    /// A numeric column, read as a curve; `kind` when the log draws it.
-    Curve {
-        kind: Option<LogKind>,
-    },
-    /// A density curve whose readings were mostly outside the g/cc range,
-    /// so its unit looked wrong and it is not read.
-    LeftOut {
-        kind: LogKind,
-    },
-    /// Text, or never a number: not a curve.
-    Skipped,
-}
-
-/// Where one hole's rows are in a linked file.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct HoleRuns {
-    pub(crate) dhid: String,
-    /// Byte ranges, `[start, end)`, of each run of the hole's rows, in file
-    /// order. A run is read on its own: a later one adds only depths the
-    /// hole has no reading at.
-    pub(crate) runs: Vec<[u64; 2]>,
-    /// Shallowest and deepest depth a drawn curve has a reading at, or of
-    /// any row where none has.
-    pub(crate) depths: [f64; 2],
-    /// The curve columns with a reading for the hole.
-    pub(crate) curves: ColumnSet,
-}
-
-/// Columns of a linked file, a bit each in header order.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub(crate) struct ColumnSet(Vec<u8>);
-
-impl ColumnSet {
-    pub(crate) fn insert(&mut self, column: usize) {
-        let byte = column / 8;
-        if byte >= self.0.len() {
-            self.0.resize(byte + 1, 0);
-        }
-        self.0[byte] |= 1 << (column % 8);
-    }
-
-    pub(crate) fn contains(&self, column: usize) -> bool {
-        self.0.get(column / 8).is_some_and(|byte| byte & 1 << (column % 8) != 0)
-    }
-
-    pub(crate) fn union(&mut self, other: &ColumnSet) {
-        if self.0.len() < other.0.len() {
-            self.0.resize(other.0.len(), 0);
-        }
-        self.0.iter_mut().zip(&other.0).for_each(|(byte, other)| *byte |= other);
-    }
-
-    pub(crate) fn intersect(&mut self, other: &ColumnSet) {
-        self.0.truncate(other.0.len());
-        self.0.iter_mut().zip(&other.0).for_each(|(byte, other)| *byte &= other);
-        while self.0.last() == Some(&0) {
-            self.0.pop();
-        }
-    }
-}
-
-/// Holes kept parsed at once.
-const CACHED_HOLES: usize = 8;
-
-/// Bytes of parsed holes kept at once; the hole read last is kept whatever
-/// its size.
-const CACHE_BYTES: usize = 128 * 1024 * 1024;
-
-/// Whether this session can read a dataset's linked files.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum LinkState {
-    /// Making sure the files are where the link says, and unchanged.
-    Checking,
-    /// Reading a file through for a fresh index.
-    Indexing,
-    Ready,
-    /// A file is not where the link says. Only the desktop finds this: the
-    /// browser asks for the file again instead.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code, reason = "a page has no path to find a file missing from"))]
-    Missing {
-        file: String,
-    },
-    /// The browser has to be given the file again this session.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code, reason = "the desktop reopens a file by its path"))]
-    NeedsPick {
-        file: String,
-    },
-    Failed(String),
-}
-
-static CHECKING: LinkState = LinkState::Checking;
-
-/// What the log can show of one hole's geophysics.
-pub(crate) enum HoleView<'a> {
-    /// The dataset has no geophysics linked.
-    Unlinked,
-    /// The linked files cannot be read, yet or at all.
-    Link(&'a LinkState),
-    /// The linked files have no rows for the hole.
-    NotInFiles,
-    Reading,
-    /// Not read yet, and nothing is reading it.
-    Wanted,
-    Failed(&'a str),
-    Shown(&'a HoleLogs),
-}
-
-/// The session's side of every linked dataset: whether its files can be
-/// read, and the holes read lately. Nothing here is saved.
-#[derive(Default)]
-pub(crate) struct GeophysicsSession {
-    links: HashMap<DrillHoleId, LinkSession>,
-    /// The holes read most recently first.
-    cache: VecDeque<CachedHole>,
-    cache_bytes: usize,
-    /// Never reused, so work for a link since replaced is known stale.
-    next_generation: u64,
-}
-
-struct LinkSession {
-    /// The link as the session took it up; a dataset holding another one
-    /// has been relinked, reopened or reindexed.
-    link: Arc<GeophysicsLink>,
-    generation: u64,
-    state: LinkState,
-    reading: HashSet<String>,
-    failed: HashMap<String, String>,
-}
-
-struct CachedHole {
-    dataset: DrillHoleId,
-    generation: u64,
-    dhid: String,
-    logs: HoleLogs,
-    bytes: usize,
-    /// Holds `bytes` of the browser's budget until the hole is dropped.
-    _reservation: crate::app::memory::MemoryReservation,
-}
-
-/// Claim `bytes` of the browser's working set for `dhid`'s geophysics, or
-/// say why not. Always granted on the desktop.
-pub(crate) fn reserve_hole(dhid: &str, bytes: usize) -> Result<crate::app::memory::MemoryReservation, String> {
-    crate::app::memory::reserve(bytes, &format!("{dhid} geophysics")).map_err(|_| {
-        tr!(
-            "geophysics-hole-needs-size-mib-its",
-            hole = dhid.to_owned().to_string(),
-            size = bytes.div_ceil(1024 * 1024).to_string()
-        )
-    })
-}
-
-impl GeophysicsSession {
-    pub(crate) fn view(&self, dataset: &OpenDrillHoleDataset, dhid: &str) -> HoleView<'_> {
-        let session = self.links.get(&dataset.id);
-        // Before the dataset's first link is indexed too.
-        if let Some(session) = session.filter(|session| session.state != LinkState::Ready) {
-            return HoleView::Link(&session.state);
-        }
-        let Some(link) = dataset.geophysics.as_deref() else {
-            return HoleView::Unlinked;
-        };
-        let Some(session) = session else {
-            return HoleView::Link(&CHECKING);
-        };
-        if !link.holds(dhid) {
-            return HoleView::NotInFiles;
-        }
-        if let Some(hole) = self
-            .cache
-            .iter()
-            .find(|hole| hole.dataset == dataset.id && hole.generation == session.generation && hole.dhid == dhid)
-        {
-            return HoleView::Shown(&hole.logs);
-        }
-        if session.reading.contains(dhid) {
-            return HoleView::Reading;
-        }
-        match session.failed.get(dhid) {
-            Some(error) => HoleView::Failed(error),
-            None => HoleView::Wanted,
-        }
-    }
-
-    pub(crate) fn generation(&self, dataset: DrillHoleId) -> Option<u64> {
-        self.links.get(&dataset).map(|session| session.generation)
-    }
-
-    /// The state of `dataset`'s link, if the session has taken one up.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code, reason = "the browser finds links waiting for a pick with it"))]
-    pub(crate) fn state(&self, dataset: DrillHoleId) -> Option<&LinkState> {
-        self.links.get(&dataset).map(|session| &session.state)
-    }
-
-    /// Let go of datasets gone, unloaded or unlinked, and return the loaded
-    /// ones holding a link the session has not taken up. A dataset with no
-    /// link yet is kept while its first link is indexed, and once that has
-    /// failed, so the failure stays shown until it is linked again.
-    pub(crate) fn sync(&mut self, datasets: &[OpenDrillHoleDataset]) -> Vec<DrillHoleId> {
-        let loaded = |id: DrillHoleId| datasets.iter().find(|dataset| dataset.id == id && dataset.state.loaded);
-        let before = self.links.len();
-        self.links
-            .retain(|id, session| loaded(*id).is_some_and(|dataset| dataset.geophysics.is_some() || matches!(session.state, LinkState::Indexing | LinkState::Failed(_))));
-        if self.links.len() != before {
-            self.trim_cache();
-        }
-        datasets
-            .iter()
-            .filter(|dataset| dataset.state.loaded)
-            .filter(|dataset| {
-                dataset
-                    .geophysics
-                    .as_ref()
-                    .is_some_and(|link| !self.links.get(&dataset.id).is_some_and(|session| Arc::ptr_eq(&session.link, link)))
-            })
-            .map(|dataset| dataset.id)
-            .collect()
-    }
-
-    /// Take up `link` for `dataset`, forgetting what was read under an
-    /// earlier one; returns the generation work for it runs under.
-    pub(crate) fn adopt(&mut self, dataset: DrillHoleId, link: &Arc<GeophysicsLink>, state: LinkState) -> u64 {
-        self.next_generation += 1;
-        self.links.insert(
-            dataset,
-            LinkSession {
-                link: Arc::clone(link),
-                generation: self.next_generation,
-                state,
-                reading: HashSet::new(),
-                failed: HashMap::new(),
-            },
-        );
-        self.trim_cache();
-        self.next_generation
-    }
-
-    /// Set the state of `dataset`'s link, if `generation` is still its.
-    pub(crate) fn set_state(&mut self, dataset: DrillHoleId, generation: u64, state: LinkState) {
-        if let Some(session) = self.links.get_mut(&dataset).filter(|session| session.generation == generation) {
-            session.state = state;
-        }
-    }
-
-    /// Mark `dhid` as being read and return the generation to read it
-    /// under, or `None` when it is read, being read, failed or cannot be.
-    pub(crate) fn begin_read(&mut self, dataset: &OpenDrillHoleDataset, dhid: &str) -> Option<u64> {
-        if !matches!(self.view(dataset, dhid), HoleView::Wanted) {
-            return None;
-        }
-        let session = self.links.get_mut(&dataset.id)?;
-        session.reading.insert(dhid.to_owned());
-        Some(session.generation)
-    }
-
-    /// Keep a hole read under `generation`, or why it could not be.
-    pub(crate) fn finish_read(&mut self, dataset: DrillHoleId, generation: u64, dhid: String, result: Result<HoleLogs, String>) {
-        let Some(session) = self.links.get_mut(&dataset).filter(|session| session.generation == generation) else {
-            return;
-        };
-        session.reading.remove(&dhid);
-        match result {
-            Ok(logs) => {
-                let bytes = logs.memory_bytes() + dhid.capacity();
-                match reserve_hole(&dhid, bytes) {
-                    Ok(reservation) => {
-                        self.cache_bytes += bytes;
-                        self.cache.push_front(CachedHole {
-                            dataset,
-                            generation,
-                            dhid,
-                            logs,
-                            bytes,
-                            _reservation: reservation,
-                        });
-                        self.trim_cache();
-                    }
-                    Err(error) => {
-                        session.failed.insert(dhid, error);
-                    }
-                }
-            }
-            Err(error) => {
-                session.failed.insert(dhid, error);
-            }
-        }
-    }
-
-    /// Drop holes of links let go of or replaced, then the oldest past the
-    /// budget.
-    fn trim_cache(&mut self) {
-        let links = &self.links;
-        let mut freed = 0;
-        self.cache.retain(|hole| {
-            let current = links.get(&hole.dataset).is_some_and(|session| session.generation == hole.generation);
-            freed += if current { 0 } else { hole.bytes };
-            current
-        });
-        self.cache_bytes -= freed;
-        while self.cache.len() > CACHED_HOLES || (self.cache.len() > 1 && self.cache_bytes > CACHE_BYTES) {
-            let Some(oldest) = self.cache.pop_back() else { break };
-            self.cache_bytes -= oldest.bytes;
-        }
-    }
-
-    /// Bytes of parsed holes held.
     pub(crate) fn memory_bytes(&self) -> usize {
-        self.cache_bytes
-    }
-
-    pub(crate) fn clear(&mut self) {
-        self.links.clear();
-        self.cache.clear();
-        self.cache_bytes = 0;
+        size_of::<Self>()
+            + self.holes.iter().map(|(dhid, logs)| dhid.capacity() + logs.memory_bytes()).sum::<usize>()
+            + self.curve_names.iter().map(String::capacity).sum::<usize>()
     }
 }

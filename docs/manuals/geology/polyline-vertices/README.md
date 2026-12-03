@@ -27,10 +27,10 @@ This page covers the tools that cut control polylines where they cross and work 
 
 Where this fits: these tools serve [Modelling](../README.md#modelling), in the Publish Model stage of the geologist's life cycle, its steps 2 and 3. They are the finer tools for the control polylines that interpolate a surface between the holes, used as the polylines need them. They are the finer strokes of the same drawing: they put one vertex exactly where the interpretation says it goes. Next in the flow: [Surfaces](../surfaces/README.md).
 
-The tools on this page are in the **Geology Design** menu of the Geology workspace, except **Edit Vertex**, on the polyline row under the viewport bar:
+The tools on this page are in the **Geology Design** menu of the Geology workspace; **Edit Vertex** is also in the viewport bar:
 
 - **Split at Crossings**, **Remove Between Crossings** and **Explode Polyline to Points**: cut polylines where they meet, or break one apart.
-- **Insert Point**, **Drag a Vertex**, **Nudge RL...**, **Thin Polylines...** and **Smooth Polylines...**: work on single vertices and the spacing between them.
+- **Insert Point**, **Edit Vertex**, **Drag a Vertex**, **Nudge RL...**, **Thin Polylines...** and **Smooth Polylines...**: work on single vertices and the spacing between them.
 
 The **Recent functions** list and the segment readout of **Measure Distance** help with both. What a control polyline is, why the polylines of one surface share a layer, and how **Clean Polylines** finds crossings that disagree in height are on the [Control Polylines](../control-polylines/README.md#1-concepts) page.
 
@@ -124,11 +124,11 @@ Opens the vertex table of the polyline you click, at the vertex nearest the clic
 ### Why a geologist uses it
 To read and correct one vertex by its numbers: a height that disagrees with the hole, a position a metre out, or a bulge that bends the segment. You find the vertex on the canvas and retype it in the table.
 ### Where it is
-- Geology workspace: the **Edit Vertex** button on the polyline row under the viewport bar.
+- Geology workspace: **Geology Design > Edit Vertex**, or its button at the left of the viewport bar.
 ### Before you start
 Open a project with a polyline on a layer that is visible and not locked. Nothing needs to be selected, the tool takes the vertex nearest the click. The entry is greyed while **Fly Mode** is on.
 ### Steps
-1. Click **Edit Vertex** on the polyline row. The canvas says "Select a polyline vertex".
+1. Click **Edit Vertex** in the viewport bar. The canvas says "Select a polyline vertex".
 2. Click close to the vertex. The **Edit Object** window opens on its **Vertices** tab with that vertex's row selected, and the tool is put down.
 3. Retype the values in the row and choose **OK**. The change is one undo step.
 
@@ -283,12 +283,12 @@ Drops the vertices a selected polyline does not need, so its shape stays within 
 ### Why a geologist uses it
 A polyline traced by clicking or draped on a rough surface carries more vertices than its shape needs. A vertex goes only when the polyline without it stays within the tolerance of it, measured in 3D. The two ends of an open polyline, both ends of every arc, and the first vertex of a closed polyline and the vertex farthest from it always stay.
 ### Where it is
-Geology workspace: **Geology Design > Thin Polylines...** The polyline row under the viewport bar has a **Thin Polylines** button too.
+Geology workspace: **Geology Design > Thin Polylines...** The viewport bar has a **Thin Polylines** button too.
 ### Before you start
 The entry is always enabled. The button is greyed while no project is open or **Fly Mode** is on. Selecting one or more visible, unlocked polylines first prefills the **Polylines** row; **Pick** can also set it. With none selected the dialog opens with a count of 0 and **Apply** is greyed.
 ### Steps
 1. Select the polylines, or leave the selection empty and use **Pick** in the dialog.
-2. Choose **Geology Design > Thin Polylines...**, or click the **Thin Polylines** button on the polyline row. The dialog gives the vertex count of the polylines now and after thinning, for example "Vertices: 5 now, 4 after". The polylines are drawn over the scene as they would be left, their kept vertices marked.
+2. Choose **Geology Design > Thin Polylines...**, or click the **Thin Polylines** button in the viewport bar. The dialog gives the vertex count of the polylines now and after thinning, for example "Vertices: 5 now, 4 after". The polylines are drawn over the scene as they would be left, their kept vertices marked.
 3. Set **Tolerance**. The count after and the drawing follow it. Opening the dialog again, or **Done** after **Pick**, keeps the tolerance typed.
 4. Click **Apply**. The console says "Thinned", the number of polylines, then the number of vertices removed, for example "Thinned 1 polyline, 1 vertex removed" or "Thinned 2 polylines, 5 vertices removed". The dialog closes. Ctrl+Z brings the vertices back.
 
@@ -340,9 +340,9 @@ Drawing and cleaning polylines repeats a few functions again and again. The list
 ### Where it is
 Geology workspace: right click empty space in the view, and the list **Recent functions** opens at the cursor. Right click on a polyline and the usual menu has a **Recent functions** row just above **Close**. The number of lines is set in **File > Preferences > Interface > Recent functions shown**.
 ### Before you start
-A line enters the list when you run that function from **Geology Design**, from the right click menu, or from the polyline row's **Set Z...**, **Insert Points at Crossings**, **Reverse Polyline Direction** and **Thin Polylines** buttons, which are **Geology Design** entries too. No other toolbar button adds a line. Putting an armed tool down again does not count. Opening a function's dialog counts, even when you then cancel it. The Geology list is separate from Production's and is kept when you quit.
+A line enters the list when you run that function from **Geology Design**, from the right click menu, or from the viewport bar's **Edit Vertex**, **Set Z...**, **Insert Points at Crossings**, **Reverse Polyline Direction** and **Thin Polylines** buttons, which are **Geology Design** entries too. No other toolbar button adds a line. Putting an armed tool down again does not count. Opening a function's dialog counts, even when you then cancel it. The Geology list is separate from Production's and is kept when you quit.
 ### Steps
-1. Use the functions as usual from **Geology Design**, the right click menu, or those four buttons.
+1. Use the functions as usual from **Geology Design**, the right click menu, or those five buttons.
 2. With no tool armed, right click empty space. The list shows each function by its menu path, newest first, for example **Geology Design / Thin Polylines...**. Click a line: that function runs and the list closes.
 
 ![Geology workspace, the Recent functions list opened by a right click on empty space, with Reverse Polyline Direction on top and Thin Polylines under it.](images/12-recent-functions-list.svg)

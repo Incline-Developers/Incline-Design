@@ -92,7 +92,7 @@ pub(super) fn definitions() -> Vec<Value> {
         tool(
             "link_geophysics",
             "Link downhole geophysics",
-            "Link downhole geophysics files (LAS or CSV logs) to a drillhole collection, as Link Geophysics does, so each hole's logs can be read.",
+            "Link downhole geophysics CSV files to a drillhole collection, as Link Geophysics does: the readings are read in and saved with the project, so each hole's logs can be drawn.",
             json!({ "drillholes": { "type": "integer", "minimum": 0 }, "paths": { "type": "array", "minItems": 1, "items": { "type": "string" } } }),
             &["drillholes", "paths"],
             false,

@@ -1,29 +1,28 @@
-//! Thin plate spline surface through scattered points, gridded on a lattice
-//! snapped to the project coordinates.
+//! Thin plate spline surface through scattered points, evaluated by the
+//! caller wherever it needs a height.
 //!
 //! The spline passes exactly through every point and bends as little as
 //! possible between them, with a plane carrying the trend. Every
 //! transcendental comes from `libm` and no step fuses a multiply-add, so
 //! native and wasm builds agree to the bit.
 
-// Dip, `Lattice` and the grid calls have no caller.
-#![cfg_attr(not(test), allow(dead_code))]
-
 use anyhow::{Context, Result};
 use glam::{DVec2, DVec3};
-use rayon::prelude::*;
 
 use crate::{
-    app::jobs::CancelFlag,
-    model::{kernel, progress::Phase},
+    app::jobs::{CancelFlag, Cancelled},
+    i18n::tr,
+    model::{kernel, progress::Phase, rbf_local::LocalSpline},
 };
 
-/// Most points one surface solves for, counted after merging. The system
-/// is dense: memory grows with the square of the count, the solve its cube.
-pub(crate) const POINT_BUDGET: usize = 4_000;
+/// Most merged points one global fit takes. At or under it the surface is
+/// one thin plate spline through every point; over it, the local fit in
+/// `rbf_local` blends many small ones. The global system is dense: memory
+/// grows with the square of the count, the solve its cube.
+pub(crate) const GLOBAL_FIT_POINTS: usize = 4_000;
 
-/// Most nodes one grid holds.
-pub(crate) const NODE_BUDGET: usize = 4_000_000;
+/// Points between checks of the cancel flag in the long loops over points.
+const CANCEL_STRIDE: usize = 4096;
 
 /// Lattice spacing in metres unless the caller chooses another.
 pub(crate) const DEFAULT_SPACING: f64 = 5.0;
@@ -34,73 +33,122 @@ pub(crate) const MERGE_DISTANCE: f64 = 0.01;
 /// Largest height difference, in metres, between two points that merge.
 pub(crate) const MERGE_HEIGHT: f64 = 0.001;
 
-/// Nodes between cancellation checks and progress reports.
-const PROGRESS_STRIDE: usize = 4096;
-
 /// The kernel r² ln r, written on the squared distance as ½ r² ln r².
 fn kernel_value(r2: f64) -> f64 {
     if r2 > 0.0 { 0.5 * r2 * libm::log(r2) } else { 0.0 }
 }
 
-/// The kernel's gradient over the offset from its centre: the gradient of
-/// r² ln r is (ln r² + 1) times that offset.
-fn kernel_slope(r2: f64) -> f64 {
-    if r2 > 0.0 { libm::log(r2) + 1.0 } else { 0.0 }
-}
-
-/// An exact interpolating surface z = f(x, y).
+/// An exact interpolating surface z = f(x, y), through every point given.
 #[derive(Debug)]
 pub(crate) struct RbfSurface {
-    origin: DVec2,
-    scale: f64,
-    /// Merged points in canonical order, local and scaled.
-    centres: Vec<DVec2>,
-    /// The same points in project coordinates, with their heights, for
+    /// Merged points in canonical order, in project coordinates, for
     /// reports.
     points: Vec<DVec3>,
-    weights: Vec<f64>,
-    /// Constant, x and y coefficients of the plane, in local coordinates.
-    plane: [f64; 3],
     merged: usize,
+    fit: Fit,
 }
 
-/// Dip in degrees from horizontal, and the azimuth of steepest descent in
-/// degrees clockwise from north (+y), in 0..360; 0 where the surface is flat.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Dip {
-    pub(crate) dip: f64,
-    pub(crate) direction: f64,
+#[derive(Debug)]
+enum Fit {
+    Global(GlobalSpline),
+    Local(LocalSpline),
 }
 
 impl RbfSurface {
     /// Fits the surface through `points`. Input order does not matter:
-    /// points are sorted into one canonical order before anything else.
+    /// points are sorted into one canonical order before anything else. The
+    /// surface is a function of the points alone, so any grid read off it
+    /// agrees with any other at the nodes they share; over
+    /// [`GLOBAL_FIT_POINTS`] merged points the local fit lays its patches
+    /// over the points' own box.
     pub(crate) fn fit(points: &[DVec3], cancel: &CancelFlag, progress: &Phase) -> Result<Self> {
         if let Some(point) = points.iter().find(|point| !point.is_finite()) {
-            anyhow::bail!("Point ({}, {}, {}) is not a finite number", point.x, point.y, point.z);
+            anyhow::bail!(
+                "{}",
+                tr!(
+                    "cmd-reference-surface-point-not-finite",
+                    x = point.x.to_string(),
+                    y = point.y.to_string(),
+                    z = point.z.to_string()
+                )
+            );
         }
-        let given = points.len();
-        let (points, merged) = merge_close_points(points)?;
-        if points.len() > POINT_BUDGET {
-            anyhow::bail!("{} points after merging ({given} given) exceed the budget of {POINT_BUDGET} for one surface", points.len());
-        }
+        let (points, merged) = merge_close_points(points, cancel)?;
         if points.len() < 3 {
-            anyhow::bail!("A surface needs at least three points, {} given", points.len());
+            anyhow::bail!("{}", tr!("cmd-reference-surface-fit-too-few-points", count = points.len().to_string()));
         }
         refuse_collinear(&points)?;
+        let fit = if points.len() <= GLOBAL_FIT_POINTS {
+            Fit::Global(GlobalSpline::solve(&points, cancel, progress)?)
+        } else {
+            Fit::Local(LocalSpline::fit(&points, cancel, progress)?)
+        };
+        Ok(Self { points, merged, fit })
+    }
 
+    /// Points dropped as duplicates of a nearby point at the same height.
+    pub(crate) fn merged(&self) -> usize {
+        self.merged
+    }
+
+    /// Points the surface passes through, after merging.
+    pub(crate) fn point_count(&self) -> usize {
+        self.points.len()
+    }
+
+    /// The points the surface passes through, after merging, in canonical
+    /// order: x, then y, then z.
+    pub(crate) fn points(&self) -> &[DVec3] {
+        &self.points
+    }
+
+    /// How many patches the local fit blends; `None` for the one global fit.
+    pub(crate) fn patches(&self) -> Option<usize> {
+        match &self.fit {
+            Fit::Global(_) => None,
+            Fit::Local(local) => Some(local.patch_count()),
+        }
+    }
+
+    pub(crate) fn height(&self, at: DVec2) -> f64 {
+        match &self.fit {
+            Fit::Global(global) => global.height(at),
+            Fit::Local(local) => local.height(at),
+        }
+    }
+}
+
+/// One thin plate spline through a set of merged points, solved densely.
+#[derive(Debug)]
+pub(crate) struct GlobalSpline {
+    origin: DVec2,
+    scale: f64,
+    /// Merged points in canonical order, local and scaled.
+    pub(super) centres: Vec<DVec2>,
+    weights: Vec<f64>,
+    /// Constant, x and y coefficients of the plane, in local coordinates.
+    plane: [f64; 3],
+}
+
+impl GlobalSpline {
+    /// Solves the spline through `points`: merged, canonical, at least three
+    /// and not on one line, as the caller has checked.
+    pub(crate) fn solve(points: &[DVec3], cancel: &CancelFlag, progress: &Phase) -> Result<Self> {
         let origin = points.iter().fold(DVec2::ZERO, |sum, point| sum + point.truncate()) / points.len() as f64;
         let scale = points.iter().fold(0.0f64, |spread, point| spread.max((point.truncate() - origin).abs().max_element()));
         let mut centres = Vec::new();
-        centres.try_reserve_exact(points.len()).context("Not enough memory for the surface points")?;
+        centres.try_reserve_exact(points.len()).with_context(|| tr!("cmd-reference-surface-no-memory-points"))?;
         centres.extend(points.iter().map(|point| (point.truncate() - origin) / scale));
 
         let n = centres.len();
         let size = n + 3;
         let width = size + 1;
-        let cells = size.checked_mul(width).context("Surface system size overflows")?;
-        let mut matrix = allocated_values(cells, 0.0, "surface system entries")?;
-        for (row, (centre, point)) in matrix.chunks_exact_mut(width).zip(centres.iter().zip(&points)) {
+        let cells = size.checked_mul(width).with_context(|| tr!("cmd-reference-surface-system-overflows"))?;
+        let mut matrix = allocated_values(cells, 0.0, || tr!("cmd-reference-surface-no-memory-system", count = cells.to_string()))?;
+        for (row, (centre, point)) in matrix.chunks_exact_mut(width).zip(centres.iter().zip(points)) {
+            if cancel.is_cancelled() {
+                anyhow::bail!(Cancelled);
+            }
             for (cell, other) in row.iter_mut().zip(&centres) {
                 *cell = kernel_value(distance_squared(*centre, *other));
             }
@@ -120,27 +168,9 @@ impl RbfSurface {
             origin,
             scale,
             centres,
-            points,
             weights,
             plane,
-            merged,
         })
-    }
-
-    /// Points dropped as duplicates of a nearby point at the same height.
-    pub(crate) fn merged(&self) -> usize {
-        self.merged
-    }
-
-    /// Points the surface passes through, after merging.
-    pub(crate) fn point_count(&self) -> usize {
-        self.centres.len()
-    }
-
-    /// The points the surface passes through, after merging, in canonical
-    /// order: x, then y, then z.
-    pub(crate) fn points(&self) -> &[DVec3] {
-        &self.points
     }
 
     pub(crate) fn height(&self, at: DVec2) -> f64 {
@@ -152,160 +182,9 @@ impl RbfSurface {
         height
     }
 
-    /// Slope dz/dx, dz/dy in project units.
-    pub(crate) fn gradient(&self, at: DVec2) -> DVec2 {
-        let local = self.local(at);
-        let mut slope = DVec2::new(self.plane[1], self.plane[2]);
-        for (centre, weight) in self.centres.iter().zip(&self.weights) {
-            let offset = local - *centre;
-            slope += offset * (weight * kernel_slope(offset.x * offset.x + offset.y * offset.y));
-        }
-        slope / self.scale
-    }
-
-    pub(crate) fn dip(&self, at: DVec2) -> Dip {
-        let slope = self.gradient(at);
-        let steepness = (slope.x * slope.x + slope.y * slope.y).sqrt();
-        let dip = libm::atan(steepness).to_degrees();
-        if steepness == 0.0 {
-            return Dip { dip, direction: 0.0 };
-        }
-        let mut direction = libm::atan2(-slope.x, -slope.y).to_degrees();
-        if direction < 0.0 {
-            direction += 360.0;
-        }
-        if direction >= 360.0 {
-            direction = 0.0;
-        }
-        Dip { dip, direction }
-    }
-
-    /// Heights at every node of `lattice`, row by row from its lowest y.
-    /// Nodes are independent, so the result does not depend on the thread
-    /// count or the order they finish in.
-    pub(crate) fn grid(&self, lattice: Lattice, cancel: &CancelFlag, progress: &Phase) -> Result<Vec<f64>> {
-        self.grid_where(lattice, |_| true, cancel, progress)
-    }
-
-    /// As [`Self::grid`], but only the nodes `keep` accepts are evaluated;
-    /// the rest are NaN.
-    pub(crate) fn grid_where(&self, lattice: Lattice, keep: impl Fn(DVec2) -> bool + Sync, cancel: &CancelFlag, progress: &Phase) -> Result<Vec<f64>> {
-        let count = lattice.node_count();
-        let mut heights = allocated_values(count, f64::NAN, "grid nodes")?;
-        let task_count = rayon::current_num_threads().saturating_mul(4).max(1);
-        let chunk_size = count.div_ceil(task_count).max(1);
-        let evaluated = progress.counter(count);
-        heights.par_chunks_mut(chunk_size).enumerate().try_for_each(|(chunk_index, chunk)| -> Result<()> {
-            let chunk_base = chunk_index * chunk_size;
-            for (step, slice) in chunk.chunks_mut(PROGRESS_STRIDE).enumerate() {
-                if cancel.is_cancelled() {
-                    anyhow::bail!("Cancelled");
-                }
-                let base = chunk_base + step * PROGRESS_STRIDE;
-                for (offset, slot) in slice.iter_mut().enumerate() {
-                    let index = base + offset;
-                    let node = lattice.node(index % lattice.columns, index / lattice.columns);
-                    if keep(node) {
-                        *slot = self.height(node);
-                    }
-                }
-                evaluated.advance_by(slice.len());
-            }
-            Ok(())
-        })?;
-        progress.finish();
-        Ok(heights)
-    }
-
     fn local(&self, at: DVec2) -> DVec2 {
         (at - self.origin) / self.scale
     }
-}
-
-/// Grid nodes at whole multiples of the spacing in project coordinates, so
-/// any two lattices at one spacing share their common nodes exactly. A
-/// lattice never exceeds [`NODE_BUDGET`].
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Lattice {
-    spacing: f64,
-    first: [i64; 2],
-    columns: usize,
-    rows: usize,
-}
-
-impl Lattice {
-    /// The smallest lattice covering `lower..=upper`. Refuses, before
-    /// anything is allocated, a lattice over the node budget.
-    pub(crate) fn covering(lower: DVec2, upper: DVec2, spacing: f64) -> Result<Self> {
-        if !lower.is_finite() || !upper.is_finite() || lower.cmpgt(upper).any() {
-            anyhow::bail!("Grid extent must be finite, with its lower corner below its upper");
-        }
-        if !spacing.is_finite() || spacing <= 0.0 {
-            anyhow::bail!("Grid spacing must be a positive number of metres");
-        }
-        let first = (lower / spacing).floor();
-        let last = (upper / spacing).ceil();
-        // Node indices must stay integers that f64 holds exactly.
-        const INDEX_LIMIT: f64 = 4.0e15;
-        if first.abs().max_element() > INDEX_LIMIT || last.abs().max_element() > INDEX_LIMIT {
-            anyhow::bail!("Grid extent is too far from the origin for a spacing of {spacing} m");
-        }
-        let columns = last.x - first.x + 1.0;
-        let rows = last.y - first.y + 1.0;
-        let nodes = columns * rows;
-        if nodes > NODE_BUDGET as f64 {
-            anyhow::bail!(
-                "The grid needs {nodes} nodes ({columns} x {rows}), over the budget of {NODE_BUDGET}; a spacing of {} m or more fits",
-                fitting_spacing(upper - lower)
-            );
-        }
-        Ok(Self {
-            spacing,
-            first: [first.x as i64, first.y as i64],
-            columns: columns as usize,
-            rows: rows as usize,
-        })
-    }
-
-    pub(crate) fn spacing(&self) -> f64 {
-        self.spacing
-    }
-
-    /// Lattice index of the first node; the node itself is index x spacing.
-    pub(crate) fn first(&self) -> [i64; 2] {
-        self.first
-    }
-
-    pub(crate) fn columns(&self) -> usize {
-        self.columns
-    }
-
-    pub(crate) fn rows(&self) -> usize {
-        self.rows
-    }
-
-    pub(crate) fn node_count(&self) -> usize {
-        self.columns * self.rows
-    }
-
-    pub(crate) fn node(&self, column: usize, row: usize) -> DVec2 {
-        DVec2::new((self.first[0] + column as i64) as f64 * self.spacing, (self.first[1] + row as i64) as f64 * self.spacing)
-    }
-}
-
-/// A spacing, rounded up to 0.1 m, for a lattice over `extent` to fit the
-/// node budget: it solves (w t + 2)(h t + 2) = budget for t, the nodes per
-/// metre. A snapped axis can hold ceil(w t) + 2 nodes, so where the
-/// rounding adds nothing it can miss by a node per axis.
-fn fitting_spacing(extent: DVec2) -> f64 {
-    let budget = NODE_BUDGET as f64;
-    let (sum, product) = (extent.x + extent.y, extent.x * extent.y);
-    let per_metre = if product > 0.0 {
-        ((sum * sum + product * (budget - 4.0)).sqrt() - sum) / product
-    } else {
-        (budget - 4.0) / (2.0 * sum)
-    };
-    (10.0 / per_metre).ceil() / 10.0
 }
 
 /// Two points close in plan with a steep slope between them.
@@ -327,14 +206,17 @@ pub(crate) struct SteepPair {
 /// ties in canonical order. Meant for the merged points, no two of which
 /// are within [`MERGE_DISTANCE`]; it reports and changes nothing. A sweep
 /// along x over the points sorted, so only pairs less than `within` apart
-/// in x are measured.
-pub(crate) fn steep_pairs(points: &[DVec3], within: f64, steeper_than: f64) -> Result<Vec<SteepPair>> {
+/// in x are measured. `Cancelled` when the flag rises.
+pub(crate) fn steep_pairs(points: &[DVec3], within: f64, steeper_than: f64, cancel: &CancelFlag) -> Result<Vec<SteepPair>> {
     let mut sorted = Vec::new();
-    sorted.try_reserve_exact(points.len()).context("Not enough memory for the surface points")?;
+    sorted.try_reserve_exact(points.len()).with_context(|| tr!("cmd-reference-surface-no-memory-points"))?;
     sorted.extend_from_slice(points);
     sorted.sort_unstable_by(canonical);
     let mut pairs = Vec::new();
     for (index, first) in sorted.iter().enumerate() {
+        if index % CANCEL_STRIDE == 0 && cancel.is_cancelled() {
+            anyhow::bail!(Cancelled);
+        }
         for second in sorted[index + 1..].iter().take_while(|second| second.x - first.x < within) {
             let distance = distance_squared(first.truncate(), second.truncate()).sqrt();
             if distance >= within {
@@ -343,7 +225,7 @@ pub(crate) fn steep_pairs(points: &[DVec3], within: f64, steeper_than: f64) -> R
             let rise = (second.z - first.z).abs();
             let slope = libm::atan2(rise, distance).to_degrees();
             if slope > steeper_than {
-                pairs.try_reserve(1).context("Not enough memory for the steep pairs")?;
+                pairs.try_reserve(1).with_context(|| tr!("cmd-reference-surface-no-memory-steep-pairs"))?;
                 pairs.push(SteepPair {
                     first: *first,
                     second: *second,
@@ -360,7 +242,7 @@ pub(crate) fn steep_pairs(points: &[DVec3], within: f64, steeper_than: f64) -> R
 }
 
 /// x, then y, then z.
-fn canonical(a: &DVec3, b: &DVec3) -> std::cmp::Ordering {
+pub(crate) fn canonical(a: &DVec3, b: &DVec3) -> std::cmp::Ordering {
     a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)).then(a.z.total_cmp(&b.z))
 }
 
@@ -371,18 +253,22 @@ fn canonical(a: &DVec3, b: &DVec3) -> std::cmp::Ordering {
 /// one was kept or dropped, so a dropped point still answers for its own
 /// height. Every such pair is named in the one refusal, so all of them can
 /// be fixed in one pass. Returns the kept points and how many merged.
-fn merge_close_points(points: &[DVec3]) -> Result<(Vec<DVec3>, usize)> {
+/// `Cancelled` when the flag rises.
+pub(crate) fn merge_close_points(points: &[DVec3], cancel: &CancelFlag) -> Result<(Vec<DVec3>, usize)> {
     let mut sorted = Vec::new();
-    sorted.try_reserve_exact(points.len()).context("Not enough memory for the surface points")?;
+    sorted.try_reserve_exact(points.len()).with_context(|| tr!("cmd-reference-surface-no-memory-points"))?;
     sorted.extend_from_slice(points);
     sorted.sort_unstable_by(canonical);
     let mut kept: Vec<DVec3> = Vec::new();
-    kept.try_reserve_exact(sorted.len()).context("Not enough memory for the surface points")?;
+    kept.try_reserve_exact(sorted.len()).with_context(|| tr!("cmd-reference-surface-no-memory-points"))?;
     let mut dropped: Vec<bool> = Vec::new();
-    dropped.try_reserve_exact(sorted.len()).context("Not enough memory for the surface points")?;
+    dropped.try_reserve_exact(sorted.len()).with_context(|| tr!("cmd-reference-surface-no-memory-points"))?;
     let mut merged = 0;
     let mut clashes = Vec::new();
     for (index, point) in sorted.iter().enumerate() {
+        if index % CANCEL_STRIDE == 0 && cancel.is_cancelled() {
+            anyhow::bail!(Cancelled);
+        }
         let mut duplicate = false;
         let earlier = sorted[..index].iter().zip(&dropped).rev();
         for (other, &other_dropped) in earlier.take_while(|(other, _)| point.x - other.x < MERGE_DISTANCE) {
@@ -390,9 +276,14 @@ fn merge_close_points(points: &[DVec3]) -> Result<(Vec<DVec3>, usize)> {
                 continue;
             }
             if (point.z - other.z).abs() > MERGE_HEIGHT {
-                clashes.push(format!(
-                    "({:.3}, {:.3}, {:.3}) and ({:.3}, {:.3}, {:.3})",
-                    other.x, other.y, other.z, point.x, point.y, point.z
+                clashes.push(tr!(
+                    "cmd-reference-surface-height-clash-pair",
+                    ax = format!("{:.3}", other.x),
+                    ay = format!("{:.3}", other.y),
+                    az = format!("{:.3}", other.z),
+                    bx = format!("{:.3}", point.x),
+                    by = format!("{:.3}", point.y),
+                    bz = format!("{:.3}", point.z)
                 ));
             }
             duplicate |= !other_dropped;
@@ -406,8 +297,12 @@ fn merge_close_points(points: &[DVec3]) -> Result<(Vec<DVec3>, usize)> {
     }
     if !clashes.is_empty() {
         anyhow::bail!(
-            "{} pair(s) of points are closer than {MERGE_DISTANCE} m in plan but differ in height:\n{}",
-            clashes.len(),
+            "{}\n{}",
+            tr!(
+                "cmd-reference-surface-points-close-differ-in-height",
+                count = clashes.len().to_string(),
+                distance = MERGE_DISTANCE.to_string()
+            ),
             clashes.join("\n")
         );
     }
@@ -418,7 +313,7 @@ fn merge_close_points(points: &[DVec3]) -> Result<(Vec<DVec3>, usize)> {
 /// plan: they fix no plane. The line runs from the first point to the one
 /// farthest from it, and the distance is metric, so the test means the same
 /// at any coordinate magnitude.
-fn refuse_collinear(points: &[DVec3]) -> Result<()> {
+pub(crate) fn refuse_collinear(points: &[DVec3]) -> Result<()> {
     let first = points.first().map(|point| point.truncate()).unwrap_or_default();
     let far = points
         .iter()
@@ -430,8 +325,12 @@ fn refuse_collinear(points: &[DVec3]) -> Result<()> {
         .any(|point| kernel::signed_distance_to_line(point.truncate(), first, far).abs() > MERGE_DISTANCE)
     {
         anyhow::bail!(
-            "The {} points lie on one line in plan, within {MERGE_DISTANCE} m; a surface needs points off it",
-            points.len()
+            "{}",
+            tr!(
+                "cmd-reference-surface-points-on-one-line",
+                count = points.len().to_string(),
+                distance = MERGE_DISTANCE.to_string()
+            )
         );
     }
     Ok(())
@@ -444,19 +343,19 @@ fn refuse_collinear(points: &[DVec3]) -> Result<()> {
 fn solve(matrix: &mut [f64], size: usize, cancel: &CancelFlag, progress: &Phase) -> Result<Vec<f64>> {
     let width = size + 1;
     if matrix.len() != size * width {
-        anyhow::bail!("Surface system has the wrong shape");
+        anyhow::bail!("{}", tr!("cmd-reference-surface-system-wrong-shape"));
     }
     let tiny = matrix.iter().fold(0.0f64, |largest, value| largest.max(value.abs())) * f64::EPSILON;
     for column in 0..size {
         if cancel.is_cancelled() {
-            anyhow::bail!("Cancelled");
+            anyhow::bail!(Cancelled);
         }
         let pivot_row = (column..size)
             .max_by(|&a, &b| matrix[a * width + column].abs().total_cmp(&matrix[b * width + column].abs()))
             .unwrap_or(column);
         let pivot = matrix[pivot_row * width + column];
         if !pivot.is_finite() || pivot.abs() <= tiny {
-            anyhow::bail!("The points give a singular surface system");
+            anyhow::bail!("{}", tr!("cmd-reference-surface-system-singular"));
         }
         if pivot_row != column {
             for offset in column..width {
@@ -476,7 +375,7 @@ fn solve(matrix: &mut [f64], size: usize, cancel: &CancelFlag, progress: &Phase)
         let left = (size - column - 1) as f32 / size as f32;
         progress.set_fraction(1.0 - left * left * left);
     }
-    let mut solution = allocated_values(size, 0.0, "surface weights")?;
+    let mut solution = allocated_values(size, 0.0, || tr!("cmd-reference-surface-no-memory-weights", count = size.to_string()))?;
     for column in (0..size).rev() {
         let row = &matrix[column * width..(column + 1) * width];
         let mut value = row[size];
@@ -486,7 +385,7 @@ fn solve(matrix: &mut [f64], size: usize, cancel: &CancelFlag, progress: &Phase)
         solution[column] = value / row[column];
     }
     if solution.iter().any(|value| !value.is_finite()) {
-        anyhow::bail!("The points give a singular surface system");
+        anyhow::bail!("{}", tr!("cmd-reference-surface-system-singular"));
     }
     Ok(solution)
 }
@@ -498,11 +397,9 @@ fn distance_squared(a: DVec2, b: DVec2) -> f64 {
     dx * dx + dy * dy
 }
 
-fn allocated_values(count: usize, initial: f64, description: &str) -> Result<Vec<f64>> {
+fn allocated_values(count: usize, initial: f64, message: impl FnOnce() -> String) -> Result<Vec<f64>> {
     let mut values = Vec::new();
-    values
-        .try_reserve_exact(count)
-        .with_context(|| format!("Not enough memory to allocate {count} {description}"))?;
+    values.try_reserve_exact(count).with_context(message)?;
     values.resize(count, initial);
     Ok(values)
 }
