@@ -592,14 +592,15 @@ impl<'a> App<'a> {
         // The grids as read, so one replaced while the job runs is seen at apply.
         let sources: Vec<(PrismoidGridId, std::sync::Arc<PrismoidGrid>, String)> =
             items.iter().map(|item| (item.id, std::sync::Arc::clone(&item.grid), item.name.clone())).collect();
-        let compute = move |cancel: &crate::app::jobs::CancelFlag, _: &crate::model::progress::Progress| -> Result<(LoadedBlockModel, StackCounts)> {
-            if cancel.is_cancelled() {
-                anyhow::bail!(crate::app::jobs::Cancelled);
-            }
+        let compute = move |cancel: &crate::app::jobs::CancelFlag, progress: &crate::model::progress::Progress| -> Result<(LoadedBlockModel, StackCounts)> {
+            anyhow::ensure!(!cancel.is_cancelled(), crate::app::jobs::Cancelled);
+            let phase = progress.phase(0.0, 1.0);
             let grids: Vec<(&PrismoidGrid, &str, &str)> = grids.iter().map(|(grid, name, category)| (grid.as_ref(), name.as_str(), category.as_str())).collect();
             match grids[..] {
-                [(grid, grid_name, category)] => prismoid_block_model(grid, grid_name, category, name, envelope.as_ref()).map(|loaded| (loaded, StackCounts::default())),
-                _ => stacked_prismoid_block_model(&grids, name, envelope.as_ref()),
+                [(grid, grid_name, category)] => {
+                    prismoid_block_model(grid, grid_name, category, name, envelope.as_ref(), cancel, &phase).map(|loaded| (loaded, StackCounts::default()))
+                }
+                _ => stacked_prismoid_block_model(&grids, name, envelope.as_ref(), cancel, &phase),
             }
         };
         let apply = move |app: &mut App, result: Result<(LoadedBlockModel, StackCounts)>| match result {
@@ -623,7 +624,7 @@ impl<'a> App<'a> {
             1 => tr!("cmd-prismoid-grid-creating-block-model"),
             _ => tr!("cmd-prismoid-grid-creating-block-model-grids"),
         };
-        self.spawn_job_reporting_progress(label, grid_ids.into_iter().map(crate::app::jobs::JobKey::PrismoidGrid).collect(), compute, apply);
+        self.spawn_cancellable_job(label, grid_ids.into_iter().map(crate::app::jobs::JobKey::PrismoidGrid).collect(), compute, apply);
         Ok(())
     }
 
@@ -707,7 +708,7 @@ impl<'a> App<'a> {
             }
             Err(_) => {}
         };
-        self.spawn_job_reporting_progress(
+        self.spawn_cancellable_job(
             tr!("cmd-prismoid-grid-creating-regular-block-model"),
             grid_ids.into_iter().map(crate::app::jobs::JobKey::PrismoidGrid).collect(),
             compute,
@@ -834,32 +835,6 @@ fn collect_kriging_samples(dataset: &DrillHoleDataset, holes: Option<&[usize]>, 
         .collect()
 }
 
-/// The smallest cell side a block model is made from a prismoid grid at.
-pub(super) const LEAST_PRISMOID_BLOCK_SIZE: f64 = 5.0;
-
-/// The most blocks a regular block model may lay across the model envelope.
-pub(crate) const REGULAR_BLOCK_BUDGET: usize = 2_000_000;
-
-/// A prismoid grid's smallest cell side, when it is under
-/// [`LEAST_PRISMOID_BLOCK_SIZE`] to the centimetre the refusal prints it at.
-pub(super) fn prismoid_cells_too_fine(grid: &PrismoidGrid) -> Option<f64> {
-    let size = grid.lattice.least_size();
-    ((size * 100.0).round() < LEAST_PRISMOID_BLOCK_SIZE * 100.0).then_some(size)
-}
-
-/// The refusal of one block model from grids holding `active` prismoids
-/// each, when they hold more than [`REGULAR_BLOCK_BUDGET`] in all.
-pub(crate) fn stacked_over_budget(active: &[usize]) -> Option<String> {
-    let count = active.iter().fold(0usize, |count, cells| count.saturating_add(*cells));
-    (count > REGULAR_BLOCK_BUDGET).then(|| {
-        tr!(
-            "cmd-prismoid-grid-block-model-over-budget",
-            count = count.to_string(),
-            budget = REGULAR_BLOCK_BUDGET.to_string()
-        )
-    })
-}
-
 /// What one block model from several grids `items`, in order, is named
 /// after: the strata's name when every grid is of one, else the first
 /// grid's.
@@ -919,8 +894,46 @@ fn created_lines(loaded: &LoadedBlockModel, grid_names: &[String], counts: Stack
 /// `grid_name` names the grid in refusals.
 /// With an `envelope` the frame and extent are the envelope's, from its
 /// corner at the base RL, so every model of the project shares them.
-fn prismoid_block_model(grid: &PrismoidGrid, grid_name: &str, category: &str, name: String, envelope: Option<&ModelEnvelope>) -> Result<LoadedBlockModel> {
-    stacked_prismoid_block_model(&[(grid, grid_name, category)], name, envelope).map(|(loaded, _)| loaded)
+fn prismoid_block_model(
+    grid: &PrismoidGrid,
+    grid_name: &str,
+    category: &str,
+    name: String,
+    envelope: Option<&ModelEnvelope>,
+    cancel: &crate::app::jobs::CancelFlag,
+    progress: &crate::model::progress::Phase,
+) -> Result<LoadedBlockModel> {
+    stacked_prismoid_block_model(&[(grid, grid_name, category)], name, envelope, cancel, progress).map(|(loaded, _)| loaded)
+}
+
+/// Items between looks at the cancel flag in the block model builds.
+const CANCEL_STRIDE: usize = 4096;
+
+/// The items of `items` in order, looking at `cancel` every
+/// [`CANCEL_STRIDE`] of them and counting each one done on `counter`;
+/// [`Cancelled`](crate::app::jobs::Cancelled) once it is raised.
+fn collect_cancellable<T>(items: impl Iterator<Item = T>, cancel: &crate::app::jobs::CancelFlag, counter: &crate::model::progress::Counter) -> Result<Vec<T>> {
+    let mut collected = crate::model::prismoid_grid::try_with_capacity(items.size_hint().0)?;
+    // Items already counted on `counter`.
+    let mut counted = 0;
+    for (index, item) in items.enumerate() {
+        if index % CANCEL_STRIDE == 0 {
+            anyhow::ensure!(!cancel.is_cancelled(), crate::app::jobs::Cancelled);
+            counter.advance_by(index - counted);
+            counted = index;
+        }
+        // Growth is by doubling, asked for here so that memory that runs out
+        // is an error, not an abort.
+        if collected.len() == collected.capacity() {
+            let more = collected.len().max(CANCEL_STRIDE);
+            collected
+                .try_reserve(more)
+                .map_err(|_| anyhow::anyhow!(tr!("err-grid-out-of-memory", count = collected.len().saturating_add(more).to_string())))?;
+        }
+        collected.push(item);
+    }
+    counter.advance_by(collected.len() - counted);
+    Ok(collected)
 }
 
 /// What the created lines of a block model of several prismoid grids
@@ -948,7 +961,13 @@ struct StackCounts {
 /// RLs. Two or more grids must share one lattice; without an `envelope`
 /// the frame is the first grid's lattice. Overlaps are counted, not
 /// clipped.
-fn stacked_prismoid_block_model(grids: &[(&PrismoidGrid, &str, &str)], name: String, envelope: Option<&ModelEnvelope>) -> Result<(LoadedBlockModel, StackCounts)> {
+fn stacked_prismoid_block_model(
+    grids: &[(&PrismoidGrid, &str, &str)],
+    name: String,
+    envelope: Option<&ModelEnvelope>,
+    cancel: &crate::app::jobs::CancelFlag,
+    progress: &crate::model::progress::Phase,
+) -> Result<(LoadedBlockModel, StackCounts)> {
     let Some((first, first_name, _)) = grids.first() else {
         anyhow::bail!("{}", tr!("cmd-prismoid-grid-block-model-grids-empty"));
     };
@@ -958,7 +977,10 @@ fn stacked_prismoid_block_model(grids: &[(&PrismoidGrid, &str, &str)], name: Str
     // Per grid: its offset in the first grid's cells, its values by slot
     // and its boxes.
     let mut sources = Vec::with_capacity(grids.len());
+    let gather = progress.phase(0.0, 0.2);
     for (index, (grid, grid_name, _)) in grids.iter().enumerate() {
+        anyhow::ensure!(!cancel.is_cancelled(), crate::app::jobs::Cancelled);
+        gather.set_items(index as u64, grids.len() as u64);
         let lattice = &grid.lattice;
         if let Some(envelope) = envelope {
             if (lattice.u, lattice.v) != (glam::DVec2::X, glam::DVec2::Y) {
@@ -1023,13 +1045,22 @@ fn stacked_prismoid_block_model(grids: &[(&PrismoidGrid, &str, &str)], name: Str
     if labels.is_empty() {
         anyhow::bail!("{}", tr!("cmd-prismoid-grid-block-model-grids-empty"));
     }
+    anyhow::ensure!(!cancel.is_cancelled(), crate::app::jobs::Cancelled);
     // Every block's grid and cell, grids in order.
-    let placed: Vec<(usize, usize)> = sources
-        .iter()
-        .enumerate()
-        .flat_map(|(index, (_, _, blocks))| blocks.iter().map(move |(cell, _)| (index, *cell)))
-        .collect();
-    let bounds: Vec<BlockBounds> = sources.iter().flat_map(|(_, _, blocks)| blocks.iter().map(|(_, block)| *block)).collect();
+    let total_blocks: usize = sources.iter().map(|(_, _, blocks)| blocks.len()).sum();
+    // The placing, the bounds, the two measured columns, one pass per value
+    // column and the category and corner-height columns.
+    let passes = 2 + 2 + order.len() + 1 + CORNER_HEIGHT_COLUMNS.len();
+    let counter = progress.phase(0.2, 0.9).counter(total_blocks.saturating_mul(passes));
+    let placed: Vec<(usize, usize)> = collect_cancellable(
+        sources
+            .iter()
+            .enumerate()
+            .flat_map(|(index, (_, _, blocks))| blocks.iter().map(move |(cell, _)| (index, *cell))),
+        cancel,
+        &counter,
+    )?;
+    let bounds: Vec<BlockBounds> = collect_cancellable(sources.iter().flat_map(|(_, _, blocks)| blocks.iter().map(|(_, block)| *block)), cancel, &counter)?;
     let lattice = &first.lattice;
     let (lower, upper, origin, rotation) = match envelope {
         Some(envelope) => (DVec3::ZERO, DVec3::from_array(envelope.size), envelope.lower(), DMat3::IDENTITY),
@@ -1051,8 +1082,14 @@ fn stacked_prismoid_block_model(grids: &[(&PrismoidGrid, &str, &str)], name: Str
         category_colors: std::collections::BTreeMap::new(),
     };
     let mut columns = vec![
-        numeric("volume", bounds.iter().map(|block| (block.upper - block.lower).element_product() * stretch).collect()),
-        numeric("vertical_thickness", bounds.iter().map(|block| block.upper.z - block.lower.z).collect()),
+        numeric(
+            "volume",
+            collect_cancellable(bounds.iter().map(|block| (block.upper - block.lower).element_product() * stretch), cancel, &counter)?,
+        ),
+        numeric(
+            "vertical_thickness",
+            collect_cancellable(bounds.iter().map(|block| block.upper.z - block.lower.z), cancel, &counter)?,
+        ),
     ];
     let quality_names = slots.quality_names();
     for slot in &order {
@@ -1061,13 +1098,14 @@ fn stacked_prismoid_block_model(grids: &[(&PrismoidGrid, &str, &str)], name: Str
         if lacking {
             counts.blank.push(name.to_owned());
         }
-        let values = placed
-            .iter()
-            .map(|(index, cell)| {
+        let values = collect_cancellable(
+            placed.iter().map(|(index, cell)| {
                 let found = sources[*index].1.iter().find(|(held, _)| held == slot);
                 found.and_then(|(_, values)| values.values[*cell]).unwrap_or(f64::NAN)
-            })
-            .collect::<Vec<f64>>();
+            }),
+            cancel,
+            &counter,
+        )?;
         if slot.is_none() {
             counts.no_density = values.iter().filter(|value| value.is_nan()).count();
         }
@@ -1080,16 +1118,18 @@ fn stacked_prismoid_block_model(grids: &[(&PrismoidGrid, &str, &str)], name: Str
     }
     columns.push(BlockModelColumn {
         name: "prismoid_grid".to_owned(),
-        values: std::sync::Arc::new(crate::model::formats::block_column::BlockColumn::from_values(
-            &placed.iter().map(|(index, _)| codes[*index]).collect::<Vec<f64>>(),
-        )),
+        values: std::sync::Arc::new(crate::model::formats::block_column::BlockColumn::from_values(&collect_cancellable(
+            placed.iter().map(|(index, _)| codes[*index]),
+            cancel,
+            &counter,
+        )?)),
         categories: Some(labels.iter().enumerate().map(|(code, label)| (code as u32, (*label).to_owned())).collect()),
         category_colors: std::collections::BTreeMap::new(),
     });
     for (corner, name) in CORNER_HEIGHT_COLUMNS.into_iter().enumerate() {
         columns.push(numeric(
             name,
-            placed.iter().map(|(index, cell)| grids[*index].0.cell_corner_heights(*cell)[corner]).collect(),
+            collect_cancellable(placed.iter().map(|(index, cell)| grids[*index].0.cell_corner_heights(*cell)[corner]), cancel, &counter)?,
         ));
     }
     counts.overlap = stacked_overlaps(
@@ -1106,8 +1146,13 @@ fn stacked_prismoid_block_model(grids: &[(&PrismoidGrid, &str, &str)], name: Str
             })
             .collect(),
     );
+    anyhow::ensure!(!cancel.is_cancelled(), crate::app::jobs::Cancelled);
+    progress.phase(0.9, 1.0).set_fraction(0.0);
     let mut geometry = crate::model::block_model::BlockGeometryBuilder::default();
-    geometry.extend(&bounds);
+    for chunk in bounds.chunks(1 << 20) {
+        anyhow::ensure!(!cancel.is_cancelled(), crate::app::jobs::Cancelled);
+        geometry.extend(chunk);
+    }
     let geometry = geometry.finish();
     let retained_geometry_bytes = geometry.heap_bytes();
     let model = BlockModelData::from_columns(bounds.len(), lower, upper, columns, retained_geometry_bytes)?.with_transform(origin, rotation)?;
@@ -1387,9 +1432,8 @@ fn regular_block_grid(item: &OpenPrismoidGrid) -> RegularBlockGrid {
 
 /// The box lattice's dims for cubes of side `size` across `envelope` from
 /// `grids`, or the first entry rule broken, in words: an envelope set, a
-/// size above 0, at least [`LEAST_PRISMOID_BLOCK_SIZE`] and a whole
-/// multiple of every grid's cells, and at most [`REGULAR_BLOCK_BUDGET`]
-/// blocks in the frame [`regular_frame`] cuts from RL 0.
+/// size above 0 and a whole multiple of every grid's cells, in the frame
+/// [`regular_frame`] cuts from RL 0. No least size or most blocks refuses it.
 ///
 /// [`regular_frame`]: crate::model::prismoid_grid::regular_frame
 pub(crate) fn regular_block_issue(envelope: Option<&ModelEnvelope>, grids: &[RegularBlockGrid], size: f64) -> std::result::Result<[usize; 3], String> {
@@ -1398,9 +1442,6 @@ pub(crate) fn regular_block_issue(envelope: Option<&ModelEnvelope>, grids: &[Reg
     };
     if !(size.is_finite() && size > 0.0) {
         return Err(tr!("cmd-prismoid-grid-regular-no-grid"));
-    }
-    if (size * 100.0).round() < LEAST_PRISMOID_BLOCK_SIZE * 100.0 {
-        return Err(tr!("block-model-regular-too-small", least = super::prismoid_grid::cell_size(LEAST_PRISMOID_BLOCK_SIZE)));
     }
     let whole = |ratio: f64| ratio.round() >= 1.0 && (ratio - ratio.round()).abs() <= crate::model::grid_surface::NODE_TOLERANCE;
     if !grids.iter().all(|grid| whole(size / grid.cell[0]) && whole(size / grid.cell[1])) {
@@ -1412,18 +1453,10 @@ pub(crate) fn regular_block_issue(envelope: Option<&ModelEnvelope>, grids: &[Reg
         }
         return Err(tr!("block-model-regular-not-multiple", sizes = sizes.join(", ")));
     }
-    // Counted in f64 by the kriging grid's round-up before that grid is asked,
-    // as its count overflows a 32-bit usize in the browser past 4.29e9 blocks.
+    // The frame's block counts come from the kriging grid, which refuses only
+    // an overflow of its counts, as a 32-bit usize in the browser holds fewer
+    // than 4.29e9 blocks.
     let (lower, upper) = crate::model::prismoid_grid::regular_frame(envelope, size);
-    let spans = ((upper - lower) / size).ceil();
-    let count = spans.x * spans.y * spans.z;
-    if count > REGULAR_BLOCK_BUDGET as f64 {
-        return Err(tr!(
-            "block-model-regular-over-budget",
-            count = format!("{count:.0}"),
-            budget = REGULAR_BLOCK_BUDGET.to_string()
-        ));
-    }
     KrigingGrid {
         lower,
         upper,
@@ -1457,6 +1490,7 @@ fn regular_refusal(refusal: RegularRefusal, grids: &[(&PrismoidGrid, &str, &str)
                 other = grids[second_grid].1.to_owned()
             )
         ),
+        RegularRefusal::OutOfMemory { count } => anyhow::anyhow!("{}", tr!("err-grid-out-of-memory", count = count.to_string())),
         RegularRefusal::Cancelled => anyhow::Error::new(crate::app::jobs::Cancelled),
     }
 }
@@ -1534,22 +1568,32 @@ fn regular_block_model(
     let base = origin.z;
     // The measure gives rows outermost; regular models run x fastest,
     // then y, then z.
-    let mut order: Vec<usize> = (0..boxes.at.len()).collect();
-    order.sort_unstable_by_key(|index| {
-        let [column, row, layer] = boxes.at[*index];
-        (layer, row, column)
-    });
-    let bounds: Vec<BlockBounds> = order
-        .iter()
-        .map(|index| {
+    // The passes below only look at the flag between and within themselves;
+    // their own progress is not shown, the bar being the boxes' and overlaps'.
+    let quiet = crate::model::progress::Progress::new().phase(0.0, 1.0).counter(usize::MAX);
+    let mut order: Vec<usize> = collect_cancellable(0..boxes.at.len(), cancel, &quiet)?;
+    {
+        use rayon::prelude::*;
+        // Every box has its own (layer, row, column), so the order is the
+        // same whichever sort takes it.
+        order.par_sort_unstable_by_key(|index| {
+            let [column, row, layer] = boxes.at[*index];
+            (layer, row, column)
+        });
+    }
+    anyhow::ensure!(!cancel.is_cancelled(), crate::app::jobs::Cancelled);
+    let bounds: Vec<BlockBounds> = collect_cancellable(
+        order.iter().map(|index| {
             let [column, row, layer] = boxes.at[*index].map(|at| at as f64);
             BlockBounds {
                 lower: DVec3::new(column, row, layer) * size,
                 upper: DVec3::new(column + 1.0, row + 1.0, layer + 1.0) * size,
             }
-        })
-        .collect();
-    let each = |value: &dyn Fn(usize) -> f64| order.iter().map(|index| value(*index)).collect::<Vec<f64>>();
+        }),
+        cancel,
+        &quiet,
+    )?;
+    let each = |value: &dyn Fn(usize) -> f64| collect_cancellable(order.iter().map(|index| value(*index)), cancel, &quiet);
     let numeric = |name: String, values: Vec<f64>| BlockModelColumn {
         name,
         values: std::sync::Arc::new(crate::model::formats::block_column::BlockColumn::from_values(&values)),
@@ -1557,15 +1601,15 @@ fn regular_block_model(
         category_colors: std::collections::BTreeMap::new(),
     };
     let mut columns = vec![
-        numeric("volume".to_owned(), each(&|index| boxes.volume(index))),
-        numeric("fill".to_owned(), each(&|index| boxes.volume(index) / whole)),
+        numeric("volume".to_owned(), each(&|index| boxes.volume(index))?),
+        numeric("fill".to_owned(), each(&|index| boxes.volume(index) / whole)?),
     ];
     for (quality, quality_name) in boxes.qualities.iter().enumerate() {
-        columns.push(numeric(quality_name.clone(), each(&|index| boxes.quality_means(index)[quality])));
+        columns.push(numeric(quality_name.clone(), each(&|index| boxes.quality_means(index)[quality])?));
     }
     let has_density = grids.iter().any(|(grid, _, _)| grid.cell_values.iter().any(|values| values.role == CellValueRole::Density));
     if has_density {
-        columns.push(numeric("density".to_owned(), each(&|index| boxes.mass(index) / whole)));
+        columns.push(numeric("density".to_owned(), each(&|index| boxes.mass(index) / whole)?));
     }
     let majority = |index: usize| {
         let volumes = boxes.label_volumes(index);
@@ -1579,17 +1623,18 @@ fn regular_block_model(
     };
     columns.push(BlockModelColumn {
         name: "prismoid_grid".to_owned(),
-        values: std::sync::Arc::new(crate::model::formats::block_column::BlockColumn::from_values(&each(&majority))),
+        values: std::sync::Arc::new(crate::model::formats::block_column::BlockColumn::from_values(&each(&majority)?)),
         categories: Some(boxes.labels.iter().enumerate().map(|(code, label)| (code as u32, label.clone())).collect()),
         category_colors: std::collections::BTreeMap::new(),
     });
     for (label, label_name) in boxes.labels.iter().enumerate() {
-        columns.push(numeric(format!("share {label_name}"), each(&|index| boxes.label_volumes(index)[label] / whole)));
+        columns.push(numeric(format!("share {label_name}"), each(&|index| boxes.label_volumes(index)[label] / whole)?));
     }
     for (corner, corner_name) in CORNER_HEIGHT_COLUMNS.into_iter().enumerate() {
         let height = |block: &BlockBounds| base + if corner < 4 { block.upper.z } else { block.lower.z };
-        columns.push(numeric(corner_name.to_owned(), bounds.iter().map(height).collect()));
+        columns.push(numeric(corner_name.to_owned(), collect_cancellable(bounds.iter().map(height), cancel, &quiet)?));
     }
+    anyhow::ensure!(!cancel.is_cancelled(), crate::app::jobs::Cancelled);
     let counts = RegularCounts {
         boxes: boxes.dims.iter().product(),
         no_density: order.iter().filter(|index| boxes.mass(**index).is_nan()).count(),
@@ -1601,7 +1646,12 @@ fn regular_block_model(
     };
     let extent = DVec3::from_array(boxes.dims.map(|dim| dim as f64)) * size;
     let mut geometry = crate::model::block_model::BlockGeometryBuilder::default();
-    geometry.extend(&bounds);
+    // A million blocks at a time, as the geometry's own rebuild takes them,
+    // so the six temporary columns stay small and the flag is seen.
+    for chunk in bounds.chunks(1 << 20) {
+        anyhow::ensure!(!cancel.is_cancelled(), crate::app::jobs::Cancelled);
+        geometry.extend(chunk);
+    }
     let geometry = geometry.finish();
     let retained_geometry_bytes = geometry.heap_bytes();
     let model = BlockModelData::from_columns(bounds.len(), DVec3::ZERO, extent, columns, retained_geometry_bytes)?.with_transform(origin, DMat3::IDENTITY)?;

@@ -634,6 +634,7 @@ const PRODUCTION_MENUS: &[WorkspaceMenu] = &[
 const GEOLOGY_MENUS: &[WorkspaceMenu] = &[
     // As in Production's Design menu, no row repeats a left-column cell,
     // and a submenu is one verb's: Move to's axes, Insert Point's places.
+    // Each polyline tool in the bar has a row here too: touch cannot scroll it.
     WorkspaceMenu {
         title: MenuTitle::GeologyDesign,
         groups: &[
@@ -664,7 +665,7 @@ const GEOLOGY_MENUS: &[WorkspaceMenu] = &[
                     MenuRow::Tool(ActiveTool::FillSegment),
                 ],
             ),
-            rows(&[MenuRow::DragVertex, MenuRow::NudgeRl, MenuRow::Thin, MenuRow::Smooth]),
+            rows(&[MenuRow::Tool(ActiveTool::EditVertex), MenuRow::DragVertex, MenuRow::NudgeRl, MenuRow::Thin, MenuRow::Smooth]),
             rows(&[MenuRow::SurfaceLines, MenuRow::SaveSurfaceLines]),
         ],
     },

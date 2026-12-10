@@ -75,7 +75,7 @@ impl OpenItem {
         match self {
             Self::Triangulation(item) => omf::PayloadIdentity::triangulation(item),
             Self::BlockModel(item) => omf::PayloadIdentity::block_model(item),
-            Self::DrillHole(item) => omf::PayloadIdentity::DrillHole(Arc::downgrade(&item.dataset)),
+            Self::DrillHole(item) => omf::PayloadIdentity::drill_holes(item),
             Self::PointCloud(item) => omf::PayloadIdentity::point_cloud(item),
             Self::Raster(item) => omf::PayloadIdentity::raster(item),
             Self::PrismoidGrid(_) => unreachable!("a prismoid grid is never deferred"),
@@ -87,9 +87,10 @@ impl OpenItem {
     fn payload_identity(&self) -> Option<omf::PayloadIdentity> {
         match self {
             Self::Triangulation(item) => Some(omf::PayloadIdentity::triangulation(item)),
+            Self::DrillHole(item) => Some(omf::PayloadIdentity::drill_holes(item)),
             Self::PointCloud(item) => Some(omf::PayloadIdentity::point_cloud(item)),
             Self::Raster(item) => Some(omf::PayloadIdentity::raster(item)),
-            Self::BlockModel(_) | Self::DrillHole(_) | Self::PrismoidGrid(_) => None,
+            Self::BlockModel(_) | Self::PrismoidGrid(_) => None,
         }
     }
 

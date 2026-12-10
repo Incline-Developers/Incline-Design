@@ -40,11 +40,8 @@ pub(crate) mod prismoid_grid;
 pub(crate) mod progress;
 pub(crate) mod project;
 pub(crate) mod raster;
-// Build Surface grids through `rbf_spans`, so the spline's own grid
-// calls and the whole-box `Lattice` have no caller. rbf.rs allows that
-// itself outside test builds.
-#[cfg_attr(test, allow(dead_code))]
 pub(crate) mod rbf;
+pub(crate) mod rbf_local;
 pub(crate) mod rbf_spans;
 pub(crate) mod schedule;
 pub(crate) mod simplify;
@@ -3589,6 +3586,15 @@ impl EditTarget<'_> {
         self.touch_item(ItemRef::DrillHole(dataset));
     }
 
+    /// Set a dataset's downhole readings, or lift them with `None`.
+    fn write_geophysics(&mut self, dataset: drill_hole::DrillHoleId, geophysics: &Option<std::sync::Arc<geophysics::Geophysics>>) {
+        let Some(entry) = self.drill_holes.iter_mut().find(|entry| entry.id == dataset) else {
+            return;
+        };
+        std::sync::Arc::make_mut(&mut entry.dataset).geophysics = geophysics.clone();
+        self.touch_item(ItemRef::DrillHole(dataset));
+    }
+
     fn insert_item(&mut self, index: usize, item: OpenItem) {
         let handle = item.item_ref();
         match item {
@@ -3810,6 +3816,15 @@ pub(crate) enum Command {
         before: Vec<(usize, Option<blast::HoleCharge>)>,
         after: Vec<(usize, Option<blast::HoleCharge>)>,
     },
+    /// Link, replace or lift a drill-hole dataset's downhole readings. Both
+    /// sides are shared with the dataset, so the entry keeps alive only the
+    /// readings the dataset no longer holds.
+    #[serde(skip)]
+    SetGeophysics {
+        dataset: drill_hole::DrillHoleId,
+        before: Option<std::sync::Arc<geophysics::Geophysics>>,
+        after: Option<std::sync::Arc<geophysics::Geophysics>>,
+    },
     /// Add a complete project item. While the item is present, `added` is
     /// `None`; undo lifts it back into the command so redo can restore the
     /// exact same data and explorer position without cloning it.
@@ -3940,6 +3955,11 @@ impl Command {
                     .chain(after)
                     .map(|(_, charge)| size_of::<usize>() + charge.as_ref().map_or(0, blast::HoleCharge::estimated_bytes))
                     .fold(0usize, usize::saturating_add),
+                // Both sides keep their readings alive while the entry stands.
+                Command::SetGeophysics { before, after, .. } => 2usize
+                    .saturating_mul(size_of::<Option<std::sync::Arc<geophysics::Geophysics>>>())
+                    .saturating_add(before.as_deref().map_or(0, geophysics::Geophysics::memory_bytes))
+                    .saturating_add(after.as_deref().map_or(0, geophysics::Geophysics::memory_bytes)),
                 Command::MoveCollars { originals, .. } | Command::RotateCollars { originals, .. } => originals
                     .iter()
                     .map(|(_, placement)| size_of::<drill_hole::HolePlacement>() + placement.trace.len() * size_of::<drill_hole::TraceStation>())
@@ -4053,7 +4073,8 @@ impl Command {
             | Self::SetInitiation { dataset, .. }
             | Self::CorrectIntervals { dataset, .. }
             | Self::WriteIntervalColumn { dataset, .. }
-            | Self::SetCharges { dataset, .. } => into.push(ItemRef::DrillHole(*dataset)),
+            | Self::SetCharges { dataset, .. }
+            | Self::SetGeophysics { dataset, .. } => into.push(ItemRef::DrillHole(*dataset)),
             // The swap lifts the resident version out, so it has to be there.
             Self::ReplaceItem { item, .. } => into.push(*item),
             Self::Batch(commands) => {
@@ -4097,7 +4118,8 @@ impl Command {
             | Command::SetInitiation { dataset, .. }
             | Command::CorrectIntervals { dataset, .. }
             | Command::WriteIntervalColumn { dataset, .. }
-            | Command::SetCharges { dataset, .. } => {
+            | Command::SetCharges { dataset, .. }
+            | Command::SetGeophysics { dataset, .. } => {
                 let item = ItemRef::DrillHole(*dataset);
                 if !into.contains(&item) {
                     into.push(item);
@@ -4282,6 +4304,7 @@ impl Command {
                 dataset, column, after, derived, ..
             } => target.write_interval_column(*dataset, column, after, derived.1),
             Command::SetCharges { dataset, after, .. } => target.write_charges(*dataset, after),
+            Command::SetGeophysics { dataset, after, .. } => target.write_geophysics(*dataset, after),
             Command::AddItem { item, index, added } => {
                 if let Some(added_item) = added.take() {
                     debug_assert_eq!(added_item.item_ref(), *item);
@@ -4451,6 +4474,7 @@ impl Command {
                 dataset, column, before, derived, ..
             } => target.write_interval_column(*dataset, column, before, derived.0),
             Command::SetCharges { dataset, before, .. } => target.write_charges(*dataset, before),
+            Command::SetGeophysics { dataset, before, .. } => target.write_geophysics(*dataset, before),
             Command::AddItem { item, index, added } => {
                 if let Some((taken_index, taken)) = target.take_item(*item) {
                     *index = taken_index;

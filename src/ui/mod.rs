@@ -222,7 +222,6 @@ impl Gui {
         project: &UiProjectView,
         block_models: &[OpenBlockModel],
         drill_holes: &[crate::model::drill_hole::OpenDrillHoleDataset],
-        well_logs: &crate::model::geophysics::GeophysicsSession,
         screen_size: [u32; 2],
         orbit_marker: Option<(f32, f32)>,
         rotation_centre: Option<(f32, f32)>,
@@ -307,7 +306,6 @@ impl Gui {
                 project,
                 block_models,
                 drill_holes,
-                well_logs,
                 &mut commands,
                 frame_context,
                 &mut canvas_rect_logical,
@@ -882,7 +880,6 @@ fn draw_ui(
     project: &UiProjectView,
     block_models: &[OpenBlockModel],
     drill_holes: &[crate::model::drill_hole::OpenDrillHoleDataset],
-    well_logs: &crate::model::geophysics::GeophysicsSession,
     commands: &mut Vec<UiCommand>,
     frame_context: UiFrameContext<'_>,
     canvas_rect_out: &mut egui::Rect,
@@ -946,14 +943,6 @@ fn draw_ui(
         root_ui.skip_ahead_auto_ids(1);
     }
     let planning_tabs_bottom = planning_tabs.as_ref().map_or(f32::NEG_INFINITY, |tabs| tabs.rect.bottom());
-    // Geology's polyline tools, a row of small cells under the bar and any
-    // tabs, for as long as the left column is Geology's.
-    let polyline_row = elements::toolbars::polyline_row_shown(editor).then(|| elements::toolbars::draw_polyline_row(root_ui, editor, editing_enabled, commands));
-    if polyline_row.is_none() {
-        // Keep the root auto-id sequence identical without it, as above.
-        root_ui.skip_ahead_auto_ids(1);
-    }
-    let polyline_row_bottom = polyline_row.as_ref().map_or(f32::NEG_INFINITY, |row| row.rect.bottom());
 
     if editor.is_planning_setup() {
         let explorer = if editor.is_schedule_pane() {
@@ -1115,7 +1104,7 @@ fn draw_ui(
     // the viewport bar, so it starts directly under it. Geology's own panel:
     // shown there on a per-session switch from its viewport bar run.
     let borehole_inspector_rect = (editor.active_workspace == state::Workspace::Geology && editor.show_borehole_inspector)
-        .then(|| elements::borehole_inspector::draw_borehole_inspector(root_ui, editor, drill_holes, well_logs, commands));
+        .then(|| elements::borehole_inspector::draw_borehole_inspector(root_ui, editor, drill_holes, commands));
     if borehole_inspector_rect.is_none() {
         // `Panel::show` creates one direct child of `root_ui`. Keep the root
         // auto-id sequence identical when this panel is absent, or every
@@ -1146,7 +1135,7 @@ fn draw_ui(
     let scene_claimed = egui::Rect::from_min_max(
         egui::pos2(
             root_ui.available_rect_before_wrap().left(),
-            main_menu_rect.bottom().max(viewport_bar_rect.bottom()).max(planning_tabs_bottom).max(polyline_row_bottom),
+            main_menu_rect.bottom().max(viewport_bar_rect.bottom()).max(planning_tabs_bottom),
         ),
         egui::pos2(root_ui.available_rect_before_wrap().right(), canvas_bottom),
     );
@@ -1786,13 +1775,9 @@ fn draw_ui(
     );
     // Over the regions' chrome: the open workspace tab reaches down through
     // the gap to the viewport bar under it, and Planning's tabs sit in the
-    // gap between two regions, whose seam bands would square their tiles off,
-    // as they would Geology's polyline row's cells.
+    // gap between two regions, whose seam bands would square their tiles off.
     if let Some(tabs) = &planning_tabs {
         tabs.paint(&ctx);
-    }
-    if let Some(row) = &polyline_row {
-        row.paint();
     }
     if let Some(tabs) = &workspace_tabs {
         tabs.paint(&ctx);

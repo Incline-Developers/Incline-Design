@@ -1,6 +1,6 @@
 use std::hash::Hash;
 
-use egui::{Color32, Response, Sense, Stroke, Ui, Vec2, emath::GuiRounding as _};
+use egui::{Color32, Response, Sense, Stroke, Ui, Vec2};
 use strum::IntoEnumIterator;
 
 use super::hint::Hint;
@@ -18,7 +18,6 @@ pub(crate) struct ToolbarButton {
     selected: bool,
     button_size: Vec2,
     icon_size: Vec2,
-    corner_radius: u8,
 }
 
 impl ToolbarButton {
@@ -30,26 +29,12 @@ impl ToolbarButton {
             selected: false,
             button_size: Vec2::splat(TOOL_CELL_SIZE),
             icon_size: Vec2::splat(TOOL_ICON_SIZE),
-            corner_radius: 0,
         }
     }
 
     /// Change the square highlight/click target without scaling the icon.
     pub(crate) fn button_side(mut self, side: f32) -> Self {
         self.button_size = Vec2::splat(side);
-        self
-    }
-
-    /// Scale the icon, the twin of [`Self::button_side`].
-    pub(crate) fn icon_side(mut self, side: f32) -> Self {
-        self.icon_size = Vec2::splat(side);
-        self
-    }
-
-    /// Round the highlight itself, for a button drawn outside any region,
-    /// whose chrome would otherwise round it.
-    pub(crate) fn rounded(mut self) -> Self {
-        self.corner_radius = GROUP_CORNER_RADIUS;
         self
     }
 
@@ -64,28 +49,10 @@ impl ToolbarButton {
         self.id_salt = Some(egui::Id::unique(id_salt));
         self
     }
+}
 
-    /// Lay the button out and take its clicks now, but hand its painting back
-    /// for after `chrome::paint_regions`: for a button in the gap between two
-    /// regions, whose seam bands would otherwise cover it.
-    pub(crate) fn show_deferred(self, ui: &mut Ui) -> (Response, ToolbarButtonPaint) {
-        let (response, fill) = self.allocate(ui);
-        let paint = ToolbarButtonPaint {
-            // Disabled, the Ui's painter fades what it paints; the clone does too.
-            painter: ui.painter().clone().with_layer_id(egui::LayerId::background()),
-            rect: response.rect,
-            fill,
-            corner_radius: self.corner_radius,
-            icon_rect: egui::Align2::CENTER_CENTER.align_size_within_rect(self.icon_size, response.rect),
-            icon: self.icon,
-        };
-        // A button whose icon says it all is given no tooltip.
-        let response = if self.tooltip.is_empty() { response } else { response.hint(self.tooltip) };
-        (response, paint)
-    }
-
-    /// Claim the button's square and say what fills it.
-    fn allocate(&self, ui: &mut Ui) -> (Response, Color32) {
+impl egui::Widget for ToolbarButton {
+    fn ui(self, ui: &mut Ui) -> Response {
         let (auto_id, rect) = ui.allocate_space(self.button_size);
         let id = self.id_salt.map_or(auto_id, |salt| ui.make_persistent_id(salt));
         let response = ui.interact(rect, id, Sense::click());
@@ -96,52 +63,12 @@ impl ToolbarButton {
         } else {
             Color32::TRANSPARENT
         };
-        (response, fill)
-    }
-}
-
-impl egui::Widget for ToolbarButton {
-    fn ui(self, ui: &mut Ui) -> Response {
-        let (response, fill) = self.allocate(ui);
-        let rect = response.rect;
-        ui.painter().rect_filled(rect, self.corner_radius, fill);
+        ui.painter().rect_filled(rect, 0.0, fill);
 
         let icon_rect = egui::Align2::CENTER_CENTER.align_size_within_rect(self.icon_size, rect);
         self.icon.fit_to_exact_size(self.icon_size).paint_at(ui, icon_rect);
         // A button whose icon says it all is given no tooltip.
         if self.tooltip.is_empty() { response } else { response.hint(self.tooltip) }
-    }
-}
-
-/// What a [`ToolbarButton`] shown with [`ToolbarButton::show_deferred`]
-/// paints, kept for later.
-pub(crate) struct ToolbarButtonPaint {
-    painter: egui::Painter,
-    rect: egui::Rect,
-    fill: Color32,
-    corner_radius: u8,
-    icon_rect: egui::Rect,
-    icon: egui::Image<'static>,
-}
-
-impl ToolbarButtonPaint {
-    /// Paint the button. Call after `chrome::paint_regions`.
-    pub(crate) fn paint(&self) {
-        self.painter.rect_filled(self.rect, self.corner_radius, self.fill);
-        // As `egui::Image::paint_at` does: the icon loaded at exactly the
-        // pixels it covers, so an SVG stays crisp.
-        let ctx = self.painter.ctx();
-        let pixels_per_point = ctx.pixels_per_point();
-        let rect = self.icon_rect.round_to_pixels(pixels_per_point);
-        let pixels = (pixels_per_point * rect.size()).round();
-        let size = egui::SizeHint::Size {
-            width: pixels.x as u32,
-            height: pixels.y as u32,
-            maintain_aspect_ratio: false,
-        };
-        if let Ok(egui::load::TexturePoll::Ready { texture }) = self.icon.source(ctx).load(ctx, egui::TextureOptions::default(), size) {
-            egui::paint_texture_at(&self.painter, rect, self.icon.image_options(), &texture);
-        }
     }
 }
 

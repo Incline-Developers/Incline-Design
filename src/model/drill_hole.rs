@@ -1315,6 +1315,9 @@ pub(crate) struct DrillHoleDataset {
     /// Interval columns an Incline tool wrote and may write again. A column
     /// of the same name that came in with the data is never written over.
     pub(crate) derived_columns: BTreeSet<String>,
+    /// Downhole geophysics read in from the files linked to the set and
+    /// written with it. Linking again replaces it whole.
+    pub(crate) geophysics: Option<Arc<crate::model::geophysics::Geophysics>>,
     /// The records of each hole that change how deep it was, deletions that
     /// took out a row and floor moves, by index into `corrections`, worked
     /// out on first use after an edit. Not saved.
@@ -1339,6 +1342,7 @@ impl DrillHoleDataset {
             corrections: Vec::new(),
             charges: BTreeMap::new(),
             derived_columns: BTreeSet::new(),
+            geophysics: None,
             deletions: std::sync::OnceLock::new(),
         };
         // The one gate every importer and project load passes through, so the
@@ -2336,6 +2340,7 @@ impl DrillHoleDataset {
                 })
                 .fold(0usize, usize::saturating_add)
             + self.hole_boxes.len() * size_of::<WorldBox>()
+            + self.geophysics.as_deref().map_or(0, crate::model::geophysics::Geophysics::memory_bytes)
             + self.ties.iter().map(|tie| size_of::<TieIn>() + tie.product.len()).fold(0usize, usize::saturating_add)
             + self.initiations.len() * size_of::<Initiation>()
             + self.corrections.iter().map(Correction::estimated_bytes).fold(0usize, usize::saturating_add)
@@ -3316,10 +3321,6 @@ pub(crate) struct OpenDrillHoleDataset {
     pub(crate) name: String,
     pub(crate) dataset: Arc<DrillHoleDataset>,
     pub(crate) color: DrillColorState,
-    /// Downhole geophysics files linked to the dataset, saved with it.
-    /// Relinking replaces the link rather than editing it, so a reader can
-    /// tell a new link from the one it checked by pointer.
-    pub(crate) geophysics: Option<Arc<crate::model::geophysics::GeophysicsLink>>,
 }
 
 impl OpenDrillHoleDataset {

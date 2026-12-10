@@ -15,13 +15,13 @@ use crate::{
         Command, Document, LayerId,
         control_checks::{
             BoxGrid, Crossing, MisshapenControls, PlanCells, SEARCH_MARGIN, SELF_SHAPE_LINES, canonical_order, cell_of, cells_across, control_crossings, control_points,
-            control_points_spaced, elevation_along, grid_cell, nearer_end, segment_box, self_intersects, stop_if_cancelled, too_few_control_vertices, validate_controls,
+            elevation_along, grid_cell, segment_box, self_intersects, stop_if_cancelled, too_few_control_vertices, validate_controls,
         },
         geometry::{clip_polyline_by_xy_edge, deduplicate_ring_by},
         kernel::{self, PolyContainment},
         progress::Progress,
         project::{ModelEnvelope, ModellingSettings, trimmed},
-        rbf::{self, DEFAULT_SPACING, MERGE_DISTANCE, POINT_BUDGET, RbfSurface, SteepPair},
+        rbf::{self, MERGE_DISTANCE, RbfSurface, SteepPair},
         rbf_spans::{LatticeBox, RowRuns, SpanLattice},
         string_clean::{self, LeftOut, Meeting, NotLeftOut, OddOneOut, Problem, ProblemKind},
         triangulation::{QualityMark, unit_label},
@@ -58,13 +58,6 @@ const STEEP_LINES: usize = 50;
 /// before it counts the rest.
 const LEFT_OUT_PLACES: usize = 5;
 
-/// The shape tolerances, in metres, a build whose control strings would
-/// pass the spline's point budget thins its copy of them at, tried in turn
-/// until the vertices kept fit: a vertex is kept when the string without it
-/// would pass more than the tolerance from it, in plan or in height. The
-/// first is the half metre within which Clean Strings joins two strings.
-const SHAPE_TOLERANCES: [f64; 4] = [string_clean::JOIN_AUTOMATIC, 1.0, 2.0, 5.0];
-
 /// One build's grid and the numbers the report is made of, kept apart from
 /// the log line so they can be read back.
 struct SurfaceMesh {
@@ -73,18 +66,14 @@ struct SurfaceMesh {
     vertices: Vec<mesh_data::Vertex>,
     faces: Vec<[u32; 3]>,
     lattice: SpanLattice,
-    /// Every node the build needs, in the lattice's order; NaN where the
-    /// extent clips it. Counted for the log.
-    heights: Vec<f64>,
-    #[allow(dead_code)]
+    /// How many of the nodes the build needs the extent leaves in, for the
+    /// log. Counted before the mesh lets the heights go.
+    inside: usize,
+    /// The spline the nodes were read off; the report takes from it the
+    /// points it passes through and how many merged.
     spline: RbfSurface,
     /// Picks given.
     picks: usize,
-    /// Points the spline passes through: the picks kept and the control
-    /// points, after merging.
-    used: usize,
-    /// Points merged into a nearby one at the same height.
-    merged: usize,
     /// Picks outside the extent: trend, not surface.
     support: usize,
     /// The vertical box the surface occupies, low and high.
@@ -101,12 +90,8 @@ struct SurfaceMesh {
     /// the place in the selection of the string it came from.
     cleaned: Vec<string_clean::Change>,
     /// Points those strings entered: their vertices, their segments
-    /// densified at the grid spacing, and where they cross; when they would
-    /// pass the spline's point budget, the points of their thinned copy.
+    /// densified at the default spacing, and where they cross.
     control_points: usize,
-    /// How the copy of the control strings was thinned to fit the spline's
-    /// point budget, when it was.
-    thinned: Option<Thinning>,
     /// Plan positions where controls met each other.
     crossings: usize,
     /// Picks a control left out at another height.
@@ -120,17 +105,6 @@ struct SurfaceMesh {
     settings: ModellingSettings,
     /// Whether the points' outline was cut to the model envelope.
     cut_to_envelope: bool,
-}
-
-/// How a build thinned its copy of the control strings to fit the
-/// spline's point budget: the points the vertices kept make, with where the
-/// strings cross, the shape tolerance in metres they were kept at, and the
-/// spacing in plan, in metres, points were put along the strings at.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Thinning {
-    kept: usize,
-    tolerance: f64,
-    spacing: f64,
 }
 
 /// A pick a control left out at another height: the plan position, the
@@ -430,7 +404,7 @@ impl<'a> App<'a> {
                     }
                 }
             }
-            Err(error) => {
+            Err(error) if !crate::app::jobs::is_cancelled(&error) => {
                 let mut message = format!("{error:#}");
                 if let Some(misshapen) = error.downcast_ref::<MisshapenControls>() {
                     message.push_str(&app.isolate_refused_controls(runtime_id, &control_ids, &misshapen.refused, |app| {
@@ -448,8 +422,9 @@ impl<'a> App<'a> {
                 }
                 crate::userspace_error!("{}", tr!("cmd-reference-surface-build-surface-failed-error", error = message))
             }
+            Err(_) => {}
         };
-        self.spawn_job_reporting_progress(tr!("cmd-reference-surface-building-surface"), vec![project_key], compute, apply);
+        self.spawn_cancellable_job(tr!("cmd-reference-surface-building-surface"), vec![project_key], compute, apply);
         Ok(())
     }
 
@@ -660,70 +635,6 @@ fn extent_ring(document: &crate::model::Document, id: ObjectId) -> Result<Vec<DV
 /// [`GridSurface::read`]: crate::model::grid_surface::GridSurface::read
 pub(crate) const GRID_SPACINGS: [f64; 9] = [0.5, 1.0, 2.0, 2.5, 5.0, 10.0, 20.0, 25.0, 50.0];
 
-/// The plan box a build would grid, for the dialog's estimate.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct PlanExtent {
-    lower: DVec2,
-    upper: DVec2,
-}
-
-impl PlanExtent {
-    fn of_ring(ring: &[DVec2]) -> Self {
-        let (lower, upper) = plan_box(ring.iter().copied().filter(|at| at.is_finite()));
-        if lower.x > upper.x {
-            return Self {
-                lower: DVec2::ZERO,
-                upper: DVec2::ZERO,
-            };
-        }
-        Self { lower, upper }
-    }
-
-    /// The nodes of the box [`LatticeBox::covering`] lays over the extent
-    /// at `spacing`. The build lays no node outside it, and reading the
-    /// surface back counts the box of its nodes, so a count within the
-    /// budget here is within it at both.
-    pub(crate) fn nodes(self, spacing: f64) -> f64 {
-        let sides = (self.upper / spacing).ceil() - (self.lower / spacing).floor() + 1.0;
-        sides.x * sides.y
-    }
-
-    pub(crate) fn over_budget(self, spacing: f64) -> bool {
-        self.nodes(spacing) > rbf::NODE_BUDGET as f64
-    }
-
-    /// The finest of [`GRID_SPACINGS`] within the node budget.
-    pub(crate) fn finest_fitting(self) -> Option<f64> {
-        GRID_SPACINGS.into_iter().find(|&spacing| !self.over_budget(spacing))
-    }
-}
-
-/// The plan extent of `input`: its extent, else the outline its points and
-/// controls would be given. `None` when neither can be read.
-pub(crate) fn plan_extent(document: &Document, input: &SurfaceInput) -> Option<PlanExtent> {
-    let ring = match input.extents.as_slice() {
-        [id] => extent_ring(document, *id).ok()?,
-        [_, _, ..] => return None,
-        [] => {
-            let mut points: Vec<DVec3> = input
-                .points
-                .iter()
-                .filter_map(|id| match document.get_object(*id) {
-                    Some(Object::Point { pos, .. }) => Some(*pos),
-                    _ => None,
-                })
-                .collect();
-            for id in &input.controls {
-                if let Some(Object::Polyline { verts, .. }) = document.get_object(*id) {
-                    points.extend(crate::model::geometry::tessellate_polyline_bulges(verts, false));
-                }
-            }
-            buffered_outline(&points).ok()?
-        }
-    };
-    Some(PlanExtent::of_ring(&ring))
-}
-
 /// The chosen control strings as 3D lines, in selection order, arcs
 /// expanded into straight segments. A string whose layer went hidden since
 /// the dialog opened is refused by its place in `ids`, like the extent, so
@@ -776,7 +687,9 @@ fn grid_surface_from_points(
     cancel: &CancelFlag,
     progress: &Progress,
 ) -> Result<(crate::model::triangulation::GeneratedTriangulation, Vec<LeftOut>, Vec<Meeting>)> {
+    let started = web_time::Instant::now();
     let mut surface = surface_mesh(&points, controls, extent.as_deref(), spacing, settings, cancel, progress)?;
+    stop_when_cancelled(cancel)?;
     let held = if quality.is_some() { held_at_zero(&mut surface.vertices) } else { 0 };
     if held > 0 {
         surface.vertical_box = vertical_box_of(&surface.vertices);
@@ -810,20 +723,12 @@ fn grid_surface_from_points(
     if !surface.left_out_strings.is_empty() {
         userspace_warn!("{}", left_out_report(&surface.left_out_strings));
     }
-    if let Some(thinning) = surface.thinned {
-        let line = thinned_report(&thinning, surface.used);
-        if thinning.tolerance > SHAPE_TOLERANCES[0] {
-            userspace_warn!("{}", line);
-        } else {
-            userspace_log!("{}", line);
-        }
-    }
     userspace_log!(
         "{}\n{}{}{}",
         tr!(
             "cmd-reference-surface-built-surface-name-inside-grid",
             name = name.to_string(),
-            inside = surface.heights.iter().filter(|height| !height.is_nan()).count().to_string(),
+            inside = surface.inside.to_string(),
             vertex_count = surface.vertices.len().to_string(),
             face_count = surface.faces.len().to_string(),
             low = format!("{:.1}", surface.vertical_box.0),
@@ -850,9 +755,9 @@ fn grid_surface_from_points(
         ),
         tr!(
             "cmd-reference-surface-run-record-used-point",
-            used = surface.used.to_string(),
+            used = surface.spline.point_count().to_string(),
             picks = surface.picks.to_string(),
-            merged = surface.merged.to_string(),
+            merged = surface.spline.merged().to_string(),
             left_out = surface.left_out.to_string(),
             overridden = surface.overridden.len().to_string(),
             method = surface.settings.method_description(),
@@ -870,6 +775,16 @@ fn grid_surface_from_points(
         } else {
             String::new()
         }
+    );
+    if let Some(patches) = surface.spline.patches() {
+        userspace_log!(
+            "{}",
+            tr!("cmd-reference-surface-local-fit", limit = rbf::GLOBAL_FIT_POINTS.to_string(), patches = patches.to_string())
+        );
+    }
+    userspace_log!(
+        "{}",
+        tr!("cmd-reference-surface-fit-and-grid-time", seconds = format!("{:.1}", started.elapsed().as_secs_f64()))
     );
     // Each pick a control took over is named, for the geologist to explain,
     // in one message so the worker takes the console once.
@@ -900,8 +815,41 @@ fn grid_surface_from_points(
     if let Some(report) = slope_warning(&surface, quality) {
         userspace_warn!("{}", report);
     }
-    let generated = session::build_generated_triangulation(name, surface.vertices, surface.faces, TriSurfaceType::Surface, |_| Vec::new())?;
+    let generated = generated_surface(name, surface.vertices, surface.faces, cancel)?;
     Ok((generated.with_quality(quality.cloned()), surface.left_out_strings, surface.left_out_meetings))
+}
+
+/// The grid as a surface, made as [`session::build_generated_triangulation`]
+/// makes one but with a loaded surface's triangle tree
+/// (`TriangleBvh::for_surface`): from a million faces up it is built when a
+/// pick or a snap first asks, sparing a grid nobody picks about 63 bytes a
+/// node, and 108 more while the tree is built.
+fn generated_surface(name: String, vertices: Vec<mesh_data::Vertex>, faces: Vec<[u32; 3]>, cancel: &CancelFlag) -> Result<crate::model::triangulation::GeneratedTriangulation> {
+    // The passes below are other modules' and do not look at the flag, so it
+    // is read between them.
+    stop_when_cancelled(cancel)?;
+    let mesh = std::sync::Arc::new(mesh_data::Triangulation::from_vertices_and_faces(vertices, faces)?);
+    stop_when_cancelled(cancel)?;
+    let spatial = std::sync::Arc::new(crate::model::spatial::TriangleBvh::for_surface(&mesh));
+    stop_when_cancelled(cancel)?;
+    let surface_face_order = std::sync::Arc::new(crate::model::triangulation::spatial_surface_face_order(&mesh));
+    Ok(crate::model::triangulation::GeneratedTriangulation {
+        name,
+        mesh,
+        spatial,
+        edges: Vec::new(),
+        surface_face_order,
+        surface_type: TriSurfaceType::Surface,
+        quality: None,
+    })
+}
+
+/// `Cancelled` once the flag is up.
+fn stop_when_cancelled(cancel: &CancelFlag) -> Result<()> {
+    if cancel.is_cancelled() {
+        anyhow::bail!(crate::app::jobs::Cancelled);
+    }
+    Ok(())
 }
 
 /// The one quality the points' layers are marked with, by name, with the
@@ -964,26 +912,6 @@ fn held_at_zero(vertices: &mut [mesh_data::Vertex]) -> usize {
     held
 }
 
-/// The line saying a build thinned its copy of the control strings, and
-/// whether the shape tolerance had to be raised; `used` is the points the
-/// spline was fitted through.
-fn thinned_report(thinning: &Thinning, used: usize) -> String {
-    let raised = if thinning.tolerance > SHAPE_TOLERANCES[0] {
-        format!(" {}", tr!("cmd-reference-surface-thinned-raised", first = SHAPE_TOLERANCES[0].to_string()))
-    } else {
-        String::new()
-    };
-    tr!(
-        "cmd-reference-surface-thinned",
-        kept = thinning.kept.to_string(),
-        tolerance = thinning.tolerance.to_string(),
-        raised = raised,
-        spacing = thinning.spacing.to_string(),
-        used = used.to_string(),
-        budget = POINT_BUDGET.to_string()
-    )
-}
-
 /// Every pair of points closer than `within` in plan and steeper than
 /// `degrees` between them, one line each in the order given, up to
 /// [`STEEP_LINES`] and then a count of the rest.
@@ -1020,16 +948,12 @@ fn steep_report(pairs: &[SteepPair], within: f64, degrees: f64) -> String {
 /// and triangulate it cut to that ring.
 ///
 /// A control enters as its vertices and its segments densified at
-/// [`DEFAULT_SPACING`] whatever the grid's spacing, so one spline serves
+/// [`rbf::DEFAULT_SPACING`] whatever the grid's spacing, so one spline serves
 /// every spacing and the string is held whole; a pick the string passes
-/// over is left out, the string winning. When those points and the picks
-/// would pass the spline's point budget, the controls enter as their
-/// thinned copy instead, as [`within_budget`] makes it; their checks, the
-/// picks they leave out and the outline are still read off them unthinned.
-/// The controls are first cleaned in a copy, as Clean Strings and Join all
-/// at halfway would clean them; the strings of the copy the build's checks
-/// still refuse together are left out as [`string_clean::leave_out`]
-/// chooses. No string selected changes.
+/// over is left out, the string winning. The controls are first cleaned in
+/// a copy, as Clean Strings and Join all at halfway would clean them; the
+/// strings of the copy the build's checks still refuse together are left
+/// out as [`string_clean::leave_out`] chooses. No string selected changes.
 fn surface_mesh(
     points: &[DVec3],
     selected: SelectedControls,
@@ -1050,7 +974,7 @@ fn surface_mesh(
     // Every shape is read before anything is fitted, so a refusal names the
     // shape and builds nothing.
     // Controls in an order read off their own geometry, so the build cannot
-    // depend on the order they were selected in; `names` keeps each one's
+    // depend on the order they were selected in; the checks keep each one's
     // place in the selection for the messages.
     let copy = string_clean::clean_copy(selected.strings, selected.layers, selected.keys, &cancelled).map_err(|_| anyhow::Error::new(crate::app::jobs::Cancelled))?;
     let strings = string_clean::build_strings(&copy);
@@ -1077,7 +1001,7 @@ fn surface_mesh(
         }
     };
     let left_out_meetings = if checked.left_out.is_empty() { Vec::new() } else { drawn_meetings()? };
-    let (names, controls, crossings, entered) = (&checked.names, checked.ordered.as_slice(), &checked.crossings, &checked.entered);
+    let (controls, crossings, entered) = (checked.ordered.as_slice(), &checked.crossings, &checked.entered);
     let drawn = extent.map(RingBands::new);
     let mut support = 0usize;
     if let (Some(ring), Some(bands)) = (extent, drawn.as_ref()) {
@@ -1115,12 +1039,7 @@ fn surface_mesh(
     }
 
     let (picks, overridden, left_out) = picks_off_controls(points, controls, &cancelled)?;
-    let budgeted = if !controls.is_empty() && picks.len() + entered.len() > POINT_BUDGET {
-        Some(within_budget(controls, names, crossings, picks.len(), &cancelled)?)
-    } else {
-        None
-    };
-    let fit_controls = budgeted.as_ref().map_or(entered.as_slice(), |(thinned, _)| thinned.as_slice());
+    let fit_controls = entered.as_slice();
     let mut fitted = Vec::new();
     fitted
         .try_reserve_exact(picks.len() + fit_controls.len())
@@ -1136,21 +1055,9 @@ fn surface_mesh(
     // Without a mask the points' outline is the extent, cut exactly as a
     // drawn one is. Every fitted point is the buffer inside it, so the
     // refusals above that guard a drawn mask have nothing to find in it.
-    // A thinned copy's points lie on chords of the strings, inside the
-    // outline of the strings unthinned, which is the one taken.
-    let outline = match (extent, &budgeted) {
-        (Some(_), _) => Vec::new(),
-        (None, None) => buffered_outline(&fitted)?,
-        (None, Some(_)) => {
-            let picked = fitted.len() - fit_controls.len();
-            let mut whole = Vec::new();
-            whole
-                .try_reserve_exact(picked + entered.len())
-                .with_context(|| tr!("cmd-reference-surface-no-memory-outline"))?;
-            whole.extend_from_slice(&fitted[..picked]);
-            whole.extend(entered.iter().copied());
-            buffered_outline(&whole)?
-        }
+    let outline = match extent {
+        Some(_) => Vec::new(),
+        None => buffered_outline(&fitted)?,
     };
     // Only the buffer can pass the envelope here; it is cut to it.
     let envelope = settings
@@ -1162,15 +1069,17 @@ fn surface_mesh(
     };
     let ring = extent.unwrap_or(&outline);
     let bands = drawn.unwrap_or_else(|| RingBands::new(ring));
-    // The grid is planned before the fit, so a grid over the node budget
-    // is refused before the system is allocated.
+    // The fit is told nothing of the grid: the spline is a function of the
+    // points alone, so the same points give the same heights at every
+    // spacing.
     let plan = grid_plan(ring, &bands, spacing, cancel)?;
     let spline = RbfSurface::fit(&fitted, cancel, &progress.phase(0.0, 0.5))?;
     // Read off the merged points, so a pair the merge settled is not named
     // again; a warning only, nothing is dropped or moved.
-    let steep = rbf::steep_pairs(spline.points(), settings.steep_distance, settings.steep_degrees)?;
+    let steep = rbf::steep_pairs(spline.points(), settings.steep_distance, settings.steep_degrees, cancel)?;
     let heights = plan.lattice.heights(|at| spline.height(at), |at| inside(&bands, at), cancel, &progress.phase(0.5, 0.95))?;
-    let (vertices, faces) = grid_mesh(&plan, &heights, &spline, &cancelled)?;
+    let inside = heights.iter().filter(|height| !height.is_nan()).count();
+    let (vertices, faces) = grid_mesh(&plan, heights, &spline, &cancelled)?;
     if faces.is_empty() {
         anyhow::bail!("{}", tr!("cmd-reference-surface-no-part-surface-falls-inside"));
     }
@@ -1180,16 +1089,13 @@ fn surface_mesh(
         vertices,
         faces,
         lattice: plan.lattice,
-        heights,
-        used: spline.point_count(),
-        merged: spline.merged(),
+        inside,
         spline,
         picks: points.len(),
         support,
         vertical_box,
         controls: controls.len(),
         control_points: fit_controls.len(),
-        thinned: budgeted.as_ref().map(|(_, thinning)| *thinning),
         crossings: crossings.len(),
         overridden,
         left_out,
@@ -1200,149 +1106,6 @@ fn surface_mesh(
         left_out_meetings,
         cleaned: copy.changes,
     })
-}
-
-/// The points the controls enter the fit as when, densified at the grid
-/// spacing, they and the `picks` kept would pass the spline's point budget.
-/// Each string keeps only the vertices that shape it within the first of
-/// [`SHAPE_TOLERANCES`] at which those, with where the strings cross, fit
-/// beside the picks; points are then put along the thinned strings at the
-/// smallest spacing that fits, in whole metres from the grid spacing up,
-/// one spacing for the whole build. Refused, naming the counts, when even
-/// the vertices kept at the last tolerance do not fit.
-fn within_budget(controls: &[Vec<DVec3>], names: &[usize], crossings: &[Crossing], picks: usize, cancelled: &dyn Fn() -> bool) -> Result<(Vec<DVec3>, Thinning)> {
-    // Counted before merging, as the caller counts: the controls cannot fit
-    // beside picks that fill the budget alone.
-    if picks > POINT_BUDGET {
-        anyhow::bail!(
-            "{}",
-            tr!("cmd-reference-surface-picks-over-budget", budget = POINT_BUDGET.to_string(), picks = picks.to_string())
-        );
-    }
-    let room = POINT_BUDGET - picks;
-    let mut fewest = 0;
-    for &tolerance in &SHAPE_TOLERANCES {
-        stop_if_cancelled(cancelled)?;
-        let thinned = thinned_controls(controls, crossings, tolerance);
-        fewest = control_points_spaced(&thinned, names, crossings, f64::INFINITY, cancelled)?.len();
-        if fewest > room {
-            continue;
-        }
-        let spaced = |extra: f64| control_points_spaced(&thinned, names, crossings, DEFAULT_SPACING + extra, cancelled);
-        // At a spacing as long as the longest segment every segment is one
-        // piece, so the points are the vertices kept, which fit.
-        let longest = thinned
-            .iter()
-            .flat_map(|string| string.windows(2))
-            .map(|segment| segment[0].truncate().distance(segment[1].truncate()))
-            .fold(0.0, f64::max);
-        let mut fits = 0.0;
-        if spaced(0.0)?.len() > room {
-            let (mut short, mut long) = (0.0, (longest - DEFAULT_SPACING).ceil().max(1.0));
-            while long - short > 1.0 {
-                let middle = ((short + long) / 2.0).floor();
-                if spaced(middle)?.len() > room {
-                    short = middle;
-                } else {
-                    long = middle;
-                }
-            }
-            fits = long;
-        }
-        let points = spaced(fits)?;
-        let thinning = Thinning {
-            kept: fewest,
-            tolerance,
-            spacing: DEFAULT_SPACING + fits,
-        };
-        return Ok((points, thinning));
-    }
-    anyhow::bail!(
-        "{}",
-        tr!(
-            "cmd-reference-surface-thin-refused",
-            budget = POINT_BUDGET.to_string(),
-            tolerance = SHAPE_TOLERANCES[SHAPE_TOLERANCES.len() - 1].to_string(),
-            kept = fewest.to_string(),
-            picks = picks.to_string(),
-            total = (fewest + picks).to_string()
-        )
-    )
-}
-
-/// Each control with only the vertices that shape it within `tolerance`:
-/// a vertex is kept when the string without it would pass more than
-/// `tolerance` from it, in plan or in height. Its ends and every place it
-/// meets another string are always kept, the place put in as a vertex at
-/// the string's own height where it has none, so the strings still meet
-/// where and at the heights they did.
-fn thinned_controls(controls: &[Vec<DVec3>], crossings: &[Crossing], tolerance: f64) -> Vec<Vec<DVec3>> {
-    let mut held: Vec<Vec<bool>> = controls.iter().map(|control| vec![false; control.len()]).collect();
-    let mut put_in: Vec<Vec<(usize, f64, DVec3)>> = vec![Vec::new(); controls.len()];
-    for crossing in crossings {
-        for side in &crossing.sides {
-            let control = &controls[side.control];
-            let (start, end) = (control[side.segment], control[side.segment + 1]);
-            match nearer_end(crossing.position, start.truncate(), end.truncate()) {
-                Some(at) => held[side.control][side.segment + at] = true,
-                None => {
-                    let (_, along) = kernel::project_onto_segment(crossing.position, start.truncate(), end.truncate());
-                    put_in[side.control].push((side.segment, along, crossing.position.extend(elevation_along(start, end, along))));
-                }
-            }
-        }
-    }
-    controls
-        .iter()
-        .zip(held)
-        .zip(put_in)
-        .map(|((control, held), mut put_in)| {
-            put_in.sort_by(|left, right| left.0.cmp(&right.0).then(left.1.total_cmp(&right.1)));
-            let mut string = Vec::with_capacity(control.len() + put_in.len());
-            let mut pinned = Vec::with_capacity(control.len() + put_in.len());
-            let mut extra = put_in.into_iter().peekable();
-            for (index, &vertex) in control.iter().enumerate() {
-                string.push(vertex);
-                pinned.push(held[index] || index == 0 || index + 1 == control.len());
-                while let Some((_, _, at)) = extra.next_if(|&(segment, _, _)| segment == index) {
-                    if string.last() != Some(&at) {
-                        string.push(at);
-                        pinned.push(true);
-                    }
-                }
-            }
-            shaping_vertices(&string, &pinned, tolerance)
-        })
-        .collect()
-}
-
-/// The vertices of a string that shape it within `tolerance`, by
-/// Douglas-Peucker between the vertices `pinned`, which are all kept: of
-/// the vertices between two kept ones, the one farthest off the line
-/// joining them is kept when it is more than `tolerance` off it, and each
-/// side is judged again. How far off is the larger of the plan distance to
-/// the line and the height off it where the line comes nearest in plan.
-fn shaping_vertices(string: &[DVec3], pinned: &[bool], tolerance: f64) -> Vec<DVec3> {
-    let mut keep = pinned.to_vec();
-    let anchors: Vec<usize> = (0..string.len()).filter(|&index| keep[index]).collect();
-    let mut spans: Vec<(usize, usize)> = anchors.windows(2).map(|pair| (pair[0], pair[1])).collect();
-    while let Some((first, last)) = spans.pop() {
-        let (start, end) = (string[first], string[last]);
-        let mut farthest: Option<(usize, f64)> = None;
-        for (index, &vertex) in string.iter().enumerate().take(last).skip(first + 1) {
-            let (nearest, along) = kernel::project_onto_segment(vertex.truncate(), start.truncate(), end.truncate());
-            let off = nearest.distance(vertex.truncate()).max((vertex.z - elevation_along(start, end, along)).abs());
-            if off > tolerance && farthest.is_none_or(|(_, most)| off > most) {
-                farthest = Some((index, off));
-            }
-        }
-        if let Some((index, _)) = farthest {
-            keep[index] = true;
-            spans.push((first, index));
-            spans.push((index, last));
-        }
-    }
-    string.iter().zip(keep).filter(|(_, kept)| *kept).map(|(vertex, _)| *vertex).collect()
 }
 
 /// The control strings a build was given: in selection order, each with
@@ -1375,12 +1138,10 @@ impl CopiedControls<'_> {
     }
 }
 
-/// The control strings one build uses, past the build's own checks: their
-/// places in the selection in the order the build takes them, the strings
-/// in that order, where they cross, the points they enter the fit as, and
-/// the strings left out so the rest pass.
+/// The control strings one build uses, past the build's own checks: the
+/// strings in the order the build takes them, where they cross, the
+/// points they enter the fit as, and the strings left out so the rest pass.
 struct CheckedControls {
-    names: Vec<usize>,
     ordered: Vec<Vec<DVec3>>,
     crossings: Vec<Crossing>,
     entered: Vec<DVec3>,
@@ -1400,7 +1161,6 @@ fn run_control_checks(copied: CopiedControls, kept: &[usize], cancelled: &dyn Fn
     let crossings = control_crossings(&ordered, &names, cancelled)?;
     let entered = control_points(&ordered, &names, &crossings, cancelled)?;
     Ok(CheckedControls {
-        names,
         ordered,
         crossings,
         entered,
@@ -2180,7 +1940,8 @@ struct GridPlan {
 /// inside or cut by the edge (see [`mask_outline`] and [`cut_cells`]), and
 /// no others. Rows are walked only near the edges: between two edges no
 /// edge comes near a row, so one test answers for every node or cell of the
-/// stretch. Refuses more nodes than the budget before any is allocated.
+/// stretch. Refuses a grid whose sides or node count the lattice cannot
+/// number before any node is allocated; no count is too many.
 fn grid_plan(ring: &[DVec2], bands: &RingBands, spacing: f64, cancel: &CancelFlag) -> Result<GridPlan> {
     let cancelled = || cancel.is_cancelled();
     let (lower, upper) = plan_box(ring.iter().copied());
@@ -2229,7 +1990,7 @@ fn grid_plan(ring: &[DVec2], bands: &RingBands, spacing: f64, cancel: &CancelFla
         }
         Ok(())
     })?;
-    let lattice = SpanLattice::new(bounds, needed, ring)?;
+    let lattice = SpanLattice::new(bounds, needed)?;
     Ok(GridPlan { lattice, edge_faces, whole })
 }
 
@@ -2285,9 +2046,11 @@ fn runs_near_edges(bands: &RingBands, y: f64, bounds: &LatticeBox, count: usize,
 /// wholly inside the mask keeps that split and a cell its edge passes
 /// through is cut along the edge, so the surface ends on the mask itself
 /// (see [`grid_plan`]). Nodes take their heights from the grid and the
-/// points on the mask's edge from the spline. Memory for the vertices and
-/// faces is reserved before either is made.
-fn grid_mesh(plan: &GridPlan, heights: &[f64], spline: &RbfSurface, cancelled: &dyn Fn() -> bool) -> Result<(Vec<mesh_data::Vertex>, Vec<[u32; 3]>)> {
+/// points on the mask's edge from the spline. Memory for the vertices is
+/// reserved before they are made; `heights` is let go once they hold them
+/// and the memory for the faces is reserved after, so the heights and the
+/// faces are never held together.
+fn grid_mesh(plan: &GridPlan, heights: Vec<f64>, spline: &RbfSurface, cancelled: &dyn Fn() -> bool) -> Result<(Vec<mesh_data::Vertex>, Vec<[u32; 3]>)> {
     const UNUSED: u32 = u32::MAX;
     let lattice = &plan.lattice;
     // The number of a run of `count` nodes from `column` along `row`, which
@@ -2336,12 +2099,16 @@ fn grid_mesh(plan: &GridPlan, heights: &[f64], spline: &RbfSurface, cancelled: &
     extra.sort_unstable_by(plan_order);
     extra.dedup();
     let used = index_of.iter().filter(|&&index| index != UNUSED).count();
-    let (mut vertices, mut faces) = (Vec::new(), Vec::new());
+    // Vertex numbers and face numbers are 32 bits wide in the mesh, the draw
+    // order and the GPU's indices: a grid past them cannot be held at all.
+    if u32::try_from(used + extra.len()).is_err() || u32::try_from(face_count).is_err() {
+        anyhow::bail!("{}", tr!("cmd-reference-surface-no-memory-nodes"));
+    }
+    let mut vertices = Vec::new();
     vertices
         .try_reserve_exact(used + extra.len())
         .with_context(|| tr!("cmd-reference-surface-no-memory-nodes"))?;
-    faces.try_reserve_exact(face_count).with_context(|| tr!("cmd-reference-surface-no-memory-faces"))?;
-    for ((slot, at), &height) in index_of.iter_mut().zip(lattice.nodes()).zip(heights) {
+    for ((slot, at), &height) in index_of.iter_mut().zip(lattice.nodes()).zip(&heights) {
         if *slot != UNUSED {
             *slot = vertices.len() as u32;
             // A node the edge was bent onto may sit a hair outside the
@@ -2353,6 +2120,9 @@ fn grid_mesh(plan: &GridPlan, heights: &[f64], spline: &RbfSurface, cancelled: &
     }
     let first_extra = vertices.len();
     vertices.extend(extra.iter().map(|at| mesh_data::Vertex::new(at.x, at.y, spline.height(*at))));
+    drop(heights);
+    let mut faces = Vec::new();
+    faces.try_reserve_exact(face_count).with_context(|| tr!("cmd-reference-surface-no-memory-faces"))?;
     for row in 0..plan.whole.rows() {
         stop_if_cancelled(cancelled)?;
         for &[start, end] in plan.whole.row(row) {

@@ -13,7 +13,6 @@ use glam::{DVec2, DVec3};
 use crate::model::{
     formats::mesh_data,
     kernel::{self, PolyContainment},
-    rbf::{Dip, NODE_BUDGET},
     spatial::TriangleBvh,
 };
 
@@ -34,8 +33,17 @@ pub(crate) enum NotAGrid {
     NoCells,
     /// Two vertices at one node at different heights.
     TwoHeights,
-    /// The lattice around its nodes would pass the node budget.
-    TooLarge,
+    /// The lattice around its nodes, this many, cannot be held: the count
+    /// passes what `usize` numbers, or the memory is not there.
+    NoMemory(u128),
+}
+
+/// Dip in degrees from horizontal, and the azimuth of steepest descent in
+/// degrees clockwise from north (+y), in 0..360; 0 where the surface is flat.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Dip {
+    pub(crate) dip: f64,
+    pub(crate) direction: f64,
 }
 
 /// A regular grid surface: its lattice, node heights and triangles.
@@ -46,8 +54,14 @@ pub(crate) struct GridSurface {
     spacing: f64,
     columns: usize,
     rows: usize,
-    /// Row by row from the lowest y; NaN where the surface has no node.
+    /// Each row's heights from the row's first node column to its last, row
+    /// by row from the lowest y; NaN where the surface has no node between.
+    /// Memory follows the nodes' spread along each row, not the lattice box.
     heights: Vec<f64>,
+    /// Where each row's heights start in `heights`, one more than the rows.
+    row_start: Vec<usize>,
+    /// The column of each row's first stored height.
+    row_first: Vec<usize>,
     mesh: Arc<mesh_data::Triangulation>,
     spatial: Arc<TriangleBvh>,
 }
@@ -111,12 +125,38 @@ impl GridSurface {
         let high = found.iter().fold([i64::MIN; 2], |high, (index, ..)| [high[0].max(index[0]), high[1].max(index[1])]);
         let columns = usize::try_from(high[0] - low[0] + 1).map_err(|_| NotAGrid::NoCells)?;
         let rows = usize::try_from(high[1] - low[1] + 1).map_err(|_| NotAGrid::NoCells)?;
-        let count = columns.checked_mul(rows).filter(|&count| count <= NODE_BUDGET).ok_or(NotAGrid::TooLarge)?;
+        // Each row keeps only the columns from its first node to its last.
+        let nodes = columns as u128 * rows as u128;
+        let mut row_first = Vec::new();
+        row_first.try_reserve_exact(rows).map_err(|_| NotAGrid::NoMemory(nodes))?;
+        row_first.resize(rows, usize::MAX);
+        let mut row_last = Vec::new();
+        row_last.try_reserve_exact(rows).map_err(|_| NotAGrid::NoMemory(nodes))?;
+        row_last.resize(rows, 0_usize);
+        for (index, ..) in &found {
+            let (row, column) = ((index[1] - low[1]) as usize, (index[0] - low[0]) as usize);
+            row_first[row] = row_first[row].min(column);
+            row_last[row] = row_last[row].max(column);
+        }
+        let mut row_start = Vec::new();
+        row_start.try_reserve_exact(rows + 1).map_err(|_| NotAGrid::NoMemory(nodes))?;
+        let mut count = 0_usize;
+        for row in 0..rows {
+            row_start.push(count);
+            if row_first[row] != usize::MAX {
+                count = count.checked_add(row_last[row] - row_first[row] + 1).ok_or(NotAGrid::NoMemory(nodes))?;
+            } else {
+                row_first[row] = 0;
+            }
+        }
+        row_start.push(count);
+        drop(row_last);
         let mut heights = Vec::new();
-        heights.try_reserve_exact(count).map_err(|_| NotAGrid::TooLarge)?;
+        heights.try_reserve_exact(count).map_err(|_| NotAGrid::NoMemory(count as u128))?;
         heights.resize(count, f64::NAN);
         for (index, _, z) in found {
-            let slot = (index[1] - low[1]) as usize * columns + (index[0] - low[0]) as usize;
+            let row = (index[1] - low[1]) as usize;
+            let slot = row_start[row] + (index[0] - low[0]) as usize - row_first[row];
             let height = &mut heights[slot];
             if height.is_nan() {
                 *height = z;
@@ -130,6 +170,8 @@ impl GridSurface {
             columns,
             rows,
             heights,
+            row_start,
+            row_first,
             mesh,
             spatial,
         })
@@ -150,9 +192,11 @@ impl GridSurface {
 
     /// The node's height, where the surface has that node.
     pub(crate) fn height(&self, column: usize, row: usize) -> Option<f64> {
-        (column < self.columns && row < self.rows)
-            .then(|| self.heights[row * self.columns + column])
-            .filter(|height| !height.is_nan())
+        if column >= self.columns || row >= self.rows || column < self.row_first[row] {
+            return None;
+        }
+        let slot = self.row_start[row] + (column - self.row_first[row]);
+        (slot < self.row_start[row + 1]).then(|| self.heights[slot]).filter(|height| !height.is_nan())
     }
 
     /// The column and row of the node at `at`, when `at` is one.
@@ -217,7 +261,9 @@ impl GridSurface {
         let Some((column, row)) = self.nearest_node(at) else {
             return DVec2::ZERO;
         };
-        let centre = self.heights[row * self.columns + column];
+        let Some(centre) = self.height(column, row) else {
+            return DVec2::ZERO;
+        };
         // Sums over the nodes, in offsets from the centre node in metres.
         let (mut n, mut sx, mut sy, mut sxx, mut sxy, mut syy, mut sz, mut sxz, mut syz) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         for down in -WINDOW_HALF..=WINDOW_HALF {

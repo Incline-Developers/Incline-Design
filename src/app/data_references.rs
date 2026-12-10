@@ -941,7 +941,8 @@ impl<'a> App<'a> {
             | Command::RotateCollars { dataset, .. }
             | Command::SetTieIns { dataset, .. }
             | Command::SetInitiation { dataset, .. }
-            | Command::SetCharges { dataset, .. } => item(ItemRef::DrillHole(*dataset)),
+            | Command::SetCharges { dataset, .. }
+            | Command::SetGeophysics { dataset, .. } => item(ItemRef::DrillHole(*dataset)),
             Command::Batch(commands) => commands.iter().find_map(|command| self.referenced_changed_by(command)),
             _ => None,
         }

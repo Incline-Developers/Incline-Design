@@ -2077,6 +2077,8 @@ pub(crate) struct StatusBarMessage {
     pub(crate) units: Option<(u64, u64)>,
     /// When the task began, for the time it has been running.
     pub(crate) started: web_time::Instant,
+    /// Whether the task can be stopped from the status bar's list.
+    pub(crate) cancellable: bool,
 }
 
 /// How many finished tasks the status bar's list keeps.
@@ -7205,6 +7207,8 @@ pub(crate) enum UiCommand {
     /// Stop a video recording and discard what it wrote.
     CancelVideoExport,
     CancelHaulageRun,
+    /// Stop the running task with this ticket, from the status bar's list.
+    CancelTask(u64),
     /// One edit to a project's loader fleet.
     ///
     /// Addressed rather than implicit: `project` is the runtime id of the
@@ -7509,12 +7513,6 @@ pub(crate) enum UiCommand {
     /// Link a geophysics CSV to a loaded drillhole dataset, replacing any
     /// link it has.
     LinkGeophysics(DrillHoleId),
-    /// Read one hole's geophysics from its dataset's linked files, for
-    /// the log to draw.
-    ReadHoleGeophysics {
-        dataset: DrillHoleId,
-        dhid: String,
-    },
     OpenReferencePoints,
     OpenReferenceSurface,
     /// A new triangulation from the selected points the command was opened
@@ -8436,7 +8434,6 @@ impl UiCommand {
             | Self::SetDrillHoleWorkingSections { .. }
             | Self::CheckStratColumn { .. }
             | Self::OpenDrillHoleColorDialog(_)
-            | Self::ReadHoleGeophysics { .. }
             | Self::OpenReferencePoints
             | Self::OpenReferenceSurface
             | Self::OpenThicknessPoints
@@ -8481,6 +8478,7 @@ impl UiCommand {
             | Self::SetAutoRun(_)
             | Self::ExportVideo(_)
             | Self::CancelVideoExport
+            | Self::CancelTask(_)
             | Self::RunSchedulePeriod
             | Self::RunAllSchedulePeriods
             | Self::ImproveSchedule
@@ -12624,7 +12622,6 @@ pub(crate) struct ReferenceSurfaceDraft {
     pub(crate) extent_label: String,
     /// Why this selection cannot be built from, if it cannot.
     pub(crate) problem: Option<String>,
-    pub(crate) plan_extent: Option<crate::app::commands::triangulation::reference_surface::PlanExtent>,
     /// The quality the points are marked with, when they agree on one.
     pub(crate) quality: Option<crate::model::triangulation::QualityMark>,
 }
@@ -12723,8 +12720,8 @@ pub(crate) struct HoleMisfitTable {
     pub(crate) totals: Vec<crate::model::thickness_points::MisfitTotals>,
     /// By measure slot.
     pub(crate) units: Vec<HoleMisfitUnit>,
-    /// The holes and quality points asked for and gone, in words.
-    pub(crate) not_read: Option<String>,
+    /// The holes and quality points asked for and gone: their counts.
+    pub(crate) not_read: Option<(usize, usize)>,
     /// Moves with what the rows show, so their widths are measured again.
     pub(crate) fingerprint: u64,
 }

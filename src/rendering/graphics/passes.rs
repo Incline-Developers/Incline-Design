@@ -1062,13 +1062,14 @@ impl<'a> Graphics<'a> {
         // geometry, pinned to the far plane with depth writes off, and only
         // when the view is exactly top-down orthographic - from any other
         // angle a heightless image would be misleading. A draped raster is
-        // drawn so too: the surfaces it is draped over cover their part of it,
+        // drawn so too, unless only its drape draws it (a prismoid grid's
+        // colours): the surfaces it is draped over cover their part of it,
         // and the rest of it - or all of it, its surfaces unloaded - still
         // shows.
         if self.plan_view_active() {
             let mut pipeline_bound = false;
             for raster in rasters {
-                if !raster.state.is_visible() {
+                if !raster.shows_in_plan_view() {
                     continue;
                 }
                 let Some((bind_group, vertex_buffer)) = self.raster_gpu.plane(raster.id) else {

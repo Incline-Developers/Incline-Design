@@ -162,6 +162,7 @@ impl<'a> App<'a> {
             projection: loaded.projection,
             driver_name: loaded.driver_name,
             nearest: false,
+            draped_only: false,
         });
         self.touch_active_project_content();
         self.redraw_requested = true;

@@ -1,6 +1,5 @@
 //! The toolbar panels: left (drawing tools), bottom (cursor mode,
-//! measuring, task progress), and Geology's row of polyline tools under
-//! the viewport bar.
+//! measuring, task progress).
 //!
 //! The bottom strip is three clusters like the viewport bar above it: the
 //! measuring run at the left, task progress at the right, and the cursor modes
@@ -21,7 +20,7 @@ use crate::{
         themed_icon, unthemed_icon,
         widgets::{
             hint::Hint,
-            toolbar::{TOOL_CELL_SIZE, ToolbarButton, ToolbarButtonPaint},
+            toolbar::{TOOL_CELL_SIZE, ToolbarButton},
         },
     },
 };
@@ -36,12 +35,6 @@ pub(crate) const LEFT_TOOLBAR_PANEL_ID: &str = "left_toolbar_panel";
 
 /// Clear space the centred cursor run keeps from the clusters either side of it.
 const CENTRE_CLEARANCE: f32 = 16.0;
-
-/// Id of the polyline row's panel.
-const POLYLINE_ROW_PANEL_ID: &str = "polyline_row";
-/// Side of the polyline row's cells and icons, and the row's height: the
-/// height of Planning's tab row, which takes the same place.
-const POLYLINE_CELL_SIZE: f32 = 22.0;
 
 /// What one of the drawing toolbar's buttons does when clicked.
 enum LeftToolAction {
@@ -126,7 +119,7 @@ fn left_tools(ui: &egui::Ui, editor: &EditorState, editing_enabled: bool, projec
 }
 
 /// Production's drawing run less the tools that design a pit: Geology's
-/// column, with its polyline tools in the row under the viewport bar.
+/// column, with its polyline tools in the viewport bar.
 fn drawing_tools(ui: &egui::Ui, editor: &EditorState, editing_enabled: bool, project_active: bool) -> Vec<LeftTool> {
     let mut tools = left_tools(ui, editor, editing_enabled, project_active);
     tools.retain(|tool| !matches!(tool.action, LeftToolAction::Tool(active) if active.designs_pit()));
@@ -173,9 +166,8 @@ fn polyline_tools(ui: &egui::Ui, editing_enabled: bool) -> Vec<LeftTool> {
     ]
 }
 
-/// Whether the left column holds Geology's drawing run, which the polyline
-/// row under the viewport bar goes with.
-pub(crate) fn polyline_row_shown(editor: &EditorState) -> bool {
+/// Whether the viewport bar carries Geology's polyline tools.
+pub(crate) fn polyline_tools_shown(editor: &EditorState) -> bool {
     !editor.is_water_run()
         && !editor.is_planning_cut_step()
         && !editor.is_haulage_page()
@@ -184,50 +176,10 @@ pub(crate) fn polyline_row_shown(editor: &EditorState) -> bool {
         && editor.active_workspace.has_drawing_tools()
 }
 
-/// The polyline row as drawn this frame: the rect it claimed, and its cells'
-/// painting, kept for once the regions around it have been rounded off.
-pub(crate) struct PolylineRow {
-    pub(crate) rect: egui::Rect,
-    cells: Vec<ToolbarButtonPaint>,
-}
-
-impl PolylineRow {
-    /// Paint the cells. Call after `chrome::paint_regions`.
-    pub(crate) fn paint(&self) {
-        self.cells.iter().for_each(ToolbarButtonPaint::paint);
-    }
-}
-
-/// Draw the polyline tools in a row of small cells across the window under
-/// the viewport bar. Not a region: the row is the window behind the regions,
-/// as Planning's tab row is, so each cell rounds its own fill, and paints it
-/// over the seam bands either side of the row (see [`PolylineRow::paint`]).
-pub(crate) fn draw_polyline_row(ui: &mut egui::Ui, editor: &mut EditorState, editing_enabled: bool, commands: &mut Vec<UiCommand>) -> PolylineRow {
-    let tools = polyline_tools(ui, editing_enabled);
-    let response = egui::Panel::top(POLYLINE_ROW_PANEL_ID)
-        .resizable(false)
-        .show_separator_line(false)
-        .exact_size(POLYLINE_CELL_SIZE)
-        .frame(egui::Frame::NONE)
-        .show(ui, |ui| {
-            let rect = ui.max_rect();
-            // From the regions' own left edge, inset from the panel by the gap.
-            let row = egui::Rect::from_min_max(
-                egui::pos2(rect.left() + crate::ui::chrome::margin(), rect.top()),
-                egui::pos2(rect.right() - crate::ui::chrome::margin(), rect.bottom()),
-            );
-            ui.scope_builder(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
-                ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
-                tools
-                    .iter()
-                    .filter_map(|tool| draw_left_tool(ui, tool, editor, commands, Some(POLYLINE_CELL_SIZE)))
-                    .collect()
-            })
-            .inner
-        });
-    PolylineRow {
-        rect: response.response.rect,
-        cells: response.inner,
+/// Draw Geology's polyline tools as full-size cells in the viewport bar.
+pub(crate) fn draw_polyline_tools(ui: &mut egui::Ui, editor: &mut EditorState, editing_enabled: bool, commands: &mut Vec<UiCommand>) {
+    for tool in &polyline_tools(ui, editing_enabled) {
+        draw_left_tool(ui, tool, editor, commands);
     }
 }
 
@@ -387,12 +339,7 @@ fn animate_tools(ui: &egui::Ui, editor: &EditorState) -> Vec<LeftTool> {
 /// A tool greys out on its own rather than the run being wrapped in a single
 /// `add_enabled_ui`: the run is one block now, and whether a cell is usable is
 /// a question about that tool rather than about the toolbar.
-///
-/// `small` is the side of a cell drawn smaller than the column's, in the gap
-/// between regions: its icon scaled to it, its fill rounded on its own, and
-/// its painting handed back for after the regions' chrome, whose seam bands
-/// would cover it.
-fn draw_left_tool(ui: &mut egui::Ui, tool: &LeftTool, editor: &mut EditorState, commands: &mut Vec<UiCommand>, small: Option<f32>) -> Option<ToolbarButtonPaint> {
+fn draw_left_tool(ui: &mut egui::Ui, tool: &LeftTool, editor: &mut EditorState, commands: &mut Vec<UiCommand>) {
     let selected = match tool.action {
         LeftToolAction::NewLayer => editor.new_layer_dialog_open,
         LeftToolAction::Tool(active) => editor.active_tool == active,
@@ -404,22 +351,13 @@ fn draw_left_tool(ui: &mut egui::Ui, tool: &LeftTool, editor: &mut EditorState, 
     let button = ToolbarButton::new(tool.icon.clone(), tool.tooltip.as_str())
         .id_salt(("left_tool", tool.tooltip.as_str()))
         .selected(selected);
-    let (mut response, paint) = match small {
-        None => (ui.add_enabled_ui(tool.enabled, |ui| ui.add(button)).inner, None),
-        Some(side) => {
-            let (response, paint) = ui
-                .add_enabled_ui(tool.enabled, |ui| button.button_side(side).icon_side(side).rounded().show_deferred(ui))
-                .inner;
-            (response, Some(paint))
-        }
-    };
+    let mut response = ui.add_enabled_ui(tool.enabled, |ui| ui.add(button)).inner;
     if let Some(hint) = tool.hint.as_deref() {
         response = response.disabled_hint(hint);
     }
     if response.clicked() {
         run_left_tool(tool, editor, commands);
     }
-    paint
 }
 
 /// Do what a clicked cell of the drawing toolbar's run does.
@@ -518,7 +456,7 @@ pub(crate) fn draw_left_toolbar(
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         for tool in column {
-                            draw_left_tool(ui, tool, editor, commands, None);
+                            draw_left_tool(ui, tool, editor, commands);
                         }
                     });
                 }
