@@ -776,6 +776,7 @@ impl<'a> App<'a> {
     /// What would stop `scenario` running now, as a run would find it, or
     /// `None` when its block model or topography is not loaded, so it cannot
     /// be checked without loading them. Empty when it is ready to run.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn optimization_scenario_issues(&self, scenario: &OptimizationScenario) -> Option<Vec<String>> {
         if !self.unloaded_optimization_inputs(scenario).is_empty() {
             return None;
