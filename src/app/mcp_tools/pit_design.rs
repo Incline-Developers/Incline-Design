@@ -28,7 +28,7 @@ pub(super) fn definitions() -> Vec<Value> {
         json!({
             "name": "get_bench_designs",
             "title": "Read the bench designs",
-            "description": "Read the bench designs in the project's loaded layers. A bench design is a design object: its own vertices are the closed string it is designed from, and it draws as that string and the benches and ramp designed from it, worked out again whenever its string or settings change (fresh says whether that has caught up). Without design: a summary of each. With design (its object id): that one whole, its settings and what they come to included, which set_bench_design takes back, and its evaluation: the volume between it and its topography in all (and bench by bench with bench_by_bench), and with settings.evaluation.block_model, each reserve field's figure in all, by category (and by bench), and with settings.evaluation.shell, what it takes beyond the shell (gained) and what of it it leaves (left) (current says whether that is what the design comes to now, or waiting why not), and its daylight line, where it meets the topography (drawn with the design, and part of what explode_bench_design gives). What it comes to lists its checks: each place it falls short of its settings (the ramp steeper, flatter or narrower than asked or turning tighter than inside_radius, a berm narrower, a bench face steeper, or walls steeper between ramps than their target), at its worst point, with the bench (its place in bench_report) and ramp it is on, its value, what was asked and how far along it runs. Its ramps are always roads in the haul network, each along its centreline and joined to the network's nodes and roads it comes within the join tolerance of, made again as the design changes and gone with it. It is built until it meets its topography where it can (a pit built up from its floor, or a dump down from its top, with settings.topography and settings.stop daylight); otherwise to settings.benches, or settings.stop_elevation. Once it is designed and measured it settles: it lets go of its topography, a design that daylit keeping the bench count it reached as settings.benches (stop benches), and its evaluation and daylight line staying as they were measured. Changing it after that designs it to that count, with no topography needed; give daylight again to design it against the ground once more.",
+            "description": "Read the bench designs in the project's loaded layers. A bench design is a design object: its own vertices are the closed string it is designed from, and it draws as that string and the benches and ramp designed from it, worked out again whenever its string or settings change (fresh says whether that has caught up). Without design: a summary of each. With design (its object id): that one whole, its settings and what they come to included, which set_bench_design takes back, and its evaluation: the volume between it and its topography in all (and bench by bench with bench_by_bench), and with settings.evaluation.block_model, each reserve field's figure in all, by category (and by bench), and with settings.evaluation.shell, what it takes beyond the shell (gained) and what of it it leaves (left) (current says whether that is what the design comes to now, or waiting why not), and its daylight line, where it meets the topography (drawn with the design, and part of what explode_bench_design gives). What it comes to lists its checks: each place it falls short of its settings (the ramp steeper, flatter or narrower than asked or turning tighter than inside_radius, a berm narrower, a bench face steeper, or walls steeper between ramps than their target), at its worst point, with the bench (its place in bench_report) and ramp it is on, its value, what was asked and how far along it runs. Its ramps are always roads in the haul network, along their centrelines in pieces from bench to bench, with a node where the ramp reaches each bench's RL for that bench's dig blocks to join at, and joined to the network's nodes and roads they come within the join tolerance of, made again as the design changes and gone with it. It is built until it meets its topography where it can (a pit built up from its floor, or a dump down from its top, with settings.topography and settings.stop daylight); otherwise to settings.benches, or settings.stop_elevation. Once it is designed and measured it settles: it lets go of its topography, a design that daylit keeping the bench count it reached as settings.benches (stop benches), and its evaluation and daylight line staying as they were measured. Changing it after that designs it to that count, with no topography needed; give daylight again to design it against the ground once more.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "design": { "type": "integer", "minimum": 0 }, "bench_by_bench": bench_by_bench_schema() },
@@ -39,7 +39,7 @@ pub(super) fn definitions() -> Vec<Value> {
         json!({
             "name": "set_bench_design",
             "title": "Make or change a bench design",
-            "description": format!("Make a closed polyline a bench design, in its place and keeping its id (string), or change a bench design (design). settings is a JSON merge patch over its settings: give only what changes. A new design starts from the Pit Design tool's defaults, with no ramp. The design is worked out at once: the result says what it comes to. Its string is edited like any polyline's vertices (move_objects and the vertex tools), and the design follows. {SETTINGS_DESCRIPTION}"),
+            "description": format!("Make a closed polyline a bench design, in its place and keeping its id (string), or change a bench design (design). settings is a JSON merge patch over its settings: give only what changes. A new design starts from the Pit Design tool's defaults, with no ramp. The design is worked out at once: the result says what it comes to; with preview it is only worked out, and nothing changes, to try settings on a design before making them. Its string is edited like any polyline's vertices (move_objects and the vertex tools), and the design follows. {SETTINGS_DESCRIPTION}"),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -47,6 +47,8 @@ pub(super) fn definitions() -> Vec<Value> {
                     "string": { "type": "integer", "minimum": 0, "description": "A closed polyline to make a bench design: the floor's toe building up, the crest building down." },
                     "name": { "type": "string", "minLength": 1 },
                     "settings": { "type": "object" },
+                    "preview": { "type": "boolean", "description": "Only say what the design would come to with these settings; change nothing. False if left out." },
+                    "remeasure": { "type": "integer", "minimum": 0, "description": "A topography surface id: measure the design against it again, as it stands, keeping its benches: for a settled design after reserve fields, mappings or its block model have changed. A settled design has let go of its block model and shell too: give settings.evaluation with it to measure in them." },
                     "bench_by_bench": bench_by_bench_schema(),
                 },
                 "additionalProperties": false,
@@ -533,6 +535,11 @@ impl App<'_> {
                 None => json!({ "problem": "Not worked out yet." }),
             };
             value["evaluation"] = self.mcp_evaluation(id, pit.evaluation.as_ref(), benches);
+            if pit.settings.topography.is_none() && pit.evaluation.is_some() {
+                value["evaluation"]["settled"] = json!(
+                    "Measured as it was designed, and kept: reserve fields, mappings or a block model changed since are not in it. set_bench_design with remeasure (and settings.evaluation, which a settled design lets go of) measures it again."
+                );
+            }
             if pit.design().is_some_and(|design| pit.settings.can_daylight() && design.end != End::Daylight) && pit.evaluation.is_some() {
                 value["evaluation"]["note"] = json!(
                     "The design stops short of the topography: the ground above its last ring is measured up to the topography as though its walls stood straight up from there."
@@ -571,7 +578,15 @@ impl App<'_> {
             let values = |values: &[crate::model::pit_design::evaluation::FieldValue]| -> serde_json::Map<String, Value> {
                 values.iter().map(|value| (name(value.field), json!(value.value.map(round)))).collect()
             };
-            json!({
+            // Blank values are left out of a figure, though their ground is
+            // still in in_block_model: said, so a sum is not read as whole.
+            let blanks: serde_json::Map<String, Value> = measured
+                .values
+                .iter()
+                .filter(|value| value.missing > 0)
+                .map(|value| (name(value.field), json!(value.missing)))
+                .collect();
+            let mut found = json!({
                 "in_block_model": round(measured.covered),
                 "fields": values(&measured.values),
                 "by_category": measured.categories.iter().map(|category| json!({
@@ -582,7 +597,14 @@ impl App<'_> {
                         "fields": values(&group.values),
                     })).collect::<Vec<_>>(),
                 })).collect::<Vec<_>>(),
-            })
+            });
+            if !blanks.is_empty() {
+                found["blocks_with_blank_values"] = Value::Object(blanks);
+                found["note"] = json!(
+                    "Blocks with a blank value of a field are left out of that field's figure, though their ground is counted in in_block_model: a sum such as tonnes reads short of the ground, and an average is over the blocks that have a value."
+                );
+            }
+            found
         };
         let figures = |figures: &Figures| {
             let mut value = json!({ "volume": round(figures.volume) });
@@ -696,6 +718,28 @@ impl App<'_> {
             let mut value = serde_json::to_value(&pit.settings).map_err(|error| error.to_string())?;
             merge_patch(&mut value, patch);
             pit.settings = serde_json::from_value(value).map_err(|error| format!("The settings do not fit a bench design: {error}"))?;
+        }
+        if let Some(surface) = arguments["remeasure"].as_u64() {
+            if !self.triangulations.iter().any(|item| item.id.0 == surface) {
+                return Err(format!("There is no surface with id {surface}. get_project lists them."));
+            }
+            // Measured against it as it stands: the benches it has are kept,
+            // where daylight would design it against the ground again.
+            pit.settings.topography = Some(TriangulationId(surface));
+            if pit.settings.stop == StopMode::Daylight
+                && let Some(benches) = pit.design().map(|design| design.benches)
+            {
+                pit.settings.stop = StopMode::Benches;
+                pit.settings.benches = benches;
+            }
+        }
+        if arguments["preview"].as_bool().unwrap_or(false) {
+            let verts = match self.operand_object(id) {
+                Some(object) => pit_parts(object).map(|(verts, _)| verts.to_vec()).ok_or("The design is gone.")?,
+                None => return Err("The design is gone.".to_owned()),
+            };
+            let design = self.design_pit_now(&verts, &pit.settings).and_then(|preview| preview.design);
+            return Ok(json!({ "design": id.0, "preview": true, "comes_to": comes_to(&design, bench_by_bench(arguments)) }));
         }
         let design = self.set_pit_now(id, pit).map_err(|error| format!("{error:#}"))?;
         Ok(json!({ "design": id.0, "comes_to": comes_to(&design, bench_by_bench(arguments)) }))

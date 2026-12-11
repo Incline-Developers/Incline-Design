@@ -184,6 +184,16 @@ pub(crate) struct Measured {
 pub(crate) struct FieldValue {
     pub(crate) field: ReserveFieldId,
     pub(crate) value: Option<f64>,
+    /// Blocks in this ground whose value of the field was blank, and so are
+    /// in the figure as nothing: tonnes from a density left out, or a grade
+    /// averaged over the blocks that have one. Their ground is still in
+    /// `covered`, so a sum over it reads short of the ground's own volume.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(crate) missing: u64,
+}
+
+fn is_zero(count: &u64) -> bool {
+    *count == 0
 }
 
 /// One category field's breakdown: each of its categories' figures.
@@ -209,9 +219,13 @@ impl Measured {
             fields
                 .iter()
                 .filter(|field| field.aggregation != ReserveAggregation::Category)
-                .map(|field| FieldValue {
-                    field: field.id,
-                    value: group.numeric.get(&field.id).and_then(|total| total.value(field.aggregation)),
+                .map(|field| {
+                    let total = group.numeric.get(&field.id);
+                    FieldValue {
+                        field: field.id,
+                        value: total.and_then(|total| total.value(field.aggregation)),
+                        missing: total.map_or(0, |total| total.missing),
+                    }
                 })
                 .collect()
         };

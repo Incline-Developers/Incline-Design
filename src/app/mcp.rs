@@ -54,7 +54,9 @@ JSON merge patches. Every change is a step in the undo history; render_view draw
 Looking and showing: render_view takes the whole view as arguments and draws it on its own, so looking never moves the \
 user's camera or selection; it says where the picture is in the world, and draws a labelled coordinate grid on a plan view. \
 The window is the user's: get_selection reads what they have selected, to work on it, and show_in_window is the only tool \
-that changes their view or selection, for when they have asked to be shown something.\n\n\
+that changes their view or selection, for when they have asked to be shown something. What the project shows is \
+theirs too: set_visibility shows or hides many items, or a folder's, in one step, and with only leaves just those \
+showing, to tidy the window for them once work has made more than they need to see.\n\n\
 Working well with large projects: surfaces can run to tens of millions of triangles, and memory is the limit. Every change, \
 deleted and replaced items included, is kept for undo until the project is saved; saving clears that history and frees it. \
 So save after each heavy step (building, trimming or cutting a surface, deleting big items), and unload what the next step \

@@ -72,6 +72,7 @@ fn saves_and_reads_back_whole() {
             values: vec![FieldValue {
                 field: crate::model::ReserveFieldId(1),
                 value: Some(2.5),
+                missing: 4,
             }],
             categories: vec![CategoryFigures {
                 field: crate::model::ReserveFieldId(2),
@@ -81,6 +82,7 @@ fn saves_and_reads_back_whole() {
                     values: vec![FieldValue {
                         field: crate::model::ReserveFieldId(1),
                         value: None,
+                        missing: 0,
                     }],
                 }],
             }],
