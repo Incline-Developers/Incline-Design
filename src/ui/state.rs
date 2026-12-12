@@ -6002,6 +6002,9 @@ pub(crate) enum UiCommand {
         section: SectionKind,
         folder: FolderId,
         visible: bool,
+        /// Whether showing loads what is unloaded, as Reveal All does. The
+        /// collection's eye leaves it false: it un-hides only what is loaded.
+        load: bool,
     },
     /// Lock or unlock every loaded item in one explorer section.
     SetSectionLocked(ExplorerSection, bool),

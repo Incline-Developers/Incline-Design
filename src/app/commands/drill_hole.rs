@@ -679,6 +679,7 @@ impl<'a> App<'a> {
             color: [1.0, 1.0, 1.0, 1.0],
             loaded: true,
             hidden: false,
+            shown_with_folder: false,
             elevation: 0.0,
             folder: None,
             section: crate::model::SectionKind::Designs,

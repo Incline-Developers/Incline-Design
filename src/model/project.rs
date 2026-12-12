@@ -92,6 +92,10 @@ pub(crate) struct ProjectItemState {
     /// so undo can take it back. Not serialized - the id is meaningless
     /// outside the open project; a file records the folder's name instead.
     pub(crate) folder: Option<FolderId>,
+    /// Set when the member's collection eye hid it while it was showing; the
+    /// collection's eye un-hides it. For the session only, never written: a
+    /// hidden item reopens unloaded, and the eye loads nothing.
+    pub(crate) shown_with_folder: bool,
     /// Explorer section this item is shown under.
     ///
     /// A tag on the item, not a consequence of which collection holds it,
@@ -130,6 +134,7 @@ impl ProjectItemState {
             restored_from: None,
             summary: None,
             folder: None,
+            shown_with_folder: false,
             section: SectionKind::natural_for(kind),
             reference: None,
             revision: 1,
