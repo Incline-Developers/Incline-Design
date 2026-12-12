@@ -49,7 +49,7 @@ impl<'frame> PreviewLists<'frame> {
                 point_clouds: std::slice::from_ref(&**item),
                 ..Self::default()
             },
-            Some(OpenItem::Raster(_)) | None => Self::default(),
+            Some(OpenItem::Raster(_) | OpenItem::PrismoidGrid(_)) | None => Self::default(),
         }
     }
 }
@@ -139,7 +139,7 @@ impl Graphics<'_> {
                 none.drill_holes,
                 one(items.point_clouds, |cloud| cloud.id == id && cloud.state.loaded, items.preview.point_clouds),
             ),
-            ItemRef::Raster(_) => (none.triangulations, none.block_models, none.drill_holes, none.point_clouds),
+            ItemRef::Raster(_) | ItemRef::PrismoidGrid(_) => (none.triangulations, none.block_models, none.drill_holes, none.point_clouds),
         };
         if triangulations.is_empty() && block_models.is_empty() && drill_holes.is_empty() && point_clouds.is_empty() {
             editor.explorer_preview.texture = None;

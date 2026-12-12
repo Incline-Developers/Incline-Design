@@ -4,9 +4,7 @@ pub(crate) mod commands; // Handles UI commands
 pub(crate) mod data_references; // OMF files whose contents every project shows, read-only
 pub(crate) mod events; // Handles window events
 pub(crate) mod explorer_preview; // The explorer's hover card: a turning picture of the row under the pointer
-pub(crate) mod geophysics; // Geophysics files linked to drill-hole datasets
-#[cfg(target_arch = "wasm32")]
-pub(crate) mod geophysics_web;
+pub(crate) mod geophysics; // Geophysics files read into drill-hole datasets
 pub(crate) mod haulage_pipeline; // The Haulage workspace's Setup run/invalidation model
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod headless; // `incline-design mcp --headless`: Incline with no window, for one MCP client
@@ -144,6 +142,16 @@ struct DragState {
     moved: bool,
 }
 
+/// A press on a vertex under Geology's Move: where it was pressed, and the
+/// cursor's world point then, on the level of the vertex or on the section.
+#[derive(Clone, Copy)]
+pub(crate) struct VertexDrag {
+    pub(crate) press_px: (f32, f32),
+    pub(crate) level: f64,
+    pub(crate) start_world: DVec3,
+    pub(crate) moved: bool,
+}
+
 #[derive(Clone, Copy)]
 pub(crate) enum GizmoDragConstraint {
     Axis {
@@ -227,6 +235,8 @@ struct ReportedTask {
     label: String,
     progress: crate::model::progress::Progress,
     started: Instant,
+    /// Whether the status bar offers to stop it.
+    cancellable: bool,
 }
 
 #[derive(Default)]
@@ -259,12 +269,13 @@ impl BackgroundTaskState {
         }
     }
 
-    fn report(&mut self, ticket: BackgroundTaskTicket, label: String, progress: crate::model::progress::Progress) {
+    fn report(&mut self, ticket: BackgroundTaskTicket, label: String, progress: crate::model::progress::Progress, cancellable: bool) {
         self.reported.push(ReportedTask {
             ticket,
             label,
             progress,
             started: Instant::now(),
+            cancellable,
         });
     }
 
@@ -286,6 +297,7 @@ impl BackgroundTaskState {
                     progress: snapshot.map(|snapshot| snapshot.fraction),
                     units: snapshot.and_then(|snapshot| snapshot.units),
                     started: task.started,
+                    cancellable: task.cancellable,
                 }
             })
             .collect()
@@ -449,15 +461,6 @@ pub(crate) struct App<'a> {
     missing_project_paths: Vec<PathBuf>,
     #[cfg(not(target_arch = "wasm32"))]
     missing_projects_checked_at: Option<Instant>,
-    /// Whether each loaded dataset's linked geophysics files can be read
-    /// this session, and the holes read from them lately. The links
-    /// themselves are the datasets'.
-    pub(crate) well_logs: crate::model::geophysics::GeophysicsSession,
-    /// Geophysics files picked this session, by their identity, so a saved
-    /// link finds its file again without another pick. A page cannot open a
-    /// file by path.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) geophysics_files: Vec<(crate::model::geophysics::FileIdentity, web_sys::File)>,
     /// Latest non-zero window size awaiting surface reconfiguration. Resize
     /// events arrive in bursts while dragging, so intermediate sizes are
     /// deliberately replaced instead of configuring a swapchain for each one.
@@ -478,6 +481,26 @@ pub(crate) struct App<'a> {
     surface_retry_pending: bool,
     last_scroll_instant: Option<Instant>,
     last_snap_poll_instant: Option<Instant>,
+    /// What the section's surface lines were last cut from, `None` while none
+    /// are drawn.
+    section_surface_lines_key: Option<u64>,
+    /// The colours those lines were last drawn in, one per shown surface.
+    section_surface_colors: Vec<[f32; 4]>,
+    /// The surfaces a confirmed Drape Following Triangles waits on for
+    /// their trees; empty while none waits.
+    drape_waiting_on: Vec<TriangulationId>,
+    /// Whether that drape waits on a tree another builder claimed, which no
+    /// job of its own reports.
+    drape_waits_elsewhere: bool,
+    /// The status row kept up while the drape waits on a tree a query is
+    /// building in the background.
+    drape_wait_shown: Option<BackgroundTaskTicket>,
+    /// The status row kept up while the section lines wait on a tree a query
+    /// is building in the background.
+    section_lines_wait_shown: Option<BackgroundTaskTicket>,
+    /// What the section's prismoid cells were last cut from, `None` while
+    /// none are drawn.
+    section_cells_key: Option<u64>,
     editor: EditorState,
     workspace: ProjectStore,
     /// Explorer/menu snapshot reused while its allocation-free source
@@ -496,6 +519,8 @@ pub(crate) struct App<'a> {
     project_lock_refreshed_at: Option<Instant>,
     active_triangulation: Option<TriangulationId>,
     next_triangulation_id: u64,
+    /// Thickness work's results, held for the session only.
+    session: commands::session_results::SessionResults,
     /// An unloaded item read in for the explorer's hover card alone.
     pub(crate) explorer_preview_item: Option<explorer_preview::PreviewCopy>,
     /// An unloaded design layer read in for the explorer's hover card alone.
@@ -511,6 +536,19 @@ pub(crate) struct App<'a> {
     next_point_cloud_id: u64,
     raster_textures: Vec<OpenRasterTexture>,
     next_raster_texture_id: u64,
+    prismoid_grids: Vec<crate::model::prismoid_grid::OpenPrismoidGrid>,
+    /// What the view draws of each grid; kept off Geology.
+    prismoid_drawn: Vec<commands::prismoid_grid::DrawnPrismoidGrid>,
+    /// The project's surfaces and the drawn grids, or empty when none is
+    /// drawn: read through `with_prismoid_scene`.
+    prismoid_scene: Vec<crate::model::triangulation::OpenTriangulation>,
+    /// The same for rasters: the project's and the thickness maps.
+    prismoid_rasters: Vec<OpenRasterTexture>,
+    prismoid_scene_key: Option<u64>,
+    /// Grids that will not be drawn as they are, each with why: one warning
+    /// each, until the refusal no longer holds for the grid.
+    prismoid_refused: std::collections::HashMap<crate::model::prismoid_grid::PrismoidGridId, commands::prismoid_grid::DrawRefusal>,
+    next_prismoid_grid_id: u64,
     empty_document: Document,
     scene_document: Document,
     /// Layers of `scene_document` with at least one object on them, rebuilt
@@ -528,6 +566,9 @@ pub(crate) struct App<'a> {
     /// `EditorState::locked_layers` onto `EditorState::frozen_handles`, so
     /// invalidation only walks the document when one of the two changed.
     layer_lock_key: Option<(u64, u64)>,
+    /// Remove Between Crossings: where the strings shown cross the string
+    /// hovered, behind the key of what they were found from.
+    removal_crossings: Option<(u64, commands::drawing::insert_point::CrossingCuts)>,
     /// The solid build failures already raised in a dialog; see
     /// [`App::warn_solid_failed`].
     solid_failures_warned: std::collections::HashSet<(crate::model::SolidId, String)>,
@@ -552,6 +593,11 @@ pub(crate) struct App<'a> {
     held_step_key: Option<winit::keyboard::KeyCode>,
     drag: Option<DragState>,
     pub(crate) gizmo_drag: Option<GizmoDragState>,
+    /// Geology's Move: a vertex pressed on, dragged once the mouse moves.
+    pub(crate) vertex_drag: Option<VertexDrag>,
+    /// Set only while a drag or nudge of a held vertex records itself: the
+    /// revision it may extend, then the one it left.
+    vertex_edit_revision: Option<Option<u64>>,
     /// Screen position where the right mouse button was pressed (physical px).
     /// Used to distinguish a quick context-menu click from a camera orbit drag.
     right_press_px: Option<(f32, f32)>,
@@ -748,8 +794,7 @@ pub(crate) struct App<'a> {
     web_import_files: Option<(crate::ui::state::DataMenu, Vec<crate::model::input::InputFile>)>,
     /// Files picked for the current drillhole CSV bundle, in the order of
     /// `EditorState::import_drill_csv`. Only their heads were read, for the
-    /// mapping, so the import reads its tables from these and links its
-    /// geophysics files.
+    /// mapping, so the import reads its files whole from these.
     #[cfg(target_arch = "wasm32")]
     web_import_picked_files: Option<Vec<web_sys::File>>,
     window_focused: bool,
@@ -826,9 +871,6 @@ impl<'a> Default for App<'a> {
             missing_project_paths: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             missing_projects_checked_at: None,
-            well_logs: Default::default(),
-            #[cfg(target_arch = "wasm32")]
-            geophysics_files: Vec::new(),
             pending_resize: None,
             last_resize_event: None,
             last_render_time: None,
@@ -840,6 +882,13 @@ impl<'a> Default for App<'a> {
             surface_retry_pending: false,
             last_scroll_instant: None,
             last_snap_poll_instant: None,
+            section_surface_lines_key: None,
+            section_surface_colors: Vec::new(),
+            drape_waiting_on: Vec::new(),
+            drape_waits_elsewhere: false,
+            drape_wait_shown: None,
+            section_lines_wait_shown: None,
+            section_cells_key: None,
             editor: EditorState::new(),
             workspace: ProjectStore::default(),
             ui_project_view_cache: RefCell::new(None),
@@ -853,6 +902,7 @@ impl<'a> Default for App<'a> {
             project_lock_refreshed_at: None,
             active_triangulation: None,
             next_triangulation_id: 0,
+            session: commands::session_results::SessionResults::default(),
             explorer_preview_item: None,
             explorer_preview_layer: None,
             explorer_preview_generation: 0,
@@ -864,6 +914,13 @@ impl<'a> Default for App<'a> {
             next_point_cloud_id: 0,
             raster_textures: Vec::new(),
             next_raster_texture_id: 0,
+            prismoid_grids: Vec::new(),
+            prismoid_drawn: Vec::new(),
+            prismoid_scene: Vec::new(),
+            prismoid_rasters: Vec::new(),
+            prismoid_scene_key: None,
+            prismoid_refused: std::collections::HashMap::new(),
+            next_prismoid_grid_id: 0,
             empty_document: Document::new(),
             scene_document: Document::new(),
             populated_layers: std::collections::HashSet::new(),
@@ -871,6 +928,7 @@ impl<'a> Default for App<'a> {
             snap_index_dirty: false,
             scene_document_key: None,
             layer_lock_key: None,
+            removal_crossings: None,
             solid_failures_warned: Default::default(),
             page_lock_key: None,
             history: crate::model::History::new(),
@@ -881,6 +939,8 @@ impl<'a> Default for App<'a> {
             held_step_key: None,
             drag: None,
             gizmo_drag: None,
+            vertex_drag: None,
+            vertex_edit_revision: None,
             right_press_px: None,
             right_orbit_active: false,
             solid_preview: None,
@@ -1179,7 +1239,7 @@ impl<'a> App<'a> {
     pub(crate) fn pick_under_cursor(&self) -> Option<(SceneEntityId, DVec3)> {
         self.graphics.as_ref()?.pick_at_cursor(
             PICK_THRESHOLD_PX,
-            &self.triangulations,
+            crate::app::commands::prismoid_grid::with_prismoid_scene(&self.triangulations, &self.prismoid_scene),
             &self.editor.hidden_handles,
             &self.editor.frozen_handles,
             self.editor.xray_enabled,
@@ -1287,6 +1347,7 @@ impl<'a> App<'a> {
             ItemRef::DrillHole(id) => self.drill_holes.iter().find(|entry| entry.id == id).map(ItemStyle::of_drill_hole),
             ItemRef::PointCloud(id) => self.point_clouds.iter().find(|entry| entry.id == id).map(ItemStyle::of_point_cloud),
             ItemRef::Raster(id) => self.raster_textures.iter().find(|entry| entry.id == id).map(ItemStyle::of_raster),
+            ItemRef::PrismoidGrid(id) => self.prismoid_grids.iter().find(|entry| entry.id == id).map(ItemStyle::of_prismoid_grid),
         }
     }
 
@@ -1518,6 +1579,7 @@ impl<'a> App<'a> {
             drill_holes: &mut self.drill_holes,
             point_clouds: &mut self.point_clouds,
             rasters: &mut self.raster_textures,
+            prismoid_grids: &mut self.prismoid_grids,
             effects: StepEffects::default(),
         };
         let result = body(&mut self.history, &mut target);
@@ -1613,6 +1675,11 @@ impl<'a> App<'a> {
     /// such as an interactive drag committed on mouse release.
     pub(crate) fn record_applied_edit(&mut self, command: Command) {
         let epoch = self.active_project_content_epoch();
+        // Geology's drag and nudge of one held vertex undo as one step.
+        if let Some(onto) = self.vertex_edit_revision {
+            self.vertex_edit_revision = Some(Some(self.history.push_applied_merging(epoch, command, onto)));
+            return;
+        }
         self.history.push_applied(epoch, command);
     }
 
@@ -1642,6 +1709,7 @@ impl<'a> App<'a> {
             SceneEntityId::DrillHole(id) => self.drill_holes.iter().any(|item| item.id == *id),
             SceneEntityId::PointCloud(id) => self.point_clouds.iter().any(|item| item.id == *id),
             SceneEntityId::Raster(id) => self.raster_textures.iter().any(|item| item.id == *id),
+            SceneEntityId::PrismoidGrid(id) => self.prismoid_grids.iter().any(|item| item.id == *id),
         };
         let missing: Vec<SceneEntityId> = self
             .editor
@@ -1672,6 +1740,15 @@ impl<'a> App<'a> {
         }
         let drill_holes = &self.drill_holes;
         self.editor.retain_drill_hole_datasets(|dataset| drill_holes.iter().any(|item| item.id == dataset));
+        let (projects, triangulations) = (&self.workspace.projects, &self.triangulations);
+        self.session.retain_live(
+            |runtime_id, layer| {
+                projects
+                    .iter()
+                    .any(|project| project.runtime_id == runtime_id && project.project.document.layer(layer).is_some())
+            },
+            |surface| triangulations.iter().any(|item| item.id == surface),
+        );
         if self
             .editor
             .initiation_dialog
@@ -1692,6 +1769,7 @@ impl<'a> App<'a> {
                 ItemRef::DrillHole(id) => self.release_drillhole_runtime(id),
                 ItemRef::PointCloud(id) => self.release_pointcloud_runtime(id),
                 ItemRef::Raster(id) => self.release_raster_runtime(id),
+                ItemRef::PrismoidGrid(_) => {}
             }
         }
         self.evict_unloaded_items();
@@ -1713,6 +1791,7 @@ impl<'a> App<'a> {
         for id in effects.block_model_decodes {
             self.spawn_block_model_values_decode(id);
         }
+        self.refresh_seam_surface_dialog(false);
         self.redraw_requested = true;
     }
 
@@ -1731,6 +1810,7 @@ impl<'a> App<'a> {
             || self.drill_holes.iter().any(|item| item.state.is_dirty())
             || self.point_clouds.iter().any(|item| item.state.is_dirty())
             || self.raster_textures.iter().any(|item| item.state.is_dirty())
+            || self.prismoid_grids.iter().any(|item| item.state.is_dirty())
             || membership_changed(
                 &self.triangulations.iter().filter(|item| item.state.is_working()).map(|item| item.id.0).collect::<Vec<_>>(),
                 &self.project_asset_baseline.triangulations,
@@ -1750,6 +1830,10 @@ impl<'a> App<'a> {
             || membership_changed(
                 &self.raster_textures.iter().filter(|item| item.state.is_working()).map(|item| item.id.0).collect::<Vec<_>>(),
                 &self.project_asset_baseline.rasters,
+            )
+            || membership_changed(
+                &self.prismoid_grids.iter().filter(|item| item.state.is_working()).map(|item| item.id.0).collect::<Vec<_>>(),
+                &self.project_asset_baseline.prismoid_grids,
             )
     }
 
@@ -1786,6 +1870,12 @@ impl<'a> App<'a> {
                 .filter(|item| item.state.is_working())
                 .map(|item| (item.id.0, item.state.epoch()))
                 .collect(),
+            prismoid_grids: self
+                .prismoid_grids
+                .iter()
+                .filter(|item| item.state.is_working())
+                .map(|item| (item.id.0, item.state.epoch()))
+                .collect(),
         }
     }
 
@@ -1815,6 +1905,11 @@ impl<'a> App<'a> {
                 item.state.mark_snapshot_saved(*epoch);
             }
         }
+        for (id, epoch) in &token.prismoid_grids {
+            if let Some(item) = self.prismoid_grids.iter_mut().find(|item| item.id.0 == *id) {
+                item.state.mark_snapshot_saved(*epoch);
+            }
+        }
         self.project_asset_baseline = token.clone();
     }
 
@@ -1832,6 +1927,9 @@ impl<'a> App<'a> {
             item.state.mark_saved();
         }
         for item in &mut self.raster_textures {
+            item.state.mark_saved();
+        }
+        for item in &mut self.prismoid_grids {
             item.state.mark_saved();
         }
         if let Some(project) = self.workspace.active_project_mut() {
@@ -1896,15 +1994,23 @@ impl<'a> App<'a> {
         self.triangulations.clear();
         self.next_triangulation_id = 0;
         self.active_triangulation = None;
+        // Keyed by ids that restart here, so they cannot outlive the project.
+        self.session.clear();
         self.block_models.clear();
         self.next_block_model_id = 0;
         self.drill_holes.clear();
-        self.well_logs.clear();
         self.next_drill_hole_id = 0;
         self.point_clouds.clear();
         self.next_point_cloud_id = 0;
         self.raster_textures.clear();
         self.next_raster_texture_id = 0;
+        self.prismoid_grids.clear();
+        self.prismoid_drawn.clear();
+        self.prismoid_scene.clear();
+        self.prismoid_rasters.clear();
+        self.prismoid_scene_key = None;
+        self.prismoid_refused.clear();
+        self.next_prismoid_grid_id = 0;
         self.project_asset_baseline = SaveToken::default();
         self.clear_editor_transient_state();
         // Scenarios, runs and results belong to the outgoing project; the next
@@ -1915,12 +2021,19 @@ impl<'a> App<'a> {
             self.editor.isolated_entity = animation.restore.isolated_entity;
         }
         self.scene_document_key = None;
+        self.section_surface_lines_key = None;
+        self.section_surface_colors.clear();
+        self.section_cells_key = None;
         // Item and object ids restart with the replacement project, so the
         // renderer's id-keyed caches would otherwise keep drawing this
         // project's geometry under the next one's items until something
         // that clears them (a view fit) happened to run.
         if let Some(graphics) = self.graphics.as_mut() {
             graphics.clear_item_caches();
+            // Leaving the section above cut nothing, so the lines and cells
+            // go with their keys, or they stay drawn over the next project.
+            graphics.set_section_surface_lines(Vec::new());
+            graphics.set_section_cells(Vec::new());
         }
         self.redraw_requested = true;
     }
@@ -2079,6 +2192,7 @@ impl<'a> App<'a> {
             .chain(self.block_models.iter().filter(|item| item.state.hidden).map(|item| item.entity_id()))
             .chain(self.drill_holes.iter().filter(|item| item.state.hidden).map(|item| item.entity_id()))
             .chain(self.point_clouds.iter().filter(|item| item.state.hidden).map(|item| item.entity_id()))
+            .chain(self.prismoid_grids.iter().filter(|item| item.state.hidden).map(|item| item.entity_id()))
             .chain(self.raster_textures.iter().filter(|item| item.state.hidden).map(|item| SceneEntityId::Raster(item.id)));
         self.editor.hidden_handles.extend(hidden);
         // One entity shown alone, hidden or not (a pick on it).
@@ -2092,6 +2206,7 @@ impl<'a> App<'a> {
                 .chain(self.block_models.iter().map(|item| item.entity_id()))
                 .chain(self.drill_holes.iter().map(|item| item.entity_id()))
                 .chain(self.point_clouds.iter().map(|item| item.entity_id()))
+                .chain(self.prismoid_grids.iter().map(|item| item.entity_id()))
                 .chain(self.raster_textures.iter().map(|item| SceneEntityId::Raster(item.id)))
                 .filter(|entity| *entity != keep)
                 .collect::<Vec<_>>();
@@ -2246,9 +2361,15 @@ impl<'a> App<'a> {
     /// the worker, which reports through it; the bar samples it each frame and
     /// stops showing the task when its ticket settles or is cancelled.
     pub(crate) fn begin_reported_task(&mut self, label: impl Into<String>) -> (BackgroundTaskTicket, crate::model::progress::Progress) {
+        self.begin_reported_task_as(label, false)
+    }
+
+    /// As [`App::begin_reported_task`], with `cancellable` saying whether the
+    /// status bar's list offers to stop it.
+    pub(crate) fn begin_reported_task_as(&mut self, label: impl Into<String>, cancellable: bool) -> (BackgroundTaskTicket, crate::model::progress::Progress) {
         let ticket = self.begin_topology_load();
         let progress = crate::model::progress::Progress::new();
-        self.background_tasks.report(ticket, label.into(), progress.clone());
+        self.background_tasks.report(ticket, label.into(), progress.clone(), cancellable);
         (ticket, progress)
     }
 
@@ -2317,7 +2438,7 @@ impl<'a> App<'a> {
         if let Some(graphics) = self.graphics.as_mut() {
             graphics.fit_to_extents(
                 &self.scene_document,
-                &self.triangulations,
+                crate::app::commands::prismoid_grid::with_prismoid_scene(&self.triangulations, &self.prismoid_scene),
                 &self.block_models,
                 &self.drill_holes,
                 &self.point_clouds,
@@ -2344,6 +2465,7 @@ impl<'a> App<'a> {
             || self.drill_holes.iter().any(|item| item.state.loaded)
             || self.point_clouds.iter().any(|item| item.state.loaded)
             || self.raster_textures.iter().any(|item| item.state.loaded)
+            || !self.prismoid_scene.is_empty()
     }
 
     /// Apply what a precision touchpad gesture moved since the last loop
@@ -2368,6 +2490,9 @@ impl<'a> App<'a> {
         #[cfg(target_arch = "wasm32")]
         crate::app::web_storage::set_dirty(false);
         self.graphics = None;
+        // A new renderer starts with no surface lines: cut them again for it.
+        self.section_surface_lines_key = None;
+        self.section_cells_key = None;
         #[cfg(target_os = "windows")]
         {
             self.trackpad = None;
@@ -2383,6 +2508,7 @@ impl<'a> App<'a> {
         let mut hasher = DefaultHasher::new();
         self.workspace.active_index.hash(&mut hasher);
         self.startup_dialog_dismissed.hash(&mut hasher);
+        self.session.tables_fingerprint().hash(&mut hasher);
         #[cfg(not(target_arch = "wasm32"))]
         self.tracked_project_paths.hash(&mut hasher);
         #[cfg(not(target_arch = "wasm32"))]
@@ -2398,6 +2524,7 @@ impl<'a> App<'a> {
             #[cfg(target_arch = "wasm32")]
             matches!(project.persistence, crate::model::project::ProjectPersistence::BrowserRecord(_)).hash(&mut hasher);
             project.project.metadata.name.hash(&mut hasher);
+            project.project.metadata.modelling.hash_into(&mut hasher);
             project.lossy_save_warnings.hash(&mut hasher);
             project.read_only.hash(&mut hasher);
             project.has_unsaved_changes().hash(&mut hasher);
@@ -2421,6 +2548,7 @@ impl<'a> App<'a> {
             (triangulation.state.loaded && !self.editor.hidden_handles.contains(&triangulation.entity_id())).hash(&mut hasher);
             triangulation.raster_texture.hash(&mut hasher);
             triangulation.color.map(f32::to_bits).hash(&mut hasher);
+            triangulation.quality.hash(&mut hasher);
             triangulation.state.hash_row(&mut hasher);
         }
 
@@ -2455,6 +2583,13 @@ impl<'a> App<'a> {
             raster.driver_name.hash(&mut hasher);
             raster.projection.hash(&mut hasher);
             raster.state.hash_row(&mut hasher);
+        }
+
+        for grid in &self.prismoid_grids {
+            grid.id.hash(&mut hasher);
+            grid.name.hash(&mut hasher);
+            Arc::as_ptr(&grid.grid).hash(&mut hasher);
+            grid.state.hash_row(&mut hasher);
         }
         hasher.finish()
     }
@@ -2567,6 +2702,7 @@ impl<'a> App<'a> {
                 color: tri.color,
                 folder: tri.state.folder,
                 section: tri.state.section,
+                quality: tri.quality.clone(),
                 reference: tri.state.reference,
             })
             .collect::<Vec<_>>();
@@ -2651,6 +2787,8 @@ impl<'a> App<'a> {
                 reference: raster.state.reference,
             })
             .collect::<Vec<_>>();
+        let sources = self.prismoid_sources();
+        let mut prismoid_grids = self.prismoid_grids.iter().map(|grid| prismoid_grid_entry(grid, &sources)).collect::<Vec<_>>();
 
         // Explorer display order is natural (alphanumeric) by item name.
         // Sorting the view only leaves retained project order untouched.
@@ -2671,9 +2809,11 @@ impl<'a> App<'a> {
         drill_holes.sort_by(|a, b| crate::natural_sort::natural_cmp(&a.name, &b.name));
         point_clouds.sort_by(|a, b| crate::natural_sort::natural_cmp(&a.name, &b.name));
         raster_textures.sort_by(|a, b| crate::natural_sort::natural_cmp(&a.name, &b.name));
+        prismoid_grids.sort_by(|a, b| crate::natural_sort::natural_cmp(&a.name, &b.name));
 
         #[cfg(not(target_arch = "wasm32"))]
         let active_path = self.workspace.active_project().and_then(|p| p.path.clone());
+        let modelling = self.workspace.active_project().map(|p| p.project.metadata.modelling).unwrap_or_default();
         let same_membership = |current: &[u64], saved: &[(u64, u64)]| current.len() == saved.len() && current.iter().all(|id| saved.iter().any(|(saved_id, _)| saved_id == id));
         // A section's item membership can stay byte-identical while its
         // folder list changes - a folder created and left empty, say - so
@@ -2719,6 +2859,10 @@ impl<'a> App<'a> {
             &self.raster_textures.iter().filter(|item| item.state.is_working()).map(|item| item.id.0).collect::<Vec<_>>(),
             &self.project_asset_baseline.rasters,
         ) || section_folders_dirty(SectionKind::Rasters);
+        let prismoid_grids_membership_dirty = !same_membership(
+            &self.prismoid_grids.iter().filter(|item| item.state.is_working()).map(|item| item.id.0).collect::<Vec<_>>(),
+            &self.project_asset_baseline.prismoid_grids,
+        ) || section_folders_dirty(SectionKind::PrismoidGrids);
         let active_triangulation_for_menu = self
             .active_triangulation
             .and_then(|id| self.triangulations.iter().find(|tri| tri.id == id).map(|tri| (tri.id, tri.color)));
@@ -2730,16 +2874,22 @@ impl<'a> App<'a> {
             drill_holes,
             point_clouds,
             raster_textures,
+            prismoid_grids,
             triangulations_membership_dirty,
             block_models_membership_dirty,
             drill_holes_membership_dirty,
             point_clouds_membership_dirty,
             rasters_membership_dirty,
+            prismoid_grids_membership_dirty,
             has_active_project: self.workspace.has_active_project(),
             needs_startup_dialog: !self.startup_dialog_dismissed,
             #[cfg(not(target_arch = "wasm32"))]
             active_path,
+            modelling,
             active_triangulation_for_menu,
+            thickness_table_layers: self.session.thickness_tables.keys().copied().collect(),
+            seam_table_surfaces: self.session.seam_tables.keys().copied().collect(),
+            misfit_table_layers: self.session.misfit_tables.keys().copied().collect(),
             schedule: self.workspace.active_document().map(|document| document.schedule().clone()).unwrap_or_default(),
             haulage: self.workspace.active_document().map(|document| document.haulage().clone()).unwrap_or_default(),
             haul_points: self.workspace.active_document().map(|document| self.haul_destination_points(document)).unwrap_or_default(),
@@ -2794,6 +2944,39 @@ impl<'a> App<'a> {
                 userspace_warn!("{}", crate::i18n::tr!("app-failed-save-browser-session-error", error = error.to_string()));
             }
         });
+    }
+}
+
+/// One prismoid grid's explorer row, its record checked against `sources`.
+fn prismoid_grid_entry(grid: &crate::model::prismoid_grid::OpenPrismoidGrid, sources: &crate::model::prismoid_grid::ProjectSources<'_>) -> crate::ui::state::UiPrismoidGridEntry {
+    use crate::app::commands::prismoid_grid::{built_rows, record_lines};
+
+    let staleness = grid
+        .built_from
+        .as_ref()
+        .map(|record| crate::model::prismoid_grid::staleness(record, &grid.grid.lattice, sources))
+        .unwrap_or_default();
+    let record_rows = grid.built_from.as_ref().map(|record| built_rows(record, &staleness, sources)).unwrap_or_default();
+    crate::ui::state::UiPrismoidGridEntry {
+        id: grid.id,
+        name: grid.name.clone(),
+        source_name: grid.state.source_name.clone(),
+        is_loaded: grid.state.loaded,
+        is_hidden: grid.state.hidden,
+        dirty: grid.state.is_dirty(),
+        summary: grid.summary.clone(),
+        values: grid.grid.cell_values.iter().map(|values| (values.name.clone(), values.role)).collect(),
+        regular: grid.grid.lattice.is_regular(),
+        color: grid.color,
+        color_by: grid.color_by.clone(),
+        stratum: grid.stratum.clone(),
+        folder: grid.state.folder,
+        section: grid.state.section,
+        reference: grid.state.reference,
+        record_lines: record_lines(grid.built_from.as_ref(), &staleness, sources),
+        record_rows,
+        staleness,
+        shaded: grid.shaded,
     }
 }
 
@@ -2922,7 +3105,6 @@ impl<'a> ApplicationHandler<AppEvent> for App<'a> {
         }
 
         self.poll_file_dialogs();
-        self.sync_geophysics();
         #[cfg(target_os = "windows")]
         let trackpad_active = self.poll_trackpad();
         #[cfg(not(target_os = "windows"))]
@@ -3209,28 +3391,17 @@ impl<'a> ApplicationHandler<AppEvent> for App<'a> {
                     self.redraw_requested = true;
                 }
             }
-            AppEvent::GeophysicsFileIdentified { dataset, files } => {
-                self.handle_geophysics_file_identified(dataset, files);
-            }
-            AppEvent::GeophysicsBundleIdentified { dataset, generation, result } => {
-                self.handle_geophysics_bundle_identified(dataset, generation, result);
-            }
-            AppEvent::GeophysicsHoleRunsRead {
-                dataset,
-                generation,
-                dhid,
-                runs,
-                reservation,
-            } => {
-                self.handle_geophysics_hole_runs_read(dataset, generation, dhid, runs, reservation);
-            }
+            AppEvent::GeophysicsFilesRead { dataset, files, report } => match report {
+                Some(report) => report.scope(|| self.handle_geophysics_files_read(dataset, files)),
+                None => self.handle_geophysics_files_read(dataset, files),
+            },
             AppEvent::DrillHoleTablesRead {
                 key,
                 source,
-                geophysics,
                 ticket,
                 workspace,
                 result,
+                left_out,
             } => {
                 let active_runtime_id = self.workspace.active_project().map(|project| project.runtime_id);
                 if workspace != self.workspace_generation || jobs::drill_hole_load_is_stale(&key, active_runtime_id) {
@@ -3246,7 +3417,7 @@ impl<'a> ApplicationHandler<AppEvent> for App<'a> {
                     return;
                 }
                 self.finish_background_task(ticket, false);
-                self.continue_web_drill_hole_import(key, source, geophysics, result);
+                self.continue_web_drill_hole_import(key, source, result, left_out);
             }
         }
     }
@@ -3295,44 +3466,26 @@ pub(crate) enum AppEvent {
     BrowserClipboardPasted(String),
     /// The CJK faces finished downloading (`crate::fonts`).
     CjkFontsLoaded,
-    /// Picked geophysics files' identities, computed on the page thread.
-    GeophysicsFileIdentified {
+    /// Picked geophysics files, read whole on the page thread, each with its
+    /// name, ready to read in on the job queue.
+    GeophysicsFilesRead {
         dataset: crate::model::drill_hole::DrillHoleId,
-        files: Vec<(web_sys::File, std::result::Result<crate::model::geophysics::FileIdentity, String>)>,
-    },
-    /// A freshly loaded CSV bundle's geophysics files' identities.
-    GeophysicsBundleIdentified {
-        dataset: crate::model::drill_hole::DrillHoleId,
-        generation: u64,
-        result: std::result::Result<
-            Vec<(
-                crate::model::formats::csv_drill_hole::CsvDrillFileMapping,
-                web_sys::File,
-                crate::model::geophysics::FileIdentity,
-            )>,
-            String,
-        >,
-    },
-    /// One hole's geophysics run bytes, read from the linked files on the
-    /// page thread and ready to parse on the job queue.
-    GeophysicsHoleRunsRead {
-        dataset: crate::model::drill_hole::DrillHoleId,
-        generation: u64,
-        dhid: String,
-        runs: std::result::Result<Vec<Vec<u8>>, String>,
-        /// Browser memory claimed for the bytes and their parse.
-        reservation: crate::app::memory::MemoryReservation,
+        files: Vec<(String, std::result::Result<crate::model::input::InputFile, String>)>,
+        /// The pick's console report, which the handler's lines join.
+        report: Option<crate::logging::ConsoleReportHandle>,
     },
     /// A browser drillhole CSV bundle's table files, read whole on the page
     /// thread with their mappings; ready to parse on the job queue.
     DrillHoleTablesRead {
         key: crate::app::jobs::JobKey,
         source: crate::model::drill_hole::DrillHoleSource,
-        geophysics: Vec<(crate::model::formats::csv_drill_hole::CsvDrillFileMapping, web_sys::File)>,
         ticket: BackgroundTaskTicket,
         /// Which workspace the read started in; runtime ids are recycled.
         workspace: u64,
         result: std::result::Result<Vec<(crate::model::formats::csv_drill_hole::CsvDrillFileMapping, crate::model::input::InputFile)>, String>,
+        /// Geophysics files the page could not read, by name, with why:
+        /// left out, as the desktop does.
+        left_out: Vec<(String, String)>,
     },
 }
 

@@ -92,7 +92,7 @@ pub(super) fn definitions() -> Vec<Value> {
         tool(
             "link_geophysics",
             "Link downhole geophysics",
-            "Link downhole geophysics files (LAS or CSV logs) to a drillhole collection, as Link Geophysics does, so each hole's logs can be read.",
+            "Link downhole geophysics CSV files to a drillhole collection, as Link Geophysics does: the readings are read in and saved with the project, so each hole's logs can be drawn.",
             json!({ "drillholes": { "type": "integer", "minimum": 0 }, "paths": { "type": "array", "minItems": 1, "items": { "type": "string" } } }),
             &["drillholes", "paths"],
             false,
@@ -221,7 +221,15 @@ impl App<'_> {
         if let Some(missing) = points.iter().chain(&controls).chain(&extent).find(|id| document.get_object(**id).is_none()) {
             return Err(format!("There is no design object with id {} in a loaded layer.", missing.0));
         }
-        self.mcp_do(UiCommand::BuildReferenceSurface { points, controls, extent })?;
+        let name = self.reference_surface_name(&points);
+        let spacing = self.editor.reference_surface_spacing;
+        self.mcp_do(UiCommand::BuildReferenceSurface {
+            points,
+            controls,
+            extent,
+            spacing,
+            name,
+        })?;
         Ok(json!({ "started": true }))
     }
 

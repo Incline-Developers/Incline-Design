@@ -5,7 +5,7 @@
 //!
 //! - **Left** - the project actions that are true in every workspace (save,
 //!   import, export, undo, redo), followed by the menus belonging to the
-//!   workspace itself.
+//!   workspace itself, and in Geology a divider and its polyline tools.
 //! - **Centre** - the working elevation shared by every workspace, plus what
 //!   the workspace's tools will act on next: in Production the active layer,
 //!   line colour and fill; in Drill & Blast the drill hole dataset being
@@ -121,6 +121,12 @@ pub(crate) fn draw_viewport_bar(
                             }
                         } else {
                             main_menu::draw_workspace_menus(ui, editor, project, commands, (side - MENU_ROW_INSET).max(1.0));
+                            if super::toolbars::polyline_tools_shown(editor) {
+                                // After the menus, which macOS keeps in its own bar.
+                                divider(ui, side);
+                                let editing_enabled = project.has_active_project && !editor.fly_mode_enabled;
+                                super::toolbars::draw_polyline_tools(ui, editor, editing_enabled, commands);
+                            }
                         }
                     });
                     let right = super::cluster(ui, strip, egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -288,13 +294,13 @@ fn draw_centre_settings(ui: &mut egui::Ui, editor: &mut EditorState, project: &U
         return;
     }
     match editor.active_workspace {
-        Workspace::Production => draw_drawing_settings(ui, editor, project),
+        workspace if workspace.has_drawing_tools() => draw_drawing_settings(ui, editor, project),
         Workspace::DrillAndBlast => {
             draw_blast_settings(ui, editor, project);
             centre_part(ui);
             draw_z_setting(ui, editor);
         }
-        Workspace::Geology | Workspace::Planning | Workspace::Survey => {
+        _ => {
             ui.spacing_mut().item_spacing.x = CENTRE_LABEL_GAP;
             draw_z_setting(ui, editor);
         }
@@ -504,9 +510,9 @@ fn draw_geology_view_tools(ui: &mut egui::Ui, editor: &mut EditorState, side: f3
         ToolbarButton::new(
             egui::Image::new(unthemed_icon!("borehole_inspector.svg")),
             if shown {
-                tr!("viewport-bar-hide-borehole-inspector")
+                format!("{} (B)", tr!("viewport-bar-hide-borehole-inspector"))
             } else {
-                tr!("viewport-bar-show-borehole-inspector")
+                format!("{} (B)", tr!("viewport-bar-show-borehole-inspector"))
             },
         )
         .id_salt("borehole_inspector")
@@ -803,6 +809,17 @@ fn draw_scene_modes(ui: &mut egui::Ui, editor: &mut EditorState, commands: &mut 
     );
     if xray.clicked() {
         editor.xray_enabled = !editor.xray_enabled;
+    }
+
+    // Hide Selection is saved with the project, in any layer, so the way back
+    // stays on the bar in every workspace.
+    let unhide = ui.add(
+        ToolbarButton::new(egui::Image::new(unthemed_icon!("reveal_all.svg")), tr!("viewport-bar-unhide-all"))
+            .id_salt("unhide_all")
+            .button_side(side),
+    );
+    if unhide.clicked() {
+        commands.push(UiCommand::UnhideAll);
     }
 }
 

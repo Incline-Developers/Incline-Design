@@ -105,6 +105,11 @@ impl<'a> App<'a> {
             (MemberKind::Raster, self.raster_textures.iter().any(|item| mine(&item.state)), tr!("common-rasters")),
             (MemberKind::PointCloud, self.point_clouds.iter().any(|item| mine(&item.state)), tr!("common-point-clouds")),
             (MemberKind::BlockModel, self.block_models.iter().any(|item| mine(&item.state)), tr!("common-block-models")),
+            (
+                MemberKind::PrismoidGrid,
+                self.prismoid_grids.iter().any(|item| mine(&item.state)),
+                tr!("common-prismoid-grids"),
+            ),
             (MemberKind::DrillHole, self.drill_holes.iter().any(|item| mine(&item.state)), tr!("ws-menubar-drillholes")),
         ]
         .into_iter()
@@ -302,6 +307,7 @@ impl<'a> App<'a> {
         let drill_holes_before = self.drill_holes.iter().map(|item| item.id).collect::<std::collections::HashSet<_>>();
         let point_clouds_before = self.point_clouds.iter().map(|item| item.id).collect::<std::collections::HashSet<_>>();
         let rasters_before = self.raster_textures.iter().map(|item| item.id).collect::<std::collections::HashSet<_>>();
+        let prismoid_grids_before = self.prismoid_grids.iter().map(|item| item.id).collect::<std::collections::HashSet<_>>();
 
         // No folders: a reference's folders are its own, and the explorer
         // shows its contents under the reference instead.
@@ -313,6 +319,7 @@ impl<'a> App<'a> {
             drill_holes,
             point_clouds,
             rasters,
+            prismoid_grids,
             ..
         } = bundle;
         for design in designs {
@@ -328,6 +335,7 @@ impl<'a> App<'a> {
             block_models,
             drill_holes,
             point_clouds,
+            prismoid_grids,
         );
 
         let new_layers = self.layer_ids().into_iter().filter(|layer| !layers_before.contains(layer)).collect::<Vec<_>>();
@@ -354,6 +362,7 @@ impl<'a> App<'a> {
         handles.extend(tag!(self.block_models, block_models_before));
         handles.extend(tag!(self.drill_holes, drill_holes_before));
         handles.extend(tag!(self.point_clouds, point_clouds_before));
+        handles.extend(tag!(self.prismoid_grids, prismoid_grids_before));
         for handle in handles {
             self.editor.set_entity_locked(handle, true);
         }
@@ -390,6 +399,7 @@ impl<'a> App<'a> {
             + self.drill_holes.iter().filter(|item| mine(&item.state)).count()
             + self.point_clouds.iter().filter(|item| mine(&item.state)).count()
             + self.raster_textures.iter().filter(|item| mine(&item.state)).count()
+            + self.prismoid_grids.iter().filter(|item| mine(&item.state)).count()
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -460,6 +470,7 @@ impl<'a> App<'a> {
         drop_from!(self.block_models);
         drop_from!(self.drill_holes);
         drop_from!(self.point_clouds);
+        drop_from!(self.prismoid_grids);
         let rasters = self
             .raster_textures
             .iter()
@@ -555,6 +566,7 @@ impl<'a> App<'a> {
             elevation: source.elevation,
             folder: place.and_then(|(_, folder)| folder),
             section: place.map_or(source.section, |(section, _)| section),
+            quality: source.quality.clone(),
             reference: None,
         };
         let objects = objects
@@ -575,7 +587,8 @@ impl<'a> App<'a> {
     /// its own, and the unloading of the reference's own.
     fn brought_in_item(&mut self, item: ItemRef, place: Option<(SectionKind, Option<FolderId>)>) -> Option<(ReferenceId, String, crate::model::Command)> {
         use crate::model::{
-            Command, OpenItem, block_model::BlockModelId, drill_hole::DrillHoleId, point_cloud::PointCloudId, raster::RasterTextureId, triangulation::TriangulationId,
+            Command, OpenItem, block_model::BlockModelId, drill_hole::DrillHoleId, point_cloud::PointCloudId, prismoid_grid::PrismoidGridId, raster::RasterTextureId,
+            triangulation::TriangulationId,
         };
         let mut copy = self.clone_project_item(item)?;
         let reference = copy.state().reference?;
@@ -611,6 +624,11 @@ impl<'a> App<'a> {
                 self.raster_textures.len(),
                 self.raster_textures.iter().filter_map(|item| working(&item.name, &item.state)).collect(),
             ),
+            ItemRef::PrismoidGrid(_) => (
+                ItemRef::PrismoidGrid(PrismoidGridId(fresh(&mut self.next_prismoid_grid_id))),
+                self.prismoid_grids.len(),
+                self.prismoid_grids.iter().filter_map(|item| working(&item.name, &item.state)).collect(),
+            ),
         };
         fn name_of(copy: &mut OpenItem) -> &mut String {
             match copy {
@@ -619,6 +637,7 @@ impl<'a> App<'a> {
                 OpenItem::DrillHole(item) => &mut item.name,
                 OpenItem::PointCloud(item) => &mut item.name,
                 OpenItem::Raster(item) => &mut item.name,
+                OpenItem::PrismoidGrid(item) => &mut item.name,
             }
         }
         let name = crate::model::project::unique_item_name(name_of(&mut copy).clone(), names.iter().map(String::as_str));
@@ -658,6 +677,7 @@ impl<'a> App<'a> {
             RenameTarget::PointCloud(id) => self.item_is_referenced(ItemRef::PointCloud(id)),
             RenameTarget::BlockModel(id) => self.item_is_referenced(ItemRef::BlockModel(id)),
             RenameTarget::DrillHole(id) => self.item_is_referenced(ItemRef::DrillHole(id)),
+            RenameTarget::PrismoidGrid(id) => self.item_is_referenced(ItemRef::PrismoidGrid(id)),
             _ => None,
         };
         match command {
@@ -669,6 +689,7 @@ impl<'a> App<'a> {
                 SceneEntityId::DrillHole(id) => self.item_is_referenced(ItemRef::DrillHole(id)),
                 SceneEntityId::PointCloud(id) => self.item_is_referenced(ItemRef::PointCloud(id)),
                 SceneEntityId::Raster(id) => self.item_is_referenced(ItemRef::Raster(id)),
+                SceneEntityId::PrismoidGrid(id) => self.item_is_referenced(ItemRef::PrismoidGrid(id)),
                 _ => None,
             },
             UiCommand::BeginRenameItem(target) | UiCommand::RequestDeleteItem(target) => rename_target(target),
@@ -701,6 +722,11 @@ impl<'a> App<'a> {
                 .map(|open| open.name.clone()),
             ItemRef::Raster(id) => self
                 .raster_textures
+                .iter()
+                .find(|open| open.id == id && !open.state.is_working())
+                .map(|open| open.name.clone()),
+            ItemRef::PrismoidGrid(id) => self
+                .prismoid_grids
                 .iter()
                 .find(|open| open.id == id && !open.state.is_working())
                 .map(|open| open.name.clone()),
@@ -803,7 +829,7 @@ impl<'a> App<'a> {
                     .iter()
                     .find(|item| mine(&item.state) && item.name == name)
                     .map(|item| ItemRef::BlockModel(item.id)),
-                MemberKind::Layer | MemberKind::PointCloud | MemberKind::DrillHole => None,
+                MemberKind::Layer | MemberKind::PointCloud | MemberKind::DrillHole | MemberKind::PrismoidGrid => None,
             }
         };
         let mut matched: Vec<(LinkSite, ItemRef)> = Vec::new();
@@ -915,7 +941,8 @@ impl<'a> App<'a> {
             | Command::RotateCollars { dataset, .. }
             | Command::SetTieIns { dataset, .. }
             | Command::SetInitiation { dataset, .. }
-            | Command::SetCharges { dataset, .. } => item(ItemRef::DrillHole(*dataset)),
+            | Command::SetCharges { dataset, .. }
+            | Command::SetGeophysics { dataset, .. } => item(ItemRef::DrillHole(*dataset)),
             Command::Batch(commands) => commands.iter().find_map(|command| self.referenced_changed_by(command)),
             _ => None,
         }
@@ -991,6 +1018,7 @@ mod tests {
             mesh: Arc::new(mesh),
             edges: Vec::new(),
             surface_type: crate::ui::state::TriSurfaceType::Surface,
+            quality: None,
         };
         let (_, commands) = app.add_triangulation_commands(vec![crate::app::commands::triangulation::session::new_triangulation(
             built,

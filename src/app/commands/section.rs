@@ -30,6 +30,7 @@ fn item_entity(item: ItemRef) -> Option<SceneEntityId> {
         ItemRef::PointCloud(id) => Some(SceneEntityId::PointCloud(id)),
         ItemRef::BlockModel(id) => Some(SceneEntityId::BlockModel(id)),
         ItemRef::DrillHole(id) => Some(SceneEntityId::DrillHole(id)),
+        ItemRef::PrismoidGrid(id) => Some(SceneEntityId::PrismoidGrid(id)),
         ItemRef::Raster(_) => None,
     }
 }
@@ -64,13 +65,9 @@ impl<'a> App<'a> {
     /// Empty for the layer sections, since a layer is never an `ItemRef`.
     fn section_items(&self, section: ExplorerSection) -> Vec<ItemRef> {
         let tag = section.kind();
-        let tagged = |state: &crate::model::project::ProjectItemState| state.section == tag;
-        let triangulations = self.triangulations.iter().filter(|item| tagged(&item.state)).map(|item| ItemRef::Triangulation(item.id));
-        let rasters = self.raster_textures.iter().filter(|item| tagged(&item.state)).map(|item| ItemRef::Raster(item.id));
-        let point_clouds = self.point_clouds.iter().filter(|item| tagged(&item.state)).map(|item| ItemRef::PointCloud(item.id));
-        let block_models = self.block_models.iter().filter(|item| tagged(&item.state)).map(|item| ItemRef::BlockModel(item.id));
-        let drill_holes = self.drill_holes.iter().filter(|item| tagged(&item.state)).map(|item| ItemRef::DrillHole(item.id));
-        triangulations.chain(rasters).chain(point_clouds).chain(block_models).chain(drill_holes).collect()
+        self.project_item_refs()
+            .filter(|item| self.project_item_state(*item).is_some_and(|state| state.section == tag))
+            .collect()
     }
 
     /// Show or hide every item in one explorer section, as a single undo
@@ -142,7 +139,14 @@ impl<'a> App<'a> {
         let point_clouds = self.point_clouds.iter().filter(|item| filed(&item.state)).map(|item| ItemRef::PointCloud(item.id));
         let block_models = self.block_models.iter().filter(|item| filed(&item.state)).map(|item| ItemRef::BlockModel(item.id));
         let drill_holes = self.drill_holes.iter().filter(|item| filed(&item.state)).map(|item| ItemRef::DrillHole(item.id));
-        triangulations.chain(rasters).chain(point_clouds).chain(block_models).chain(drill_holes).collect()
+        let prismoid_grids = self.prismoid_grids.iter().filter(|item| filed(&item.state)).map(|item| ItemRef::PrismoidGrid(item.id));
+        triangulations
+            .chain(rasters)
+            .chain(point_clouds)
+            .chain(block_models)
+            .chain(drill_holes)
+            .chain(prismoid_grids)
+            .collect()
     }
 
     /// Show or hide `items` and `layers` together as one undo step, as the

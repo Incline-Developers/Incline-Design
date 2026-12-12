@@ -15,7 +15,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use glam::{DMat3, DVec3};
+use glam::{DMat3, DVec2, DVec3};
 use omf as omf_crate;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -29,17 +29,24 @@ use crate::{
             BlockBounds, BlockBoundsSource, BlockGeometry, BlockGeometryBuilder, Boundary, ColorTransferFunction, LoadedBlockModel, OpenBlockModel, RenderableBlockIndices,
             StoredColorTransferFunction, compute_world_bounds, opaque_irregular_surface_block_count, opaque_surface_block_count,
         },
-        drill_hole::{DrillHole, DrillHoleDataset, DrillHoleSource, DrillValue, LoadedDrillHoleDataset, OpenDrillHoleDataset, OrientationSource, skipped_working_sections},
+        drill_hole::{
+            DrillHole, DrillHoleDataset, DrillHoleSource, DrillValue, LoadedDrillHoleDataset, OpenDrillHoleDataset, OrientationSource, saved_too_few_color_stops,
+            skipped_working_sections,
+        },
         formats::{
             block_column::{BlockColumn, BlockColumnBuilder},
             block_model_data::{BlockModelColumn, BlockModelData},
             mesh_data::{Triangulation, Vertex},
         },
         point_cloud::{LoadedPointCloud, OpenPointCloud, prepare_for_render},
+        prismoid_grid::{
+            BuildRecord, CellValueRole, CellValues, CutPoint, CutPrismoids, DEFAULT_PRISMOID_GRID_COLOR, Lattice, LoadedPrismoidGrid, OpenPrismoidGrid, PrismoidColorBy,
+            PrismoidGrid, Stratum,
+        },
         progress::Phase,
-        project::{self, ProjectFile, ProjectMetadata},
+        project::{self, ModellingSettings, ProjectFile, ProjectMetadata},
         raster::{LoadedRasterTexture, OpenRasterTexture},
-        triangulation::{GeometryVersion, LoadedTriangulation, OpenTriangulation, spatial_surface_face_order},
+        triangulation::{GeometryVersion, LoadedTriangulation, OpenTriangulation, QualityMark, spatial_surface_face_order},
     },
     rendering::color::{linear_to_srgb_byte, rgb_bytes_to_linear_rgba},
 };
@@ -62,6 +69,9 @@ const META_LAYER: &str = "incline:layer";
 /// has no folders, so a project without folders writes byte for byte as
 /// before.
 const META_FOLDERS: &str = "incline:folders";
+/// The project's modelling settings, on the OMF project record; omitted
+/// while they are the defaults.
+const META_MODELLING: &str = "incline:modelling";
 /// A layer's or item's folder membership: the name of the folder in its
 /// own section, absent when the member is at the section root.
 const META_FOLDER: &str = "incline:folder";
@@ -70,6 +80,11 @@ const META_FOLDER: &str = "incline:folder";
 /// file whose items are all where their kind puts them is byte for byte what
 /// it was before.
 const META_SECTION: &str = "incline:section";
+/// A surface's or a design layer's [`QualityMark`], written only when set.
+const META_QUALITY: &str = "incline:quality";
+/// A prismoid grid's place in the strata it was built in, written only when
+/// it has one.
+const META_STRATUM: &str = "incline:stratum";
 const META_SOURCE: &str = "incline:source";
 const META_STYLE: &str = "incline:style";
 const META_ID: &str = "incline:id";
@@ -79,6 +94,11 @@ const META_RENDER_RANGES: &str = "incline:render_ranges";
 /// Where each hole's orientation came from, keyed like the render ranges and
 /// written only for holes whose source is known.
 const META_ORIENTATION_SOURCES: &str = "incline:orientation_sources";
+/// As-logged values of corrected intervals, keyed like the render ranges: per
+/// hole, pairs of interval index and what the site sent.
+const META_LOGGED_INTERVALS: &str = "incline:logged_intervals";
+/// The dataset's correction records, whatever their status.
+const META_CORRECTIONS: &str = "incline:corrections";
 /// The category on every drillhole row naming the hole it belongs to.
 const DRILL_HOLE_ATTRIBUTE: &str = "Hole";
 const META_RESERVE_FIELDS: &str = "incline:reserve_fields";
@@ -105,8 +125,16 @@ const SCHEDULE_METADATA_VERSION: u64 = 7;
 /// they are what joins its holes rather than anything one hole holds.
 const META_TIE_INS: &str = "incline:tie_ins";
 const META_CHARGES: &str = "incline:charges";
+/// Interval columns an Incline tool wrote, by name, so a later run may write
+/// them again while a column that came in with the data is left alone.
+const META_DERIVED_COLUMNS: &str = "incline:derived_columns";
+/// On a dataset's geophysics child: its curves, and how each hole's vertices
+/// split into grids.
+const META_GEOPHYSICS: &str = "incline:geophysics";
 /// Project-level: the pit optimization scenarios, as their own versioned JSON.
 const META_OPTIMIZATION: &str = "incline:optimization";
+/// What a prismoid grid was built from, written only when it has a record.
+const META_BUILT_FROM: &str = "incline:built_from";
 /// Project-level: links to items data references show, by name.
 const META_REFERENCE_LINKS: &str = "incline:reference_links";
 
@@ -126,19 +154,29 @@ const KNOWN_ELEMENT_METADATA: &[&str] = &[
     META_FOLDERS,
     META_FOLDER,
     META_SECTION,
+    META_QUALITY,
+    META_STRATUM,
     META_SOURCE,
     META_STYLE,
     META_ID,
     META_RENDER_RANGES,
     META_ORIENTATION_SOURCES,
+    META_LOGGED_INTERVALS,
+    META_CORRECTIONS,
     META_TIE_INS,
     META_CHARGES,
+    META_DERIVED_COLUMNS,
+    META_GEOPHYSICS,
     META_RESERVE_FIELDS,
     META_SOLIDS,
     META_SCHEDULE,
     META_SCHEDULE_RESULT,
     META_HAULAGE,
+    META_BUILT_FROM,
 ];
+/// On a prismoid grid's cell values, not an element: what they are for,
+/// written only for a density.
+const META_ROLE: &str = "incline:role";
 #[cfg(not(target_arch = "wasm32"))]
 const MAX_ARRAY_ITEMS: u64 = u32::MAX as u64;
 #[cfg(target_arch = "wasm32")]
@@ -154,6 +192,7 @@ pub(crate) struct ProjectSnapshot {
     pub(crate) drill_holes: Vec<OpenDrillHoleDataset>,
     pub(crate) point_clouds: Vec<OpenPointCloud>,
     pub(crate) rasters: Vec<OpenRasterTexture>,
+    pub(crate) prismoid_grids: Vec<OpenPrismoidGrid>,
     /// Every explorer folder in the project, for every section. The single
     /// source of truth for export: `designs`'s own `ProjectFile::folders` is
     /// not consulted, so there is exactly one registry to keep in sync.
@@ -178,6 +217,7 @@ impl std::fmt::Debug for ProjectSnapshot {
             .field("drill_holes", &self.drill_holes.len())
             .field("point_clouds", &self.point_clouds.len())
             .field("rasters", &self.rasters.len())
+            .field("prismoid_grids", &self.prismoid_grids.len())
             .field("folders", &self.folders)
             .field("optimization", &self.optimization.as_ref().map(|file| file.scenarios.len()))
             .finish()
@@ -196,12 +236,19 @@ impl ProjectSnapshot {
             && self.drill_holes.is_empty()
             && self.point_clouds.is_empty()
             && self.rasters.is_empty()
+            && self.prismoid_grids.is_empty()
             && self.folders.is_empty()
             && self.optimization.is_none()
     }
 
     pub(crate) fn item_count(&self) -> usize {
-        usize::from(self.designs.is_some()) + self.triangulations.len() + self.block_models.len() + self.drill_holes.len() + self.point_clouds.len() + self.rasters.len()
+        usize::from(self.designs.is_some())
+            + self.triangulations.len()
+            + self.block_models.len()
+            + self.drill_holes.len()
+            + self.point_clouds.len()
+            + self.rasters.len()
+            + self.prismoid_grids.len()
     }
 }
 
@@ -225,6 +272,7 @@ pub(crate) struct ImportedTriangulation {
     pub(crate) folder: Option<FolderId>,
     /// The section this item is shown under, as its element recorded it.
     pub(crate) section: SectionKind,
+    pub(crate) quality: Option<QualityMark>,
 }
 
 pub(crate) struct ImportedBlockModel {
@@ -272,8 +320,9 @@ pub(crate) struct ImportedDrillHoles {
     pub(crate) loaded: LoadedDrillHoleDataset,
     pub(crate) is_loaded: bool,
     pub(crate) deferred: Option<(DeferredAsset, crate::model::asset_residency::AssetSummary)>,
+    /// The archive element the dataset was read from; see [`PayloadSource`].
+    pub(crate) payload_source: Option<DeferredAsset>,
     pub(crate) color: crate::model::drill_hole::DrillColorState,
-    pub(crate) geophysics: Option<Arc<crate::model::geophysics::GeophysicsLink>>,
     pub(crate) folder: Option<FolderId>,
     /// The section this item is shown under, as its element recorded it.
     pub(crate) section: SectionKind,
@@ -293,6 +342,17 @@ pub(crate) struct ImportedRaster {
     pub(crate) section: SectionKind,
 }
 
+pub(crate) struct ImportedPrismoidGrid {
+    pub(crate) preferred_id: Option<u64>,
+    pub(crate) source_name: Option<String>,
+    pub(crate) source_format: Option<String>,
+    pub(crate) loaded: LoadedPrismoidGrid,
+    pub(crate) is_loaded: bool,
+    pub(crate) folder: Option<FolderId>,
+    /// The section this item is shown under, as its element recorded it.
+    pub(crate) section: SectionKind,
+}
+
 #[derive(Default)]
 pub(crate) struct ImportBundle {
     pub(crate) project_name: String,
@@ -305,11 +365,15 @@ pub(crate) struct ImportBundle {
     pub(crate) drill_holes: Vec<ImportedDrillHoles>,
     pub(crate) point_clouds: Vec<ImportedPointCloud>,
     pub(crate) rasters: Vec<ImportedRaster>,
+    pub(crate) prismoid_grids: Vec<ImportedPrismoidGrid>,
     /// Every explorer folder decoded so far, for every section. Populated
     /// from the OMF project record before any element is walked, so
     /// per-element membership below always resolves against it, and grown by
     /// `ensure` for a name the project record did not list.
     pub(crate) folders: FolderRegistry,
+    /// The project record's modelling settings; the defaults when it has
+    /// none, or none that can be read.
+    pub(crate) modelling: ModellingSettings,
     /// The project record's optimization scenarios, when it carries any.
     pub(crate) optimization: Option<crate::model::optimization::ScenarioFile>,
     /// The project's links to items data references show, by name.
@@ -323,7 +387,7 @@ pub(crate) struct ImportBundle {
 
 impl ImportBundle {
     pub(crate) fn item_count(&self) -> usize {
-        self.designs.len() + self.triangulations.len() + self.block_models.len() + self.drill_holes.len() + self.point_clouds.len() + self.rasters.len()
+        self.designs.len() + self.triangulations.len() + self.block_models.len() + self.drill_holes.len() + self.point_clouds.len() + self.rasters.len() + self.prismoid_grids.len()
     }
 }
 
@@ -452,15 +516,30 @@ fn write_to<W: Write + Seek + Send>(snapshot: ProjectSnapshot, output: W, compre
         progress.set_items(complete, total);
     }
     for drill_holes in &snapshot.drill_holes {
-        let restored;
-        let drill_holes = if drill_holes.state.deferred.is_some() {
-            restored = crate::model::OpenItem::DrillHole(Box::new(drill_holes.clone())).materialize()?;
-            let crate::model::OpenItem::DrillHole(item) = &restored else { unreachable!() };
-            item.as_ref()
-        } else {
-            drill_holes
+        let copied = match sources.unchanged(&drill_holes.state, &PayloadIdentity::drill_holes(drill_holes)) {
+            Some((reader, element)) => copy_drill_holes(&mut writer, reader, element, drill_holes)?,
+            None => None,
         };
-        if let Some(mut element) = write_drill_holes(&mut writer, drill_holes)? {
+        let element = match copied {
+            Some(element) => Some(element),
+            None => {
+                let restored;
+                let drill_holes = if drill_holes.state.deferred.is_some() {
+                    restored = crate::model::OpenItem::DrillHole(Box::new(drill_holes.clone())).materialize()?;
+                    let crate::model::OpenItem::DrillHole(item) = &restored else { unreachable!() };
+                    item.as_ref()
+                } else {
+                    drill_holes
+                };
+                // The readings alone, when only the rest of the set changed.
+                let readings = match sources.geophysics_unchanged(&drill_holes.state, &PayloadIdentity::drill_holes(drill_holes)) {
+                    Some((reader, element)) => copy_drill_geophysics(&mut writer, reader, element, &drill_holes.dataset.holes)?,
+                    None => None,
+                };
+                write_drill_holes(&mut writer, drill_holes, readings)?
+            }
+        };
+        if let Some(mut element) = element {
             tag_folder(&mut element, &snapshot.folders, drill_holes.state.section, drill_holes.state.folder);
             tag_section(&mut element, MemberKind::DrillHole, drill_holes.state.section);
             elements.push(element);
@@ -512,6 +591,14 @@ fn write_to<W: Write + Seek + Send>(snapshot: ProjectSnapshot, output: W, compre
         complete += 1;
         progress.set_items(complete, total);
     }
+    for prismoid_grid in &snapshot.prismoid_grids {
+        let mut element = write_prismoid_grid(&mut writer, prismoid_grid)?;
+        tag_folder(&mut element, &snapshot.folders, prismoid_grid.state.section, prismoid_grid.state.folder);
+        tag_section(&mut element, MemberKind::PrismoidGrid, prismoid_grid.state.section);
+        elements.push(element);
+        complete += 1;
+        progress.set_items(complete, total);
+    }
 
     make_element_names_unique(&mut elements);
     let fallback_name = tr!("common-incline-design-project");
@@ -538,6 +625,13 @@ fn write_to<W: Write + Seek + Send>(snapshot: ProjectSnapshot, output: W, compre
             }
         }
         project.metadata.insert(META_FOLDERS.to_owned(), Value::Object(sections));
+    }
+    // Beside the coordinate system, from the same place.
+    if let Some(design) = snapshot.designs.as_ref()
+        && design.metadata.modelling != ModellingSettings::default()
+    {
+        let settings = serde_json::to_value(design.metadata.modelling).with_context(|| tr!("err-omf-encode-modelling"))?;
+        project.metadata.insert(META_MODELLING.to_owned(), settings);
     }
     if let Some(optimization) = &snapshot.optimization {
         project.metadata.insert(
@@ -571,6 +665,12 @@ fn tag_folder(element: &mut omf_crate::Element, folders: &FolderRegistry, sectio
 fn tag_section(element: &mut omf_crate::Element, kind: MemberKind, section: SectionKind) {
     if section != SectionKind::natural_for(kind) {
         put(element, META_SECTION, section.key());
+    }
+}
+
+fn put_quality(element: &mut omf_crate::Element, quality: Option<&QualityMark>) {
+    if let Some(quality) = quality {
+        put(element, META_QUALITY, json!({ "name": quality.name, "unit": quality.unit }));
     }
 }
 
@@ -735,6 +835,7 @@ fn write_design<W: Write + Seek + Send>(writer: &mut omf_crate::file::Writer<W>,
         // blob denies unknown fields.
         portable_layer.folder = None;
         portable_layer.section = SectionKind::natural_layer();
+        portable_layer.quality = None;
         // The file records visibility: a hidden layer opens unloaded.
         portable_layer.loaded = layer.is_visible();
         portable_layer.hidden = false;
@@ -743,6 +844,7 @@ fn write_design<W: Write + Seek + Send>(writer: &mut omf_crate::file::Writer<W>,
             put(&mut element, META_FOLDER, folder);
         }
         tag_section(&mut element, MemberKind::Layer, layer.section);
+        put_quality(&mut element, layer.quality.as_ref());
         layers.push(element);
     }
     // The layers still sit inside this "Designs" composite element regardless
@@ -1044,6 +1146,7 @@ fn triangulation_element(triangulation: &OpenTriangulation, geometry: omf_crate:
             "raster_texture_id": triangulation.raster_texture.map(|id| id.0),
         }),
     );
+    put_quality(&mut element, triangulation.quality.as_ref());
     element
 }
 
@@ -1396,13 +1499,135 @@ fn write_block_model_arrays<W: Write + Seek + Send>(writer: &mut omf_crate::file
     Ok(element)
 }
 
+/// Write a prismoid grid as standard OMF elements under one composite: the
+/// roof and the floor as grid surfaces on the one lattice, each carrying the
+/// active-cell mask, and the walls round the active cells as a surface. The
+/// cells masked by hand, when any is, and the cell values ride on the roof,
+/// each set of values with its unit.
+fn write_prismoid_grid<W: Write + Seek + Send>(writer: &mut omf_crate::file::Writer<W>, open: &OpenPrismoidGrid) -> Result<omf_crate::Element> {
+    open.grid.check().with_context(|| tr!("err-omf-prismoid-grid", name = open.name.clone()))?;
+    prismoid_grid_element(writer, open)
+}
+
+/// The elements of a grid already checked, as [`write_prismoid_grid`] writes.
+fn prismoid_grid_element<W: Write + Seek + Send>(writer: &mut omf_crate::file::Writer<W>, open: &OpenPrismoidGrid) -> Result<omf_crate::Element> {
+    use omf_crate::{Attribute, Element, GridSurface, Location, Orient2, Surface};
+
+    let grid = &open.grid;
+    let lattice = &grid.lattice;
+    let horizontal = |plan: DVec2| [plan.x, plan.y, 0.0];
+    let orient = Orient2::new(horizontal(lattice.origin), horizontal(lattice.u), horizontal(lattice.v));
+    let color = Some(rgba8(open.color));
+    let cells = lattice_grid(writer, lattice)?;
+    let part = |writer: &mut omf_crate::file::Writer<W>, role: &str, part_kind: &str, heights: &[f64]| -> Result<Element> {
+        let surface = GridSurface::new(orient, cells.clone(), Some(writer.array_scalars(heights.iter().copied())?));
+        let mut element = Element::new(format!("{} {role}", open.name), surface);
+        element.color = color;
+        let mask = writer.array_booleans(grid.active.iter().map(|active| Some(*active)))?;
+        element.attributes.push(Attribute::from_booleans("active", Location::Primitives, mask));
+        put(&mut element, META_KIND, part_kind);
+        Ok(element)
+    };
+    let mut roof = part(writer, "roof", "prismoid_roof", &grid.roof)?;
+    // Only when used: a grid without hand masks writes as before.
+    if grid.masked.contains(&true) {
+        let masked = writer.array_booleans(grid.masked.iter().map(|masked| Some(*masked)))?;
+        roof.attributes.push(Attribute::from_booleans("masked", Location::Primitives, masked));
+    }
+    for cell_values in &grid.cell_values {
+        let values = writer.array_numbers(cell_values.values.iter().map(|value| value.filter(|value| value.is_finite())))?;
+        let mut attribute = Attribute::from_numbers(cell_values.name.clone(), Location::Primitives, values);
+        attribute.units.clone_from(&cell_values.unit);
+        if cell_values.role == CellValueRole::Density {
+            attribute.metadata.insert(META_ROLE.to_owned(), "density".into());
+        }
+        roof.attributes.push(attribute);
+    }
+    let mut parts = vec![roof, part(writer, "floor", "prismoid_floor", &grid.floor)?];
+    let (vertices, triangles) = grid.outline_walls();
+    if !triangles.is_empty() {
+        let walls = Surface::new(writer.array_vertices(vertices.iter().map(|vertex| vertex.to_array()))?, writer.array_triangles(triangles)?);
+        let mut outline = Element::new(format!("{} outline", open.name), walls);
+        outline.color = color;
+        put(&mut outline, META_KIND, "prismoid_outline");
+        parts.push(outline);
+    }
+    // Only when something is cut, as the masks: the kept faces of the cut
+    // cells, in the outline's frame (world plan, elevations).
+    let cut = &grid.cut;
+    if !cut.is_empty() {
+        let world = |plan: DVec2| lattice.origin + lattice.u * plan.x + lattice.v * plan.y;
+        let vertices = cut.points.iter().map(|point| world(point.plan).extend(point.roof).to_array());
+        let surface = Surface::new(writer.array_vertices(vertices)?, writer.array_triangles(cut.triangles.clone())?);
+        let mut cut_element = Element::new(format!("{} cut", open.name), surface);
+        cut_element.color = color;
+        let floors = writer.array_numbers(cut.points.iter().map(|point| Some(point.floor)))?;
+        cut_element.attributes.push(Attribute::from_numbers("cut_floor", Location::Vertices, floors));
+        let cells = cut
+            .cells
+            .iter()
+            .enumerate()
+            .flat_map(|(index, cell)| std::iter::repeat_n(Some(f64::from(*cell)), (cut.starts[index + 1] - cut.starts[index]) as usize));
+        let cells = writer.array_numbers(cells)?;
+        cut_element.attributes.push(Attribute::from_numbers("cut_prismoid", Location::Primitives, cells));
+        put(&mut cut_element, META_KIND, "prismoid_cut");
+        parts.push(cut_element);
+    }
+    let mut element = Element::new(open.name.clone(), omf_crate::Composite::new(parts));
+    element.color = color;
+    put(&mut element, META_KIND, "prismoid_grid");
+    put_item_identity(
+        &mut element,
+        open.id.0,
+        open.state.source_name.as_deref(),
+        open.state.source_format.as_deref(),
+        "prismoid_grid",
+    );
+    let mut style = json!({ "loaded": open.state.is_visible(), "color": open.color });
+    // Only a choice: a grid left on its thickness writes as before.
+    if open.color_by != PrismoidColorBy::default() {
+        style["color_by"] = serde_json::to_value(&open.color_by)?;
+    }
+    if open.shaded {
+        style["shaded"] = json!(true);
+    }
+    put(&mut element, META_STYLE, style);
+    if let Some(stratum) = &open.stratum {
+        put(&mut element, META_STRATUM, serde_json::to_value(stratum)?);
+    }
+    if let Some(record) = &open.built_from {
+        put(&mut element, META_BUILT_FROM, serde_json::to_value(record)?);
+    }
+    Ok(element)
+}
+
+/// A lattice's cell sizes as a regular grid where they allow one.
+fn lattice_grid<W: Write + Seek + Send>(writer: &mut omf_crate::file::Writer<W>, lattice: &Lattice) -> Result<omf_crate::Grid2> {
+    if lattice.is_regular() {
+        let count = [u32::try_from(lattice.columns())?, u32::try_from(lattice.rows())?];
+        return Ok(omf_crate::Grid2::from_size_and_count([lattice.u_sizes[0], lattice.v_sizes[0]], count));
+    }
+    Ok(omf_crate::Grid2::from_arrays(
+        writer.array_scalars(lattice.u_sizes.iter().copied())?,
+        writer.array_scalars(lattice.v_sizes.iter().copied())?,
+    ))
+}
+
 /// Write a drillhole dataset as three standard OMF elements under one
 /// composite, each holding every hole: collars as a point set, survey traces
 /// as one line set, and intervals as one line set whose segments are the
 /// intervals themselves. Every row carries a `Hole` category naming its hole,
 /// so the dataset regroups exactly, and the arrays are the only copy of the
-/// data - nothing is repeated in metadata.
-fn write_drill_holes<W: Write + Seek + Send>(writer: &mut omf_crate::file::Writer<W>, open: &OpenDrillHoleDataset) -> Result<Option<omf_crate::Element>> {
+/// data. Metadata holds what the arrays cannot, such as corrections, never
+/// a second copy of a row.
+///
+/// `readings` is the readings child already copied out of the archive the set
+/// was read from, in place of encoding them again.
+fn write_drill_holes<W: Write + Seek + Send>(
+    writer: &mut omf_crate::file::Writer<W>,
+    open: &OpenDrillHoleDataset,
+    readings: Option<omf_crate::Element>,
+) -> Result<Option<omf_crate::Element>> {
     use omf_crate::{Attribute, Element, LineSet, Location, PointSet};
 
     let holes = &open.dataset.holes;
@@ -1429,6 +1654,14 @@ fn write_drill_holes<W: Write + Seek + Send>(writer: &mut omf_crate::file::Write
         Location::Vertices,
         writer.array_numbers(holes.iter().map(|hole| hole.diameter.filter(|diameter| diameter.is_finite())))?,
     ));
+    // Only where a hole has one: blast patterns and bare sets carry none.
+    if holes.iter().any(|hole| hole.total_depth.is_some()) {
+        collars.attributes.push(Attribute::from_numbers(
+            "Total depth",
+            Location::Vertices,
+            writer.array_numbers(holes.iter().map(|hole| hole.total_depth.filter(|depth| depth.is_finite())))?,
+        ));
+    }
     put(&mut collars, META_KIND, "drillhole_collars");
 
     let mut segments = Vec::new();
@@ -1512,27 +1745,32 @@ fn write_drill_holes<W: Write + Seek + Send>(writer: &mut omf_crate::file::Write
     }
     put(&mut intervals, META_KIND, "drillhole_intervals");
 
-    let mut element = Element::new(open.name.clone(), omf_crate::Composite::new(vec![collars, traces, intervals]));
-    put(&mut element, META_KIND, "drillhole_dataset");
-    put_item_identity(
-        &mut element,
-        open.id.0,
-        open.state.source_name.as_deref(),
-        open.state.source_format.as_deref(),
-        "drill-holes",
-    );
-    let mut style = json!({ "loaded": open.state.is_visible(), "color": open.color });
-    // The link and its index only: the readings stay in the linked files.
-    if let Some(link) = open.geophysics.as_deref() {
-        style["geophysics"] = serde_json::to_value(link)?;
+    let mut children = vec![collars, traces, intervals];
+    if let Some(copied) = readings {
+        children.push(copied);
+    } else if let Some(readings) = open.dataset.geophysics.as_deref().filter(|readings| !readings.is_empty())
+        && let Some(child) = write_drill_geophysics(writer, holes, readings)?
+    {
+        children.push(child);
     }
-    put(&mut element, META_STYLE, style);
+
+    let mut element = drill_holes_element(open, children);
+    put_drill_data_metadata(&mut element, open)?;
+    Ok(Some(element))
+}
+
+/// The metadata that comes from a dataset's data, written fresh from `open`:
+/// ties, charges, render ranges, orientation sources, logged intervals,
+/// corrections and derived columns. Shared by the encoding and the copying of
+/// a resident dataset.
+fn put_drill_data_metadata(element: &mut omf_crate::Element, open: &OpenDrillHoleDataset) -> Result<()> {
+    let holes = &open.dataset.holes;
     let ties = open.dataset.stored_ties();
     if !ties.is_empty() {
-        put(&mut element, META_TIE_INS, serde_json::to_value(&ties)?);
+        put(element, META_TIE_INS, serde_json::to_value(&ties)?);
     }
     if !open.dataset.charges.is_empty() {
-        put(&mut element, META_CHARGES, serde_json::to_value(open.dataset.stored_charges())?);
+        put(element, META_CHARGES, serde_json::to_value(open.dataset.stored_charges())?);
     }
     // Keyed by position in the collars, which is the dataset's hole order.
     let render_ranges = holes
@@ -1542,7 +1780,7 @@ fn write_drill_holes<W: Write + Seek + Send>(writer: &mut omf_crate::file::Write
         .map(|(index, hole)| (index.to_string(), json!(hole.render_ranges)))
         .collect::<serde_json::Map<_, _>>();
     if !render_ranges.is_empty() {
-        put(&mut element, META_RENDER_RANGES, Value::Object(render_ranges));
+        put(element, META_RENDER_RANGES, Value::Object(render_ranges));
     }
     let orientation_sources = holes
         .iter()
@@ -1551,8 +1789,258 @@ fn write_drill_holes<W: Write + Seek + Send>(writer: &mut omf_crate::file::Write
         .map(|(index, hole)| Ok((index.to_string(), serde_json::to_value(hole.orientation_source)?)))
         .collect::<Result<serde_json::Map<_, _>>>()?;
     if !orientation_sources.is_empty() {
-        put(&mut element, META_ORIENTATION_SOURCES, Value::Object(orientation_sources));
+        put(element, META_ORIENTATION_SOURCES, Value::Object(orientation_sources));
     }
+    let logged_intervals = holes
+        .iter()
+        .enumerate()
+        .filter_map(|(index, hole)| {
+            let pairs = hole
+                .intervals
+                .iter()
+                .enumerate()
+                .filter_map(|(slot, interval)| interval.logged.as_ref().map(|logged| json!([slot, logged])))
+                .collect::<Vec<_>>();
+            (!pairs.is_empty()).then(|| (index.to_string(), Value::Array(pairs)))
+        })
+        .collect::<serde_json::Map<_, _>>();
+    if !logged_intervals.is_empty() {
+        put(element, META_LOGGED_INTERVALS, Value::Object(logged_intervals));
+    }
+    if !open.dataset.corrections.is_empty() {
+        put(element, META_CORRECTIONS, serde_json::to_value(&open.dataset.corrections)?);
+    }
+    if !open.dataset.derived_columns.is_empty() {
+        put(element, META_DERIVED_COLUMNS, serde_json::to_value(&open.dataset.derived_columns)?);
+    }
+    Ok(())
+}
+
+/// A drillhole dataset's composite around its `children`, carrying what
+/// belongs to the item rather than to its data: name, kind, identity and
+/// style. Shared by the encoding and the copying of a dataset.
+fn drill_holes_element(open: &OpenDrillHoleDataset, children: Vec<omf_crate::Element>) -> omf_crate::Element {
+    let mut element = omf_crate::Element::new(open.name.clone(), omf_crate::Composite::new(children));
+    put(&mut element, META_KIND, "drillhole_dataset");
+    put_item_identity(
+        &mut element,
+        open.id.0,
+        open.state.source_name.as_deref(),
+        open.state.source_format.as_deref(),
+        "drill-holes",
+    );
+    put(&mut element, META_STYLE, json!({ "loaded": open.state.is_visible(), "color": open.color }));
+    element
+}
+
+/// What [`write_drill_geophysics`] saves about the readings: its curves, and
+/// for each hole the runs of vertices with the source of each curve on them.
+#[derive(Deserialize)]
+struct SavedCurve {
+    name: String,
+    kind: Option<crate::model::geophysics::LogKind>,
+}
+
+#[derive(Deserialize)]
+struct SavedSource {
+    source: String,
+    fitted: Option<(f64, f64)>,
+}
+
+#[derive(Deserialize)]
+struct SavedRun {
+    count: usize,
+    start: f64,
+    step: f64,
+    sources: Vec<Option<SavedSource>>,
+}
+
+#[derive(Deserialize)]
+struct SavedGeophysics {
+    curves: Vec<SavedCurve>,
+    holes: BTreeMap<String, Vec<SavedRun>>,
+}
+
+/// The saved description of a readings child, when it reads as one and its
+/// runs add up to the child's vertices with a source slot for every curve.
+/// No array is read. The reader and the copy of an unchanged set both ask it.
+fn saved_geophysics(child: &omf_crate::Element) -> Result<SavedGeophysics> {
+    let saved = SavedGeophysics::deserialize(child.metadata.get(META_GEOPHYSICS).unwrap_or(&Value::Null))?;
+    let omf_crate::Geometry::PointSet(points) = &child.geometry else {
+        bail!(tr!("err-omf-drillhole-geophysics-length-mismatch", name = child.name.clone()));
+    };
+    let runs = saved.holes.values().flatten();
+    if runs.clone().any(|run| run.sources.len() != saved.curves.len()) || runs.map(|run| run.count).sum::<usize>() as u64 != points.vertices.item_count() {
+        bail!(tr!("err-omf-drillhole-geophysics-length-mismatch", name = child.name.clone()));
+    }
+    Ok(saved)
+}
+
+/// One grid of a hole's readings: the depths `start + i * step` for `i` up to
+/// `end`, shared by the curves whose own grids sit on that lattice.
+struct GeophysicsRun<'a> {
+    start: f64,
+    step: f64,
+    end: f64,
+    traces: Vec<(usize, &'a crate::model::geophysics::LogTrace)>,
+}
+
+impl GeophysicsRun<'_> {
+    fn count(&self) -> usize {
+        ((self.end - self.start) / self.step).round() as usize + 1
+    }
+}
+
+/// The readings of a drillhole dataset as a fourth child of its composite: a
+/// point set with one vertex per grid sample, each curve a plain number
+/// attribute on them, empty where it has no reading, and the hole as a
+/// category. A sample's depth is not stored: the metadata gives each hole's
+/// runs of vertices with their first depth and step, so a sample lies at
+/// `start + i * step` along its hole. Nor is its position, which the hole's
+/// trace gives; the vertices are all zero, and cost next to nothing once
+/// compressed.
+///
+/// What is read back is what was held. A run's `sources` has, for each curve
+/// the run carries, `{"source": name}`, with `"fitted": [offset, resolution]`
+/// too for a curve of no kind, and null for a curve it lacks. A curve of no
+/// kind is written as f32 when that holds every reading to within a quarter
+/// of its resolution, else as f64; drawn curves always read back from f32. A
+/// single sample keeps its own step: it opens a run of its own, and joins
+/// another only when its step is that run's.
+fn write_drill_geophysics<W: Write + Seek + Send>(
+    writer: &mut omf_crate::file::Writer<W>,
+    holes: &[DrillHole],
+    geophysics: &crate::model::geophysics::Geophysics,
+) -> Result<Option<omf_crate::Element>> {
+    use omf_crate::{Attribute, Element, Location, PointSet};
+
+    use crate::model::geophysics::LogKind;
+
+    // The drawn curves first, then the others as the readings name them.
+    let mut curves = Vec::<(String, Option<LogKind>)>::new();
+    for kind in LogKind::ALL {
+        if geophysics.holes().any(|(_, logs)| logs.trace(kind).is_some()) {
+            let name = match kind {
+                LogKind::Gamma => "Gamma",
+                LogKind::LongDensity => "Long density",
+                LogKind::ShortDensity => "Short density",
+            };
+            curves.push((name.to_owned(), Some(kind)));
+        }
+    }
+    curves.extend(geophysics.curve_names().iter().map(|name| (name.clone(), None)));
+
+    // Each hole's grids first; the arrays are then streamed from them, so a
+    // save holds no second copy of the readings.
+    let mut planned = Vec::<(u32, Vec<GeophysicsRun>)>::new();
+    for (index, hole) in holes.iter().enumerate() {
+        let Some(logs) = geophysics.hole(&hole.dhid) else {
+            continue;
+        };
+        let mut runs = Vec::<GeophysicsRun>::new();
+        for (slot, (name, kind)) in curves.iter().enumerate() {
+            let Some(trace) = kind.map_or_else(|| logs.curve(name), |kind| logs.trace(kind)) else {
+                continue;
+            };
+            let on_lattice = |run: &GeophysicsRun| {
+                let offset = (trace.start_depth() - run.start) / run.step;
+                (trace.step() - run.step).abs() <= 1e-9 * run.step && (offset - offset.round()).abs() <= 1e-6
+            };
+            match runs.iter_mut().find(|run| on_lattice(run)) {
+                Some(run) => {
+                    run.start = run.start.min(trace.start_depth());
+                    run.end = run.end.max(trace.end_depth());
+                    run.traces.push((slot, trace));
+                }
+                None => runs.push(GeophysicsRun {
+                    start: trace.start_depth(),
+                    step: trace.step(),
+                    end: trace.end_depth(),
+                    traces: vec![(slot, trace)],
+                }),
+            }
+        }
+        if !runs.is_empty() {
+            planned.push((index as u32, runs));
+        }
+    }
+    if planned.is_empty() {
+        return Ok(None);
+    }
+    let grids = planned
+        .iter()
+        .map(|(index, runs)| {
+            let described = runs
+                .iter()
+                .map(|run| {
+                    let sources = (0..curves.len())
+                        .map(|curve| {
+                            run.traces
+                                .iter()
+                                .find(|(held, _)| *held == curve)
+                                .map_or(Value::Null, |(_, trace)| match trace.fitted_scale() {
+                                    Some((offset, resolution)) => json!({ "source": trace.source(), "fitted": [offset, resolution] }),
+                                    None => json!({ "source": trace.source() }),
+                                })
+                        })
+                        .collect::<Vec<_>>();
+                    json!({ "count": run.count(), "start": run.start, "step": run.step, "sources": sources })
+                })
+                .collect::<Vec<_>>();
+            (index.to_string(), Value::Array(described))
+        })
+        .collect::<serde_json::Map<_, _>>();
+    // Every vertex in order: its hole, the run it is on and its depth.
+    let vertices = || {
+        planned.iter().flat_map(|(index, runs)| {
+            runs.iter()
+                .flat_map(move |run| (0..run.count()).map(move |slot| (*index, run, run.start + slot as f64 * run.step)))
+        })
+    };
+    // The curves of no kind that f32 cannot hold to a quarter of their
+    // resolution.
+    let wide = (0..curves.len())
+        .map(|curve| {
+            planned.iter().any(|(_, runs)| {
+                runs.iter().flat_map(|run| &run.traces).filter(|(held, _)| *held == curve).any(|(_, trace)| {
+                    trace.fitted_scale().is_some_and(|(_, resolution)| {
+                        (0..trace.len())
+                            .filter_map(|at| trace.exact_sample(at))
+                            .any(|value| (f64::from(value as f32) - value).abs() > 0.25 * resolution)
+                    })
+                })
+            })
+        })
+        .collect::<Vec<_>>();
+    let value = |run: &GeophysicsRun, curve: usize, depth: f64| {
+        run.traces.iter().find(|(held, _)| *held == curve).and_then(|(_, trace)| {
+            let at = ((depth - trace.start_depth()) / trace.step()).round();
+            (at >= 0.0 && (at as usize) < trace.len()).then(|| trace.exact_sample(at as usize)).flatten()
+        })
+    };
+
+    let hole_names = holes.iter().map(|hole| hole.dhid.clone());
+    let mut element = Element::new("Geophysics", PointSet::new(writer.array_vertices(vertices().map(|_| [0.0f32; 3]))?));
+    element.attributes.push(Attribute::from_categories(
+        DRILL_HOLE_ATTRIBUTE,
+        Location::Vertices,
+        writer.array_indices(vertices().map(|(index, ..)| Some(index)))?,
+        writer.array_names(hole_names)?,
+        None,
+        [],
+    ));
+    for (curve, (name, _)) in curves.iter().enumerate() {
+        let readings = vertices().map(|(_, run, depth)| value(run, curve, depth));
+        let column = if wide[curve] {
+            writer.array_numbers(readings)?
+        } else {
+            writer.array_numbers(readings.map(|reading| reading.map(|reading| reading as f32)))?
+        };
+        element.attributes.push(Attribute::from_numbers(name.clone(), Location::Vertices, column));
+    }
+    put(&mut element, META_KIND, "drillhole_geophysics");
+    let listed = curves.iter().map(|(name, kind)| json!({ "name": name, "kind": kind })).collect::<Vec<_>>();
+    put(&mut element, META_GEOPHYSICS, json!({ "curves": listed, "holes": grids }));
     Ok(Some(element))
 }
 
@@ -1764,6 +2252,14 @@ impl PayloadSource {
         })
     }
 
+    /// Record `asset` as the source of `item`'s payload as it stands now.
+    pub(crate) fn for_drill_holes(asset: Option<DeferredAsset>, item: &OpenDrillHoleDataset) -> Option<Self> {
+        Some(Self {
+            asset: asset?,
+            resident: item.state.deferred.is_none().then(|| PayloadIdentity::drill_holes(item)),
+        })
+    }
+
     /// The archive element that still holds exactly the payload `current`
     /// names, if there is one.
     fn unchanged(&self, deferred: bool, current: &PayloadIdentity) -> Option<&DeferredAsset> {
@@ -1772,6 +2268,16 @@ impl PayloadSource {
             None => deferred,
         };
         unchanged.then_some(&self.asset)
+    }
+
+    /// The archive element whose readings are still the readings `current`
+    /// holds, for a resident dataset that has changed in some other way. None
+    /// while the dataset is unloaded, or when either side has no readings.
+    fn geophysics_unchanged(&self, deferred: bool, current: &PayloadIdentity) -> Option<&DeferredAsset> {
+        let (Some(PayloadIdentity::DrillHole { geophysics: Some(recorded), .. }), PayloadIdentity::DrillHole { geophysics: Some(held), .. }) = (&self.resident, current) else {
+            return None;
+        };
+        (!deferred && recorded.ptr_eq(held)).then_some(&self.asset)
     }
 
     /// Carry the record across the payload being unloaded. It survives only
@@ -1803,7 +2309,12 @@ pub(crate) enum PayloadIdentity {
         blocks: std::sync::Weak<BlockBoundsSource>,
         columns: Vec<std::sync::Weak<BlockColumn>>,
     },
-    DrillHole(std::sync::Weak<crate::model::drill_hole::DrillHoleDataset>),
+    /// The dataset and, apart from it, its readings: a change to the holes
+    /// replaces the first and leaves the second to be copied.
+    DrillHole {
+        dataset: std::sync::Weak<crate::model::drill_hole::DrillHoleDataset>,
+        geophysics: Option<std::sync::Weak<crate::model::geophysics::Geophysics>>,
+    },
 }
 
 impl PayloadIdentity {
@@ -1823,6 +2334,13 @@ impl PayloadIdentity {
             points: Arc::downgrade(&item.points),
             colors: item.colors.as_ref().map(Arc::downgrade),
             classifications: item.classifications.as_ref().map(Arc::downgrade),
+        }
+    }
+
+    pub(crate) fn drill_holes(item: &OpenDrillHoleDataset) -> Self {
+        Self::DrillHole {
+            dataset: Arc::downgrade(&item.dataset),
+            geophysics: item.dataset.geophysics.as_ref().map(Arc::downgrade),
         }
     }
 
@@ -1856,7 +2374,16 @@ impl PayloadIdentity {
             (Self::BlockModel { blocks: a, columns: a_columns }, Self::BlockModel { blocks: b, columns: b_columns }) => {
                 a.ptr_eq(b) && a_columns.len() == b_columns.len() && a_columns.iter().zip(b_columns).all(|(a, b)| a.ptr_eq(b))
             }
-            (Self::DrillHole(a), Self::DrillHole(b)) => a.ptr_eq(b),
+            (
+                Self::DrillHole {
+                    dataset: a,
+                    geophysics: a_readings,
+                },
+                Self::DrillHole {
+                    dataset: b,
+                    geophysics: b_readings,
+                },
+            ) => a.ptr_eq(b) && same_optional(a_readings, b_readings),
             _ => false,
         }
     }
@@ -1878,6 +2405,19 @@ impl SourceArchives {
     /// payload can still be encoded afresh, so it must not fail the save.
     fn unchanged<'a>(&'a mut self, state: &'a project::ProjectItemState, current: &PayloadIdentity) -> Option<(&'a SourceReader, &'a omf_crate::Element)> {
         let asset = state.payload_source.as_ref()?.unchanged(state.deferred.is_some(), current)?;
+        self.element_of(asset)
+    }
+
+    /// The archive element holding `state`'s readings, when `current` still
+    /// holds exactly the readings read from it, whatever else has changed.
+    fn geophysics_unchanged<'a>(&'a mut self, state: &'a project::ProjectItemState, current: &PayloadIdentity) -> Option<(&'a SourceReader, &'a omf_crate::Element)> {
+        let asset = state.payload_source.as_ref()?.geophysics_unchanged(state.deferred.is_some(), current)?;
+        self.element_of(asset)
+    }
+
+    /// `asset`'s element in its archive, opening the archive if this is the
+    /// first of its items to need it.
+    fn element_of<'a>(&'a mut self, asset: &'a DeferredAsset) -> Option<(&'a SourceReader, &'a omf_crate::Element)> {
         let index = match self.0.iter().position(|(backing, ..)| backing.same(&asset.backing)) {
             Some(index) => index,
             None => {
@@ -2028,6 +2568,163 @@ fn copy_point_set<W: Write + Seek + Send>(
     Ok(Some((omf_crate::PointSet::new(writer.array_copy(reader, &points.vertices)?).into(), attributes)))
 }
 
+/// A set's readings as read, or none with a warning when they cannot be: the
+/// holes open without them. A refusal of room (the browser's working set) is
+/// not damage, so it fails the read instead, and the set stays as it was.
+fn readings_or_warning(
+    result: Result<Option<crate::model::geophysics::Geophysics>>,
+    warnings: &mut Vec<String>,
+    name: &str,
+) -> Result<Option<crate::model::geophysics::Geophysics>> {
+    match result {
+        Err(error) if error.chain().any(|cause| cause.is::<crate::model::geophysics::ReadingsOverBudget>()) => Err(error),
+        Err(error) => {
+            log::warn!("{error:#}");
+            warnings.push(tr!("omf-element-name-geophysics-readings-unreadable", name = name.to_string()));
+            Ok(None)
+        }
+        Ok(readings) => Ok(readings),
+    }
+}
+
+/// Whether [`copy_drill_part`] can copy `element`: a point set or line set
+/// with no origin, holding only the number and category attributes
+/// [`write_drill_holes`] makes. Asked of every part before any is copied, so a
+/// part that cannot be leaves nothing behind in the archive.
+fn drill_part_copyable(element: &omf_crate::Element) -> bool {
+    let at_origin = match &element.geometry {
+        omf_crate::Geometry::PointSet(points) => points.origin == [0.0; 3],
+        omf_crate::Geometry::LineSet(lines) => lines.origin == [0.0; 3],
+        _ => false,
+    };
+    at_origin
+        && element.attributes.iter().all(|attribute| match &attribute.data {
+            omf_crate::AttributeData::Number { colormap, .. } => colormap.is_none(),
+            omf_crate::AttributeData::Category { attributes, .. } => attributes.is_empty(),
+            _ => false,
+        })
+}
+
+/// Copy one part of a drill-hole dataset (collars, traces, intervals or
+/// readings) with its attributes, array by array, as it is in the archive it
+/// was read from. The part must pass [`drill_part_copyable`].
+fn copy_drill_part<W: Write + Seek + Send>(writer: &mut omf_crate::file::Writer<W>, reader: &SourceReader, element: &omf_crate::Element) -> Result<omf_crate::Element> {
+    let geometry: omf_crate::Geometry = match &element.geometry {
+        omf_crate::Geometry::PointSet(points) => omf_crate::PointSet::new(writer.array_copy(reader, &points.vertices)?).into(),
+        omf_crate::Geometry::LineSet(lines) => omf_crate::LineSet::new(writer.array_copy(reader, &lines.vertices)?, writer.array_copy(reader, &lines.segments)?).into(),
+        _ => unreachable!("checked by drill_part_copyable"),
+    };
+    let mut copied = element.clone();
+    copied.geometry = geometry;
+    for attribute in &mut copied.attributes {
+        attribute.data = match &attribute.data {
+            omf_crate::AttributeData::Number { values, .. } => omf_crate::AttributeData::Number {
+                values: writer.array_copy(reader, values)?,
+                colormap: None,
+            },
+            omf_crate::AttributeData::Category { values, names, gradient, .. } => omf_crate::AttributeData::Category {
+                values: writer.array_copy(reader, values)?,
+                names: writer.array_copy(reader, names)?,
+                gradient: gradient.as_ref().map(|gradient| writer.array_copy(reader, gradient)).transpose()?,
+                attributes: Vec::new(),
+            },
+            _ => unreachable!("checked by drill_part_copyable"),
+        };
+    }
+    Ok(copied)
+}
+
+/// Copy an unchanged drill-hole dataset from the element it was read from:
+/// every part's arrays, with the item's own name, identity and style written
+/// as a save writes them, and the metadata that comes from the data written
+/// from the dataset when it is resident, else copied. Readings that cannot be
+/// read, or that a resident set no longer holds, are left out. `None` when
+/// that element is not in the shape [`write_drill_holes`] produces, so the
+/// caller encodes the dataset instead.
+fn copy_drill_holes<W: Write + Seek + Send>(
+    writer: &mut omf_crate::file::Writer<W>,
+    reader: &SourceReader,
+    element: &omf_crate::Element,
+    item: &OpenDrillHoleDataset,
+) -> Result<Option<omf_crate::Element>> {
+    let omf_crate::Geometry::Composite(group) = &element.geometry else {
+        return Ok(None);
+    };
+    let known = |part: &omf_crate::Element| matches!(kind(part), Some("drillhole_collars" | "drillhole_traces" | "drillhole_intervals" | "drillhole_geophysics"));
+    let has = |part_kind: &str| group.elements.iter().any(|part| kind(part) == Some(part_kind));
+    if kind(element) != Some("drillhole_dataset") || !(has("drillhole_collars") && has("drillhole_traces") && has("drillhole_intervals")) {
+        return Ok(None);
+    }
+    // Readings the reader would refuse are not carried forward; nor are
+    // those a resident set no longer holds.
+    let resident = item.state.deferred.is_none();
+    let kept = group
+        .elements
+        .iter()
+        .filter(|part| kind(part) != Some("drillhole_geophysics") || (saved_geophysics(part).is_ok() && (!resident || item.dataset.geophysics.is_some())))
+        .collect::<Vec<_>>();
+    if !kept.iter().all(|part| known(part) && drill_part_copyable(part)) {
+        return Ok(None);
+    }
+    let mut children = Vec::with_capacity(kept.len());
+    for part in kept {
+        children.push(copy_drill_part(writer, reader, part)?);
+    }
+    let mut copied = drill_holes_element(item, children);
+    if resident {
+        put_drill_data_metadata(&mut copied, item)?;
+    } else {
+        for key in [
+            META_TIE_INS,
+            META_CHARGES,
+            META_RENDER_RANGES,
+            META_ORIENTATION_SOURCES,
+            META_LOGGED_INTERVALS,
+            META_CORRECTIONS,
+            META_DERIVED_COLUMNS,
+        ] {
+            if let Some(value) = element.metadata.get(key) {
+                put(&mut copied, key, value.clone());
+            }
+        }
+    }
+    Ok(Some(copied))
+}
+
+/// Copy a drill-hole dataset's readings from the element it was read from,
+/// for a dataset whose holes changed but whose readings did not. `None` when
+/// that element has no readings in the shape [`write_drill_geophysics`]
+/// makes, or they are keyed by holes other than the dataset's now, so the
+/// caller encodes them instead.
+fn copy_drill_geophysics<W: Write + Seek + Send>(
+    writer: &mut omf_crate::file::Writer<W>,
+    reader: &SourceReader,
+    element: &omf_crate::Element,
+    holes: &[DrillHole],
+) -> Result<Option<omf_crate::Element>> {
+    let omf_crate::Geometry::Composite(group) = &element.geometry else {
+        return Ok(None);
+    };
+    let Some(part) = group.elements.iter().find(|part| kind(part) == Some("drillhole_geophysics")) else {
+        return Ok(None);
+    };
+    // The runs are saved against the hole each vertex's index names.
+    let Some(omf_crate::AttributeData::Category { names, .. }) = part
+        .attributes
+        .iter()
+        .find(|attribute| attribute.name == DRILL_HOLE_ATTRIBUTE)
+        .map(|attribute| &attribute.data)
+    else {
+        return Ok(None);
+    };
+    let saved = collect_results(reader.array_names(names)?)?;
+    if !drill_part_copyable(part) || saved.len() != holes.len() || !saved.iter().zip(holes).all(|(saved, hole)| *saved == hole.dhid) {
+        return Ok(None);
+    }
+    let copied = copy_drill_part(writer, reader, part)?;
+    Ok(Some(copied))
+}
+
 fn reader_limits() -> omf_crate::file::Limits {
     omf_crate::file::Limits {
         // The index carries a saved schedule's rows: a year of hourly
@@ -2130,6 +2827,14 @@ fn read_container<R: omf_crate::file::ReadAt>(
             }
         }
     }
+    // Settings that fail to read, or to validate, are dropped for the
+    // defaults and said so, never half applied.
+    if let Some(value) = project.metadata.get(META_MODELLING) {
+        match ModellingSettings::read(value).filter(|settings| settings.problem().is_none()) {
+            Some(settings) => bundle.modelling = settings,
+            None => bundle.warnings.push(tr!("omf-modelling-settings-unreadable")),
+        }
+    }
     if let Some(value) = project.metadata.get(META_OPTIMIZATION) {
         match crate::app::io::parse_optimization_scenarios(&value.to_string()) {
             Ok(file) => bundle.optimization = Some(file),
@@ -2145,7 +2850,7 @@ fn read_container<R: omf_crate::file::ReadAt>(
     let unsupported_project_metadata = project
         .metadata
         .keys()
-        .filter(|key| key.as_str() != META_FOLDERS && key.as_str() != META_OPTIMIZATION && key.as_str() != META_REFERENCE_LINKS)
+        .filter(|key| key.as_str() != META_FOLDERS && key.as_str() != META_MODELLING && key.as_str() != META_OPTIMIZATION && key.as_str() != META_REFERENCE_LINKS)
         .cloned()
         .collect::<Vec<_>>();
     if !unsupported_project_metadata.is_empty() {
@@ -2153,6 +2858,7 @@ fn read_container<R: omf_crate::file::ReadAt>(
             .warnings
             .push(tr!("omf-unsupported-metadata-keys", keys = unsupported_project_metadata.join(", ").to_string()));
     }
+    let problems = problems.into_vec();
     if !problems.is_empty() {
         bundle.warnings.push(tr!("omf-validation-warnings", warnings = format!("{problems:?}")));
     }
@@ -2285,6 +2991,7 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
                     name: file_stem(self.source_name),
                     coordinate_reference_system: self.project_crs.clone(),
                     units: self.project_units.clone(),
+                    ..Default::default()
                 },
                 // The bundle's registry is the single source of truth for
                 // membership; a decoded `ProjectFile` never carries its own.
@@ -2320,6 +3027,27 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
                 self.read_textures(element)?;
                 return Ok(());
             }
+            // One that breaks a rule opens as the plain surfaces it is made of.
+            Some("prismoid_grid") => match self.read_prismoid_grid(element) {
+                Ok(loaded) => {
+                    let section = self.element_section(element, MemberKind::PrismoidGrid);
+                    let folder = self.element_folder(element, section);
+                    self.bundle.prismoid_grids.push(ImportedPrismoidGrid {
+                        preferred_id: element_id(element),
+                        source_name: element_source_name(element),
+                        source_format: element_source_format(element),
+                        loaded,
+                        is_loaded: !self.all_unloaded && style_loaded(element.metadata.get(META_STYLE)),
+                        folder,
+                        section,
+                    });
+                    return Ok(());
+                }
+                Err(error) => self
+                    .bundle
+                    .warnings
+                    .push(tr!("omf-prismoid-grid-not-kept", name = element_name(element).to_string(), error = format!("{error:#}"))),
+            },
             _ => {}
         }
 
@@ -2355,6 +3083,22 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
             .and_then(|name| self.bundle.folders.ensure(section, name))
     }
 
+    /// The quality `element`, a surface or a layer by `kind`, is marked
+    /// with. A mark that does not decode is said, and the item reads
+    /// unmarked.
+    fn element_quality(&mut self, element: &omf_crate::Element, kind: MemberKind) -> Option<QualityMark> {
+        let value = element.metadata.get(META_QUALITY)?;
+        QualityMark::deserialize(value)
+            .inspect_err(|_| {
+                let name = element.name.to_string();
+                self.bundle.warnings.push(match kind {
+                    MemberKind::Layer => tr!("omf-layer-quality-mark-unreadable", name = name),
+                    _ => tr!("omf-quality-mark-unreadable", name = name),
+                });
+            })
+            .ok()
+    }
+
     /// The section `element` says its item is shown under, or the one its kind
     /// naturally sits in when it says nothing.
     fn element_section(&mut self, element: &omf_crate::Element, kind: MemberKind) -> SectionKind {
@@ -2387,17 +3131,34 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
 
     /// Warn once when a drill-hole dataset's saved `incline:style` JSON named
     /// working sections the lenient reader had to pass over, so a malformed
-    /// entry stays visible without resetting the colours saved beside it.
+    /// entry stays visible without resetting the colours saved beside it. A
+    /// colour state unreadable as a whole is reported by the next function.
     /// Shared by the deferred and resident drill-hole read paths: `walk`
     /// sends a given element through exactly one of them per decode, so
     /// calling this from both never doubles the warning for one load.
     fn warn_skipped_working_sections(&mut self, name: &str, style: Option<&Value>) {
-        let Some(color) = style.and_then(|style| style.get("color")) else { return };
+        let Some(color) = style.and_then(|style| style.get("color")).filter(|color| !drill_color_unreadable(color)) else {
+            return;
+        };
         let count = skipped_working_sections(color);
         if count > 0 {
             self.bundle
                 .warnings
                 .push(tr!("omf-element-name-has-count-unreadable", name = name.to_string(), count = count.to_string()));
+        }
+    }
+
+    /// Warn for each other part of a drill-hole dataset's saved style the
+    /// lenient readers had to pass over or replace, once per load as above.
+    fn warn_unreadable_style_parts(&mut self, name: &str, style: Option<&Value>) {
+        let name = name.to_string();
+        if let Some(color) = style.and_then(|style| style.get("color")) {
+            // A state lost as a whole is said once, not part by part.
+            if drill_color_unreadable(color) {
+                self.bundle.warnings.push(tr!("omf-element-name-color-unreadable", name = name));
+            } else if saved_too_few_color_stops(color) {
+                self.bundle.warnings.push(tr!("omf-element-name-color-stops-unreadable", name = name));
+            }
         }
     }
 
@@ -2458,11 +3219,13 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
             let section = self.element_section(element, MemberKind::DrillHole);
             let folder = self.element_folder(element, section);
             self.warn_skipped_working_sections(&name, style);
+            self.warn_unreadable_style_parts(&name, style);
             self.bundle.drill_holes.push(ImportedDrillHoles {
                 preferred_id,
                 source_name,
                 source_format,
                 is_loaded: false,
+                payload_source: Some(locator.clone()),
                 deferred: Some((
                     locator,
                     AssetSummary {
@@ -2475,8 +3238,7 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
                     name,
                     dataset: Arc::new(DrillHoleDataset::new(Vec::new())),
                 },
-                color: style_value(style, "color").unwrap_or_else(crate::model::drill_hole::DrillColorState::for_logged_holes),
-                geophysics: style_geophysics(style),
+                color: style_drill_color(style),
                 folder,
                 section,
             });
@@ -2492,6 +3254,7 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
                 let spatial = Arc::new(crate::model::spatial::TriangleBvh::build(&mesh));
                 let section = self.element_section(element, MemberKind::Triangulation);
                 let folder = self.element_folder(element, section);
+                let quality = self.element_quality(element, MemberKind::Triangulation);
                 self.bundle.triangulations.push(ImportedTriangulation {
                     preferred_id,
                     source_name,
@@ -2521,6 +3284,7 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
                     raster_texture_id: style_value(style, "raster_texture_id"),
                     folder,
                     section,
+                    quality,
                 });
             }
             omf_crate::Geometry::PointSet(points) => {
@@ -2762,6 +3526,7 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
             {
                 document.set_layer_folder(layer_id, Some(folder));
             }
+            document.set_layer_quality(layer_id, self.element_quality(layer_element, MemberKind::Layer));
             let children = match &layer_element.geometry {
                 omf_crate::Geometry::Composite(layer) => layer.elements.as_slice(),
                 _ => std::slice::from_ref(layer_element),
@@ -2851,6 +3616,7 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
                 name: element_name(element).to_owned(),
                 coordinate_reference_system: self.project_crs.clone(),
                 units: self.project_units.clone(),
+                ..Default::default()
             },
             // The bundle's registry is the single source of truth for
             // membership; a decoded `ProjectFile` never carries its own.
@@ -3115,13 +3881,11 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
         self.push_triangulation(element, vertices, faces)
     }
 
-    fn read_grid_surface(&mut self, element: &omf_crate::Element, surface: &omf_crate::GridSurface) -> Result<()> {
+    /// A grid surface's cell sizes along `u` and `v`, and its height at every
+    /// corner: zero where the file stores none.
+    fn grid_surface_heights(&self, element: &omf_crate::Element, surface: &omf_crate::GridSurface) -> Result<([Vec<f64>; 2], Vec<f64>)> {
         let [u_sizes, v_sizes] = self.grid2_sizes(&surface.grid)?;
-        let u_edges = cumulative_edges(&u_sizes);
-        let v_edges = cumulative_edges(&v_sizes);
-        let width = u_edges.len();
-        let height = v_edges.len();
-        let vertex_count = width.checked_mul(height).with_context(|| tr!("err-omf-grid-vertex-overflow"))?;
+        let vertex_count = (u_sizes.len() + 1).checked_mul(v_sizes.len() + 1).with_context(|| tr!("err-omf-grid-vertex-overflow"))?;
         ensure_items(vertex_count as u64, &tr!("err-omf-items-grid-vertices"))?;
         let heights = if let Some(values) = &surface.heights {
             let values = collect_results(self.reader.array_scalars(values)?)?;
@@ -3137,6 +3901,15 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
         } else {
             vec![0.0; vertex_count]
         };
+        Ok(([u_sizes, v_sizes], heights))
+    }
+
+    fn read_grid_surface(&mut self, element: &omf_crate::Element, surface: &omf_crate::GridSurface) -> Result<()> {
+        let ([u_sizes, v_sizes], heights) = self.grid_surface_heights(element, surface)?;
+        let u_edges = cumulative_edges(&u_sizes);
+        let v_edges = cumulative_edges(&v_sizes);
+        let width = u_edges.len();
+        let vertex_count = heights.len();
         let origin = self.project_origin + DVec3::from_array(surface.orient.origin);
         let u = DVec3::from_array(surface.orient.u);
         let v = DVec3::from_array(surface.orient.v);
@@ -3178,6 +3951,7 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
         let color = style_value(style, "color").unwrap_or_else(|| element_color(element, [0.65, 0.68, 0.72, 1.0]));
         let section = self.element_section(element, MemberKind::Triangulation);
         let folder = self.element_folder(element, section);
+        let quality = self.element_quality(element, MemberKind::Triangulation);
         let payload_source = self.payload_locator();
         self.bundle.triangulations.push(ImportedTriangulation {
             preferred_id: element_id(element),
@@ -3205,6 +3979,7 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
             raster_texture_id: style_value(style, "raster_texture_id"),
             folder,
             section,
+            quality,
         });
         Ok(())
     }
@@ -3629,6 +4404,201 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
         transfers
     }
 
+    /// Rebuild a prismoid grid written by [`write_prismoid_grid`] from its
+    /// roof, floor, mask and cut cells; the outline is derived, so it is not
+    /// read.
+    fn read_prismoid_grid(&mut self, element: &omf_crate::Element) -> Result<LoadedPrismoidGrid> {
+        let name = element_name(element);
+        let omf_crate::Geometry::Composite(composite) = &element.geometry else {
+            bail!(tr!("err-omf-prismoid-not-composite", name = name.to_string()));
+        };
+        let part = |part_kind: &str| composite.elements.iter().find(|child| kind(child) == Some(part_kind));
+        let (Some(roof), Some(floor)) = (part("prismoid_roof"), part("prismoid_floor")) else {
+            bail!(tr!("err-omf-prismoid-no-roof-floor", name = name.to_string()));
+        };
+        let (omf_crate::Geometry::GridSurface(roof_surface), omf_crate::Geometry::GridSurface(floor_surface)) = (&roof.geometry, &floor.geometry) else {
+            bail!(tr!("err-omf-prismoid-not-grid-surfaces", name = name.to_string()));
+        };
+        let (sizes, roof_heights) = self.grid_surface_heights(roof, roof_surface)?;
+        let (floor_sizes, floor_heights) = self.grid_surface_heights(floor, floor_surface)?;
+        let orient = roof_surface.orient;
+        if orient != floor_surface.orient || sizes != floor_sizes {
+            bail!(tr!("err-omf-prismoid-lattices-differ", name = name.to_string()));
+        }
+        if orient.u[2].abs() > 1e-9 || orient.v[2].abs() > 1e-9 {
+            bail!(tr!("err-omf-prismoid-not-horizontal", name = name.to_string()));
+        }
+        // Heights are elevations above the orient's plane.
+        let base = self.project_origin + DVec3::from_array(orient.origin);
+        let [u_sizes, v_sizes] = sizes;
+        let lattice = Lattice {
+            origin: base.truncate(),
+            u: DVec2::new(orient.u[0], orient.u[1]),
+            v: DVec2::new(orient.v[0], orient.v[1]),
+            u_sizes,
+            v_sizes,
+        };
+        let mut active = vec![true; lattice.cell_count()];
+        let mut masked = vec![false; lattice.cell_count()];
+        let mut cell_values = Vec::new();
+        for attribute in roof.attributes.iter().filter(|attribute| attribute.location == omf_crate::Location::Primitives) {
+            match &attribute.data {
+                omf_crate::AttributeData::Boolean { values } if attribute.name == "active" => {
+                    ensure_items(values.item_count(), &tr!("err-omf-items-cell-mask"))?;
+                    active = collect_results(self.reader.array_booleans(values)?)?
+                        .into_iter()
+                        .map(|value| value.unwrap_or(true))
+                        .collect();
+                }
+                omf_crate::AttributeData::Boolean { values } if attribute.name == "masked" => {
+                    ensure_items(values.item_count(), &tr!("err-omf-items-cell-mask"))?;
+                    masked = collect_results(self.reader.array_booleans(values)?)?
+                        .into_iter()
+                        .map(|value| value.unwrap_or(false))
+                        .collect();
+                }
+                omf_crate::AttributeData::Number { values, .. } => cell_values.push(CellValues {
+                    name: attribute.name.clone(),
+                    unit: attribute.units.clone(),
+                    role: match attribute.metadata.get(META_ROLE).and_then(Value::as_str) {
+                        Some("density") => CellValueRole::Density,
+                        _ => CellValueRole::Quality,
+                    },
+                    values: read_numbers(self.reader, values)?,
+                }),
+                _ => {}
+            }
+        }
+        let elevations = |heights: Vec<f64>| heights.into_iter().map(|height| base.z + height).collect::<Vec<_>>();
+        let cut = match part("prismoid_cut") {
+            Some(cut) => self.read_prismoid_cut(cut, &lattice, name)?,
+            None => CutPrismoids::default(),
+        };
+        let grid = PrismoidGrid {
+            lattice,
+            roof: elevations(roof_heights),
+            floor: elevations(floor_heights),
+            active,
+            masked,
+            cell_values,
+            cut,
+        };
+        grid.check().with_context(|| tr!("err-omf-prismoid-grid", name = name.to_string()))?;
+        let style = element.metadata.get(META_STYLE);
+        let stratum = element.metadata.get(META_STRATUM).map(|record| Stratum::deserialize(record).ok().filter(Stratum::is_whole));
+        if let Some(None) = stratum {
+            self.bundle.warnings.push(tr!("omf-prismoid-stratum-dropped", name = name.to_string()));
+        }
+        let built_from = element.metadata.get(META_BUILT_FROM).map(|record| BuildRecord::deserialize(record).ok());
+        if let Some(None) = built_from {
+            self.bundle.warnings.push(tr!("omf-prismoid-record-dropped", name = name.to_string()));
+        }
+        let (color_by, shaded) = (style_value::<PrismoidColorBy>(style, "color_by"), style_value::<bool>(style, "shaded"));
+        let present = |key: &str| style.and_then(|style| style.get(key)).is_some();
+        if (color_by.is_none() && present("color_by")) || (shaded.is_none() && present("shaded")) {
+            self.bundle.warnings.push(tr!("omf-prismoid-style-dropped", name = name.to_string()));
+        }
+        Ok(LoadedPrismoidGrid {
+            name: name.to_owned(),
+            color: style_value(style, "color").unwrap_or_else(|| element_color(element, DEFAULT_PRISMOID_GRID_COLOR)),
+            summary: grid.summary(),
+            grid: Arc::new(grid),
+            color_by: color_by.unwrap_or_default(),
+            stratum: stratum.flatten(),
+            built_from: built_from.flatten(),
+            shaded: shaded.unwrap_or(false),
+        })
+    }
+
+    /// The cut cells of a prismoid grid from its `prismoid_cut` surface: its
+    /// triangles grouped by `cut_prismoid`, each cell given only the points
+    /// its triangles use, in the lattice frame. The means are worked out, not
+    /// read.
+    fn read_prismoid_cut(&mut self, element: &omf_crate::Element, lattice: &Lattice, name: &str) -> Result<CutPrismoids> {
+        let refused = |reason: String| anyhow::anyhow!(tr!("err-omf-prismoid-cut-malformed", name = name.to_string(), reason = reason));
+        let omf_crate::Geometry::Surface(surface) = &element.geometry else {
+            return Err(refused(tr!("err-omf-prismoid-cut-not-surface")));
+        };
+        let offset = self.project_origin + DVec3::from_array(surface.origin);
+        let vertices = self.read_vertices(&surface.vertices)?;
+        ensure_items(surface.triangles.item_count(), &tr!("err-omf-items-grid-faces"))?;
+        let triangles = self.reader.array_triangles_vec(&surface.triangles)?;
+        let number = |attribute_name: &str, location: omf_crate::Location| {
+            element.attributes.iter().find_map(|attribute| match &attribute.data {
+                omf_crate::AttributeData::Number { values, .. } if attribute.name == attribute_name && attribute.location == location => Some(values),
+                _ => None,
+            })
+        };
+        let Some(floors) = number("cut_floor", omf_crate::Location::Vertices) else {
+            return Err(refused(tr!("err-omf-prismoid-cut-missing-attribute", attribute = "cut_floor".to_owned())));
+        };
+        let Some(cells) = number("cut_prismoid", omf_crate::Location::Primitives) else {
+            return Err(refused(tr!("err-omf-prismoid-cut-missing-attribute", attribute = "cut_prismoid".to_owned())));
+        };
+        let (floors, cells) = (read_numbers(self.reader, floors)?, read_numbers(self.reader, cells)?);
+        group_prismoid_cut(lattice, offset, &vertices, &floors, &triangles, &cells).map_err(refused)
+    }
+}
+
+/// The cells of a cut surface's `triangles` over its `vertices`, each cell
+/// holding only the points its triangles use, in the lattice frame, with
+/// `floors` per vertex and `cells` per triangle read as they were saved.
+/// The reason it is malformed, when it is.
+fn group_prismoid_cut(lattice: &Lattice, offset: DVec3, vertices: &[DVec3], floors: &[Option<f64>], triangles: &[[u32; 3]], cells: &[Option<f64>]) -> Result<CutPrismoids, String> {
+    if floors.len() != vertices.len() || cells.len() != triangles.len() {
+        return Err(tr!(
+            "err-omf-prismoid-cut-length-mismatch",
+            vertices = vertices.len().to_string(),
+            floors = floors.len().to_string(),
+            triangles = triangles.len().to_string(),
+            cells = cells.len().to_string()
+        ));
+    }
+    let cell_count = lattice.cell_count();
+    let mut by_cell = std::collections::BTreeMap::<usize, Vec<[u32; 3]>>::new();
+    for (triangle, cell) in triangles.iter().zip(cells) {
+        let cell = cell
+            .filter(|cell| cell.fract() == 0.0 && *cell >= 0.0 && *cell < cell_count as f64)
+            .ok_or_else(|| cell.map_or_else(|| tr!("err-omf-prismoid-cut-no-cell"), |cell| tr!("err-omf-prismoid-cut-bad-cell", cell = cell.to_string())))?;
+        if triangle.iter().any(|index| *index as usize >= vertices.len()) {
+            return Err(tr!("err-omf-prismoid-cut-index-past-vertices"));
+        }
+        by_cell.entry(cell as usize).or_default().push(*triangle);
+    }
+    let mut grouped = Vec::with_capacity(by_cell.len());
+    for (cell, cell_triangles) in by_cell {
+        let mut local = std::collections::HashMap::new();
+        let mut points = Vec::new();
+        let mut remapped = Vec::with_capacity(cell_triangles.len());
+        for triangle in cell_triangles {
+            let mut mapped = [0u32; 3];
+            for (slot, index) in mapped.iter_mut().zip(triangle) {
+                *slot = match local.get(&index) {
+                    Some(found) => *found,
+                    None => {
+                        let (vertex, floor) = (
+                            vertices[index as usize] + offset,
+                            floors[index as usize].ok_or_else(|| tr!("err-omf-prismoid-cut-missing-floor", vertex = index.to_string()))?,
+                        );
+                        let at = points.len() as u32;
+                        points.push(CutPoint {
+                            plan: lattice.to_lattice(vertex.truncate()),
+                            roof: vertex.z,
+                            floor: offset.z + floor,
+                        });
+                        local.insert(index, at);
+                        at
+                    }
+                };
+            }
+            remapped.push(mapped);
+        }
+        grouped.push((cell, points, remapped));
+    }
+    Ok(CutPrismoids::build(lattice, grouped))
+}
+
+impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
     /// Rebuild a dataset written by [`write_drill_holes`].
     fn read_drill_dataset(&mut self, element: &omf_crate::Element) -> Result<Option<ImportedDrillHoles>> {
         use crate::model::drill_hole::{DrillInterval, TraceStation};
@@ -3649,6 +4619,7 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
         let positions = self.read_vertices(&collar_points.vertices).with_context(|| context(&tr!("err-omf-part-collars")))?;
         let (collar_holes, names) = self.read_drill_hole_category(collars).with_context(|| context(&tr!("err-omf-part-collars")))?;
         let diameters = self.read_drill_numbers(collars, "Diameter")?.unwrap_or_default();
+        let total_depths = self.read_drill_numbers(collars, "Total depth")?.unwrap_or_default();
         let mut holes = positions
             .iter()
             .enumerate()
@@ -3665,6 +4636,7 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
                 render_ranges: Vec::new(),
                 intervals: Vec::new(),
                 orientation_source: OrientationSource::Unknown,
+                total_depth: total_depths.get(index).copied().flatten().and_then(crate::model::drill_hole::recorded_total_depth),
             })
             .collect::<Vec<_>>();
 
@@ -3748,10 +4720,53 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
                 }
             }
         }
+        // A pair that cannot be read or placed is left out.
+        if let Some(logged) = element.metadata.get(META_LOGGED_INTERVALS).and_then(Value::as_object) {
+            for (index, pairs) in logged {
+                if let (Some(hole), Some(pairs)) = (index.parse::<usize>().ok().and_then(|index| holes.get_mut(index)), pairs.as_array()) {
+                    for pair in pairs {
+                        if let Ok((slot, logged)) = <(usize, crate::model::drill_hole::LoggedInterval)>::deserialize(pair)
+                            && slot < hole.intervals.len()
+                        {
+                            hole.intervals[slot].logged = Some(logged);
+                        }
+                    }
+                }
+            }
+        }
         if holes.is_empty() {
             return Ok(None);
         }
+        // Read against the collars' order, before `new` can fix another.
+        // Damaged readings are left out with a warning; see
+        // [`readings_or_warning`].
+        let geophysics = match part("drillhole_geophysics") {
+            Some(child) => {
+                let read = self
+                    .read_drill_geophysics(child, &holes, &element.name)
+                    .with_context(|| context(&tr!("err-omf-part-geophysics")));
+                readings_or_warning(read, &mut self.bundle.warnings, element_name(element))?
+            }
+            None => None,
+        };
         let mut dataset = DrillHoleDataset::new(holes);
+        dataset.geophysics = geophysics.map(Arc::new);
+        // A list holding a record that cannot be read is left out whole.
+        if let Some(stored) = element.metadata.get(META_CORRECTIONS) {
+            match Vec::<crate::model::drill_hole::Correction>::deserialize(stored) {
+                Ok(records) => dataset.corrections = records,
+                Err(_) => self.bundle.warnings.push(crate::i18n::tr!("omf-corrections-unreadable", name = element.name.clone())),
+            }
+        }
+        // Only columns a row still holds, in a hole or in a deletion's record:
+        // a name with no column behind it would let a later import of that
+        // name be written over.
+        let stored = element
+            .metadata
+            .get(META_DERIVED_COLUMNS)
+            .and_then(|value| std::collections::BTreeSet::<String>::deserialize(value).ok())
+            .unwrap_or_default();
+        dataset.restore_derived_columns(stored);
         // Resolved after construction: it is `new` that fixes the hole order
         // the stored names are looked up against.
         if let Some(value) = element.metadata.get(META_TIE_INS)
@@ -3782,6 +4797,8 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
         let folder = self.element_folder(element, section);
         let style = element.metadata.get(META_STYLE);
         self.warn_skipped_working_sections(element_name(element), style);
+        self.warn_unreadable_style_parts(element_name(element), style);
+        let payload_source = self.payload_locator();
         Ok(Some(ImportedDrillHoles {
             preferred_id: element_id(element),
             source_name: element_source_name(element),
@@ -3795,9 +4812,9 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
                 dataset,
             },
             deferred: None,
+            payload_source,
             is_loaded: style_loaded(style),
-            color: style_value(style, "color").unwrap_or_else(crate::model::drill_hole::DrillColorState::for_logged_holes),
-            geophysics: style_geophysics(style),
+            color: style_drill_color(style),
             folder,
             section,
         }))
@@ -3814,6 +4831,88 @@ impl<R: omf_crate::file::ReadAt> Decoder<'_, R> {
             bail!(tr!("err-omf-drillhole-category-missing", attribute = DRILL_HOLE_ATTRIBUTE.to_string()));
         };
         Ok((collect_results(self.reader.array_indices(values)?)?, collect_results(self.reader.array_names(names)?)?))
+    }
+
+    /// The readings [`write_drill_geophysics`] saved, or none when the child
+    /// holds no trace. Each hole's vertices come back as the runs the
+    /// metadata counts, at the first depth and step it gives for each, with
+    /// the scale it saved for a curve of no kind. The columns are streamed one
+    /// curve at a time into the run's own buffer, so at most one run and the
+    /// traces built so far are held.
+    fn read_drill_geophysics(&self, child: &omf_crate::Element, holes: &[DrillHole], name: &str) -> Result<Option<crate::model::geophysics::Geophysics>> {
+        use crate::model::geophysics::{Geophysics, HoleLogs, LogTrace, curve_key};
+
+        let mismatch = || tr!("err-omf-drillhole-geophysics-length-mismatch", name = name.to_string());
+        let saved = saved_geophysics(child)?;
+        let (vertex_holes, _) = self.read_drill_hole_category(child)?;
+        // Taken in order after the hole: a curve may share its name with a
+        // drawn one or with the hole's.
+        let curve_attributes = child.attributes.get(1..).unwrap_or_default();
+        if curve_attributes.len() != saved.curves.len() || curve_attributes.iter().zip(&saved.curves).any(|(attribute, curve)| attribute.name != curve.name) {
+            bail!(mismatch());
+        }
+
+        // The runs in vertex order, checked against the hole category.
+        let mut cursor = 0;
+        let mut by_hole = saved.holes.iter().map(|(index, runs)| Ok((index.parse::<usize>()?, runs))).collect::<Result<Vec<_>>>()?;
+        by_hole.sort_unstable_by_key(|(index, _)| *index);
+        let mut plan = Vec::<(usize, &SavedRun)>::new();
+        let mut hole_names = Vec::with_capacity(by_hole.len());
+        for (slot, (index, runs)) in by_hole.into_iter().enumerate() {
+            hole_names.push(holes.get(index).with_context(mismatch)?.dhid.clone());
+            for run in runs {
+                let end = cursor + run.count;
+                if run.count == 0 || end > vertex_holes.len() || run.sources.len() != saved.curves.len() {
+                    bail!(mismatch());
+                }
+                if vertex_holes[cursor..end].iter().any(|vertex| *vertex != Some(index as u32)) {
+                    bail!(mismatch());
+                }
+                plan.push((slot, run));
+                cursor = end;
+            }
+        }
+        if cursor != vertex_holes.len() {
+            bail!(mismatch());
+        }
+        drop(vertex_holes);
+
+        // Room for the readings is claimed before any curve is built.
+        let samples = plan.iter().map(|(_, run)| run.count * run.sources.iter().flatten().count()).sum::<usize>();
+        let reservation = crate::model::geophysics::reserve_readings(crate::model::geophysics::expected_bytes(samples))?;
+
+        let mut traces = (0..hole_names.len()).map(|_| Vec::<LogTrace>::new()).collect::<Vec<_>>();
+        let mut buffer = Vec::<Option<f64>>::new();
+        for (position, (curve, attribute)) in saved.curves.iter().zip(curve_attributes).enumerate() {
+            let omf_crate::AttributeData::Number { values, .. } = &attribute.data else {
+                bail!(mismatch());
+            };
+            ensure_items(values.item_count(), &tr!("err-omf-items-number-values"))?;
+            with_number_stream(self.reader, values, |numbers| {
+                for (slot, run) in &plan {
+                    buffer.clear();
+                    for _ in 0..run.count {
+                        buffer.push(numbers.next().with_context(mismatch)??);
+                    }
+                    let Some(source) = &run.sources[position] else {
+                        continue;
+                    };
+                    // A curve with nothing in its grid is left out.
+                    if let Ok(trace) = LogTrace::from_grid(curve.kind, source.fitted, run.start, run.step, &buffer) {
+                        let trace = trace.with_source(source.source.clone());
+                        traces[*slot].push(if curve.kind.is_none() { trace.with_key(curve_key(&curve.name)) } else { trace });
+                    }
+                }
+                if numbers.next().is_some() {
+                    bail!(mismatch());
+                }
+                Ok(())
+            })?;
+        }
+        let logged = hole_names.into_iter().zip(traces.into_iter().map(HoleLogs::new)).collect::<Vec<_>>();
+        let curve_names = saved.curves.iter().filter(|curve| curve.kind.is_none()).map(|curve| curve.name.clone()).collect();
+        let readings = Geophysics::with_reservation(logged, curve_names, reservation);
+        Ok((!readings.is_empty()).then_some(readings))
     }
 
     fn read_drill_numbers(&self, element: &omf_crate::Element, name: &str) -> Result<Option<Vec<Option<f64>>>> {
@@ -4150,6 +5249,20 @@ fn read_numbers<R: omf_crate::file::ReadAt>(reader: &omf_crate::file::Reader<R>,
     Ok(collect_results(integers)?.into_iter().map(|value| value.map(|value| value as f64)).collect())
 }
 
+/// Hand `read` a number column's values one at a time, as f64 whether it was
+/// saved as floats or as integers: the column is never held whole.
+fn with_number_stream<R: omf_crate::file::ReadAt, T>(
+    reader: &omf_crate::file::Reader<R>,
+    array: &omf_crate::Array<omf_crate::array_type::Number>,
+    read: impl FnOnce(&mut dyn Iterator<Item = std::result::Result<Option<f64>, omf_crate::error::Error>>) -> Result<T>,
+) -> Result<T> {
+    if let Ok(mut numbers) = reader.array_numbers(array)?.try_into_f64() {
+        return read(&mut numbers);
+    }
+    let mut integers = reader.array_numbers(array)?.try_into_i64()?.map(|value| value.map(|value| value.map(|value| value as f64)));
+    read(&mut integers)
+}
+
 fn cumulative_edges(sizes: &[f64]) -> Vec<f64> {
     let mut edges = Vec::with_capacity(sizes.len() + 1);
     edges.push(0.0);
@@ -4358,12 +5471,17 @@ fn style_value<T: serde::de::DeserializeOwned>(style: Option<&Value>, key: &str)
     T::deserialize(style?.get(key)?).ok()
 }
 
-/// A drill-hole dataset's geophysics link; a project saved before links has
-/// none.
-fn style_geophysics(style: Option<&Value>) -> Option<Arc<crate::model::geophysics::GeophysicsLink>> {
-    let mut link = style_value::<crate::model::geophysics::GeophysicsLink>(style, "geophysics")?;
-    link.sort();
-    Some(Arc::new(link))
+/// A drill-hole dataset's colour state, its ramp never left with too few
+/// stops to edit.
+fn style_drill_color(style: Option<&Value>) -> crate::model::drill_hole::DrillColorState {
+    let mut color = style_value(style, "color").unwrap_or_else(crate::model::drill_hole::DrillColorState::for_logged_holes);
+    color.settle_stops();
+    color
+}
+
+/// Whether a saved colour state is present but cannot be read as a whole.
+fn drill_color_unreadable(color: &Value) -> bool {
+    !color.is_null() && crate::model::drill_hole::DrillColorState::deserialize(color).is_err()
 }
 
 fn file_stem(path: &str) -> String {

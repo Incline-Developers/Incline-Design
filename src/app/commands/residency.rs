@@ -18,6 +18,9 @@ fn preserve_state(current: &ProjectItemState, replacement: &mut ProjectItemState
     state.deferred = replacement.deferred.take();
     state.summary = replacement.summary.take();
     state.restored_from = replacement.restored_from.take();
+    // What the payload was read from goes with the payload: an unloaded copy
+    // is copied out of it again on save, not read back to be written.
+    state.payload_source = replacement.payload_source.take();
     *replacement = state;
 }
 
@@ -29,7 +32,26 @@ impl<'a> App<'a> {
             ItemRef::DrillHole(id) => self.drill_holes.iter().find(|item| item.id == id).map(|item| &item.state),
             ItemRef::PointCloud(id) => self.point_clouds.iter().find(|item| item.id == id).map(|item| &item.state),
             ItemRef::Raster(id) => self.raster_textures.iter().find(|item| item.id == id).map(|item| &item.state),
+            ItemRef::PrismoidGrid(id) => self.prismoid_grids.iter().find(|item| item.id == id).map(|item| &item.state),
         }
+    }
+
+    /// Every project item the app holds, in the order the explorer lists the
+    /// collections. Paired with [`Self::project_item_state`] to ask which
+    /// items sit in a folder or a section.
+    pub(crate) fn project_item_refs(&self) -> impl Iterator<Item = ItemRef> + '_ {
+        let triangulations = self.triangulations.iter().map(|item| ItemRef::Triangulation(item.id));
+        let rasters = self.raster_textures.iter().map(|item| ItemRef::Raster(item.id));
+        let point_clouds = self.point_clouds.iter().map(|item| ItemRef::PointCloud(item.id));
+        let block_models = self.block_models.iter().map(|item| ItemRef::BlockModel(item.id));
+        let prismoid_grids = self.prismoid_grids.iter().map(|item| ItemRef::PrismoidGrid(item.id));
+        let drill_holes = self.drill_holes.iter().map(|item| ItemRef::DrillHole(item.id));
+        triangulations
+            .chain(rasters)
+            .chain(point_clouds)
+            .chain(block_models)
+            .chain(prismoid_grids)
+            .chain(drill_holes)
     }
 
     pub(crate) fn clone_project_item(&self, item: ItemRef) -> Option<OpenItem> {
@@ -43,6 +65,11 @@ impl<'a> App<'a> {
             ItemRef::DrillHole(id) => self.drill_holes.iter().find(|item| item.id == id).map(|item| OpenItem::DrillHole(Box::new(item.clone()))),
             ItemRef::PointCloud(id) => self.point_clouds.iter().find(|item| item.id == id).map(|item| OpenItem::PointCloud(Box::new(item.clone()))),
             ItemRef::Raster(id) => self.raster_textures.iter().find(|item| item.id == id).map(|item| OpenItem::Raster(Box::new(item.clone()))),
+            ItemRef::PrismoidGrid(id) => self
+                .prismoid_grids
+                .iter()
+                .find(|item| item.id == id)
+                .map(|item| OpenItem::PrismoidGrid(Box::new(item.clone()))),
         }
     }
 
@@ -88,6 +115,12 @@ impl<'a> App<'a> {
             }
             OpenItem::Raster(mut item) => {
                 if let Some(target) = self.raster_textures.iter_mut().find(|target| target.id == item.id) {
+                    preserve_state(&target.state, &mut item.state);
+                    *target = *item;
+                }
+            }
+            OpenItem::PrismoidGrid(mut item) => {
+                if let Some(target) = self.prismoid_grids.iter_mut().find(|target| target.id == item.id) {
                     preserve_state(&target.state, &mut item.state);
                     *target = *item;
                 }

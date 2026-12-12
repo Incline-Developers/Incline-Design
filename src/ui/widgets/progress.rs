@@ -10,10 +10,19 @@
 
 use thousands::Separable;
 
-use super::{context_menu::dropdown_menu, hint::Hint, toolbar::GROUP_CORNER_RADIUS};
+use super::{
+    context_menu::dropdown_menu,
+    hint::Hint,
+    toolbar::GROUP_CORNER_RADIUS,
+    transport::{Transport, transport_button},
+};
 use crate::{
     i18n::tr,
-    ui::{EditorState, state::TASK_HISTORY_LEN, widgets::shifted},
+    ui::{
+        EditorState,
+        state::{TASK_HISTORY_LEN, UiCommand},
+        widgets::shifted,
+    },
 };
 
 /// Space left above and below the ring, which is what sets its diameter: the
@@ -225,12 +234,13 @@ impl Deck {
 /// ring for every task running, oldest at the left, with the oldest's label
 /// and counts beside it. A finished task's ring stays full for a moment, then
 /// fades, and the rings to its left slide over into its place. Clicking the
-/// readout lists the last few tasks.
+/// readout lists the last few tasks, and stops the running ones that can be
+/// stopped, by a [`UiCommand::CancelTask`].
 ///
 /// Once the first task of the session has run the readout stays put, sitting
 /// at a full ring with the last task's "…: Finished" text; before then there
 /// is nothing to report and nothing is drawn (see [`has_task`]).
-pub(crate) fn draw_task_progress(ui: &mut egui::Ui, editor: &EditorState) {
+pub(crate) fn draw_task_progress(ui: &mut egui::Ui, editor: &EditorState, commands: &mut Vec<UiCommand>) {
     let now = ui.input(|input| input.time);
     let id = egui::Id::unique("status_task_rings");
     let mut deck = ui.ctx().data_mut(|data| data.get_temp::<Deck>(id)).unwrap_or_default();
@@ -251,7 +261,7 @@ pub(crate) fn draw_task_progress(ui: &mut egui::Ui, editor: &EditorState) {
     let response = draw_readout(ui, &deck, now, &status, &task);
     ui.ctx().data_mut(|data| data.insert_temp(id, deck));
     if let Some(response) = response {
-        dropdown_menu(&response, tr!("progress-recent-tasks"), LIST_WIDTH, |ui| draw_task_list(ui, editor));
+        dropdown_menu(&response, tr!("progress-recent-tasks"), LIST_WIDTH, |ui| draw_task_list(ui, editor, commands));
     }
 }
 
@@ -361,24 +371,40 @@ fn draw_readout(ui: &mut egui::Ui, deck: &Deck, now: f64, status: &str, task: &s
 /// The list the readout opens: the last tasks to finish, then the ones still
 /// running, newest at the bottom, up to [`TASK_HISTORY_LEN`] in all. Each row names the task, says
 /// how long it has run or ran, and ends in its ring.
-fn draw_task_list(ui: &mut egui::Ui, editor: &EditorState) {
-    let running = editor
-        .status_tasks
-        .iter()
-        .rev()
-        .map(|task| (task.text.as_str(), task.started.elapsed(), RingFill::of(task.progress)));
-    let finished = editor.task_history.iter().map(|task| (task.text.as_str(), task.duration, RingFill::Fraction(1.0)));
+fn draw_task_list(ui: &mut egui::Ui, editor: &EditorState, commands: &mut Vec<UiCommand>) {
+    let running = editor.status_tasks.iter().rev().map(|task| {
+        (
+            task.text.as_str(),
+            task.started.elapsed(),
+            RingFill::of(task.progress),
+            task.cancellable.then_some(task.ticket),
+        )
+    });
+    let finished = editor.task_history.iter().map(|task| (task.text.as_str(), task.duration, RingFill::Fraction(1.0), None));
     // Newest first, so the cap drops the oldest, then drawn the other way up.
     let rows: Vec<_> = running.chain(finished).take(TASK_HISTORY_LEN).collect();
-    for (name, duration, fill) in rows.into_iter().rev() {
-        draw_task_row(ui, name, &duration_label(duration), fill);
+    for (name, duration, fill, cancel) in rows.into_iter().rev() {
+        if draw_task_row(ui, name, &duration_label(duration), fill, cancel.is_some()) {
+            commands.extend(cancel.map(UiCommand::CancelTask));
+        }
     }
 }
 
-fn draw_task_row(ui: &mut egui::Ui, name: &str, time: &str, fill: RingFill) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), LIST_ROW_HEIGHT), egui::Sense::hover());
-    if !ui.is_rect_visible(rect) {
-        return;
+/// One row of the list; true when its Cancel button, drawn at the row's right
+/// end when `cancellable`, was clicked.
+fn draw_task_row(ui: &mut egui::Ui, name: &str, time: &str, fill: RingFill, cancellable: bool) -> bool {
+    let (full, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), LIST_ROW_HEIGHT), egui::Sense::hover());
+    if !ui.is_rect_visible(full) {
+        return false;
+    }
+    let mut cancelled = false;
+    let mut rect = full;
+    if cancellable {
+        let side = ui.spacing().interact_size.y.min(LIST_ROW_HEIGHT);
+        let button = egui::Rect::from_center_size(egui::pos2(full.right() - side / 2.0, full.center().y), egui::vec2(side, side));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(button));
+        cancelled = transport_button(&mut child, Transport::Close, None).clicked();
+        rect.set_right(full.right() - side - LIST_GAP);
     }
     let painter = ui.painter();
     let visuals = ui.visuals();
@@ -397,6 +423,7 @@ fn draw_task_row(ui: &mut egui::Ui, name: &str, time: &str, fill: RingFill) {
     let name_pos = egui::pos2(rect.left(), rect.center().y - name_galley.size().y / 2.0);
     painter.galley(name_pos, name_galley, visuals.strong_text_color());
     painter.galley(time_pos, time_galley, visuals.weak_text_color());
+    cancelled
 }
 
 /// How long a task ran, to the second under an hour and to the minute past it.

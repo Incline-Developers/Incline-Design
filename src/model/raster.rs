@@ -48,6 +48,11 @@ pub(crate) struct OpenRasterTexture {
     pub(crate) world_to_uv: [f64; 6],
     pub(crate) projection: String,
     pub(crate) driver_name: String,
+    /// Runtime only: draw each texel as a block, for maps of one value per
+    /// cell.
+    pub(crate) nearest: bool,
+    /// Runtime only: drawn on its drape alone, never flat in plan view.
+    pub(crate) draped_only: bool,
 }
 
 /// Build a bounded render preview from retained full-resolution RGBA pixels.
@@ -97,6 +102,11 @@ impl OpenRasterTexture {
     /// cannot be inverted.
     pub(crate) fn world_footprint(&self) -> Option<(glam::DVec2, glam::DVec2)> {
         footprint(self.world_to_uv)
+    }
+
+    /// Whether an exact top-down view draws the image flat behind the scene.
+    pub(crate) fn shows_in_plan_view(&self) -> bool {
+        self.state.is_visible() && !self.draped_only
     }
 }
 

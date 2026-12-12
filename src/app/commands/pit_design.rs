@@ -1895,6 +1895,7 @@ mod tests {
             mesh: Arc::new(mesh),
             edges: Vec::new(),
             surface_type: crate::ui::state::TriSurfaceType::Surface,
+            quality: None,
         };
         let (ids, commands) = app.add_triangulation_commands(vec![crate::app::commands::triangulation::session::new_triangulation(built, SectionKind::Triangulations)]);
         app.execute_edit(Command::Batch(commands));

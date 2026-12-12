@@ -108,7 +108,6 @@ impl App<'_> {
         self.poll_saves();
         self.refresh_project_lock();
         self.poll_file_dialogs();
-        self.sync_geophysics();
         self.serve_mcp();
         self.poll_mcp_waits();
         self.poll_background_work();
@@ -129,7 +128,7 @@ impl App<'_> {
             let drawn = super::events::drawn_surfaces(
                 &self.editor,
                 false,
-                &self.triangulations,
+                crate::app::commands::prismoid_grid::with_prismoid_scene(&self.triangulations, &self.prismoid_scene),
                 &self.solid_view_body,
                 &self.reserves_scene,
                 &self.schedule_animation,

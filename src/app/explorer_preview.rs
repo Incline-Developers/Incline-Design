@@ -15,7 +15,10 @@ use glam::DVec3;
 use crate::{
     app::{App, jobs::JobKey},
     i18n::tr,
-    model::{ItemRef, LayerId, Object, OpenItem, block_model::BlockModelId, drill_hole::DrillHoleId, point_cloud::PointCloudId, triangulation::TriangulationId},
+    model::{
+        ItemRef, LayerId, Object, OpenItem, block_model::BlockModelId, drill_hole::DrillHoleId, point_cloud::PointCloudId, prismoid_grid::PrismoidGridId,
+        triangulation::TriangulationId,
+    },
     ui::state::{ExplorerPreview, PreviewLine, PreviewStatus, PreviewSubject},
 };
 
@@ -353,7 +356,7 @@ fn item_bounds(item: &OpenItem) -> Option<(DVec3, DVec3)> {
         OpenItem::BlockModel(model) => Some(model.world_bounds.unwrap_or((model.model.metadata.lower, model.model.metadata.upper))),
         OpenItem::DrillHole(holes) => holes.dataset.bounds,
         OpenItem::PointCloud(cloud) => (!cloud.points.is_empty()).then_some(cloud.bounds),
-        OpenItem::Raster(_) => None,
+        OpenItem::Raster(_) | OpenItem::PrismoidGrid(_) => None,
     }
 }
 
@@ -376,6 +379,7 @@ fn preview_ref(source: ItemRef) -> ItemRef {
         ItemRef::DrillHole(_) => ItemRef::DrillHole(DrillHoleId(PREVIEW_ID)),
         ItemRef::PointCloud(_) => ItemRef::PointCloud(PointCloudId(PREVIEW_ID)),
         ItemRef::Raster(id) => ItemRef::Raster(id),
+        ItemRef::PrismoidGrid(_) => ItemRef::PrismoidGrid(PrismoidGridId(PREVIEW_ID)),
     }
 }
 
@@ -387,6 +391,7 @@ pub(crate) fn set_item_id(item: &mut OpenItem, to: ItemRef) {
         (OpenItem::DrillHole(item), ItemRef::DrillHole(id)) => item.id = id,
         (OpenItem::PointCloud(item), ItemRef::PointCloud(id)) => item.id = id,
         (OpenItem::Raster(item), ItemRef::Raster(id)) => item.id = id,
+        (OpenItem::PrismoidGrid(item), ItemRef::PrismoidGrid(id)) => item.id = id,
         _ => {}
     }
 }
