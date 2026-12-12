@@ -564,6 +564,24 @@ fn folder_group<Z: DropZone>(ui: &mut egui::Ui, section: SectionKind, folder: &F
             ui.close();
         }
         context_menu_separator(ui);
+        // As a section heading's menu does, for what is filed in here.
+        if ContextMenuAction::new(tr!("common-reveal-all")).show(ui).clicked() {
+            commands.push(UiCommand::SetFolderVisible {
+                section,
+                folder: folder.id,
+                visible: true,
+            });
+            ui.close();
+        }
+        if ContextMenuAction::new(tr!("common-hide-all")).show(ui).clicked() {
+            commands.push(UiCommand::SetFolderVisible {
+                section,
+                folder: folder.id,
+                visible: false,
+            });
+            ui.close();
+        }
+        context_menu_separator(ui);
         // Removing a folder is not deleting what is in it: its members return
         // to the section root.
         if ContextMenuAction::new(tr!("explorer-remove-collection")).show(ui).clicked() {

@@ -907,6 +907,10 @@ impl<'a> App<'a> {
                 self.set_section_visible(section, visible);
                 Ok(())
             }
+            UiCommand::SetFolderVisible { section, folder, visible } => {
+                self.set_folder_visible(section, folder, visible);
+                Ok(())
+            }
             UiCommand::SetSectionLocked(section, locked) => {
                 self.set_section_locked(section, locked);
                 Ok(())

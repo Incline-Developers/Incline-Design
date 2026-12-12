@@ -1,5 +1,5 @@
-//! Bulk show/hide/lock actions for one explorer section, as offered by the
-//! right-click menu on each section heading.
+//! Bulk show/hide/lock actions for one explorer section or folder, as
+//! offered by the right-click menus on their headings.
 //!
 //! Eye and lock actions apply to every row. Hiding leaves rows loaded;
 //! revealing loads any that are not.
@@ -7,7 +7,7 @@
 use crate::{
     app::App,
     i18n::tr,
-    model::{Command, ItemRef, LayerId, MemberKind, SceneEntityId, SectionKind},
+    model::{Command, FolderId, ItemRef, LayerId, MemberKind, SceneEntityId, SectionKind},
     ui::state::ExplorerSection,
     userspace_log,
 };
@@ -20,6 +20,19 @@ use crate::{
 fn section_layer_tag(section: ExplorerSection) -> Option<SectionKind> {
     let tag = section.kind();
     tag.admits(MemberKind::Layer).then_some(tag)
+}
+
+/// The scene entity an item draws as. A raster has none of its own: its
+/// lock lives in `EditorState::locked_rasters` instead.
+fn item_entity(item: ItemRef) -> Option<SceneEntityId> {
+    match item {
+        ItemRef::Triangulation(id) => Some(SceneEntityId::Triangulation(id)),
+        ItemRef::PointCloud(id) => Some(SceneEntityId::PointCloud(id)),
+        ItemRef::BlockModel(id) => Some(SceneEntityId::BlockModel(id)),
+        ItemRef::DrillHole(id) => Some(SceneEntityId::DrillHole(id)),
+        ItemRef::PrismoidGrid(id) => Some(SceneEntityId::PrismoidGrid(id)),
+        ItemRef::Raster(_) => None,
+    }
 }
 
 impl<'a> App<'a> {
@@ -44,17 +57,7 @@ impl<'a> App<'a> {
     /// raster has no scene entity of its own, and its lock lives in
     /// `EditorState::locked_rasters` instead.
     fn section_entities(&self, section: ExplorerSection) -> Vec<SceneEntityId> {
-        self.section_items(section)
-            .into_iter()
-            .filter_map(|item| match item {
-                ItemRef::Triangulation(id) => Some(SceneEntityId::Triangulation(id)),
-                ItemRef::PointCloud(id) => Some(SceneEntityId::PointCloud(id)),
-                ItemRef::BlockModel(id) => Some(SceneEntityId::BlockModel(id)),
-                ItemRef::DrillHole(id) => Some(SceneEntityId::DrillHole(id)),
-                ItemRef::PrismoidGrid(id) => Some(SceneEntityId::PrismoidGrid(id)),
-                ItemRef::Raster(_) => None,
-            })
-            .collect()
+        self.section_items(section).into_iter().filter_map(item_entity).collect()
     }
 
     /// Project items tagged `section`, following each item's own
@@ -71,28 +74,120 @@ impl<'a> App<'a> {
     /// step. Showing loads whatever is unloaded; hiding unloads nothing.
     pub(crate) fn set_section_visible(&mut self, section: ExplorerSection, visible: bool) {
         let layer_tag = section_layer_tag(section);
-        if let (Some(tag), true) = (layer_tag, visible) {
-            let needed = self
+        let layers = layer_tag.map(|tag| self.section_layer_ids(tag)).unwrap_or_default();
+        // Individual objects hidden from the canvas menu own no explorer
+        // row, so revealing the Designs section is where they come back.
+        let objects = visible && layer_tag == Some(SectionKind::Designs);
+        let items = self.section_items(section);
+        let Some(changed) = self.set_rows_visible(items, layers, visible, objects, move |app| app.set_section_visible(section, visible)) else {
+            return;
+        };
+        userspace_log!(
+            "{}",
+            tr!(
+                "cmd-section-verb-count-item-s-section",
+                verb = (if visible { "Revealed" } else { "Hid" }).to_string(),
+                count = changed.to_string(),
+                section = section.label().to_string()
+            )
+        );
+    }
+
+    /// Show or hide everything filed in one explorer folder (a collection),
+    /// as a single undo step, as its heading's right-click menu does.
+    /// Showing loads whatever is unloaded; hiding unloads nothing.
+    pub(crate) fn set_folder_visible(&mut self, section: SectionKind, folder: FolderId, visible: bool) {
+        let Some(project) = self.workspace.active_project() else {
+            return;
+        };
+        let name = project
+            .project
+            .folders
+            .folders(section)
+            .iter()
+            .find(|entry| entry.id == folder)
+            .map(|entry| entry.name.clone())
+            .unwrap_or_default();
+        let layers: Vec<LayerId> = project
+            .project
+            .document
+            .layers()
+            .iter()
+            .filter(|layer| layer.section == section && layer.folder == Some(folder))
+            .map(|layer| layer.id)
+            .collect();
+        let items = self.folder_items(section, folder);
+        let Some(changed) = self.set_rows_visible(items, layers, visible, false, move |app| app.set_folder_visible(section, folder, visible)) else {
+            return;
+        };
+        userspace_log!(
+            "{}",
+            tr!(
+                "cmd-section-verb-count-item-s-section",
+                verb = (if visible { "Revealed" } else { "Hid" }).to_string(),
+                count = changed.to_string(),
+                section = name
+            )
+        );
+    }
+
+    /// Project items filed in `folder` of `section`.
+    pub(crate) fn folder_items(&self, section: SectionKind, folder: FolderId) -> Vec<ItemRef> {
+        let filed = |state: &crate::model::project::ProjectItemState| state.section == section && state.folder == Some(folder);
+        let triangulations = self.triangulations.iter().filter(|item| filed(&item.state)).map(|item| ItemRef::Triangulation(item.id));
+        let rasters = self.raster_textures.iter().filter(|item| filed(&item.state)).map(|item| ItemRef::Raster(item.id));
+        let point_clouds = self.point_clouds.iter().filter(|item| filed(&item.state)).map(|item| ItemRef::PointCloud(item.id));
+        let block_models = self.block_models.iter().filter(|item| filed(&item.state)).map(|item| ItemRef::BlockModel(item.id));
+        let drill_holes = self.drill_holes.iter().filter(|item| filed(&item.state)).map(|item| ItemRef::DrillHole(item.id));
+        let prismoid_grids = self.prismoid_grids.iter().filter(|item| filed(&item.state)).map(|item| ItemRef::PrismoidGrid(item.id));
+        triangulations
+            .chain(rasters)
+            .chain(point_clouds)
+            .chain(block_models)
+            .chain(drill_holes)
+            .chain(prismoid_grids)
+            .collect()
+    }
+
+    /// Show or hide `items` and `layers` together as one undo step, as the
+    /// explorer's eye does to each: showing loads what is unloaded, hiding
+    /// unloads nothing. `objects` also brings back design objects hidden one
+    /// at a time from the canvas. Layers that are not read in yet are read
+    /// first, and `again` runs once they are, in place of this call, which
+    /// then answers `None`; otherwise it answers how many rows changed.
+    pub(crate) fn set_rows_visible(&mut self, items: Vec<ItemRef>, layers: Vec<LayerId>, visible: bool, objects: bool, again: impl FnOnce(&mut App<'a>) + 'a) -> Option<usize> {
+        if visible {
+            let needed: Vec<LayerId> = self
                 .workspace
                 .active_document()
-                .map(|document| {
-                    document
-                        .deferred_layers
-                        .keys()
-                        .copied()
-                        .filter(|id| document.layer(*id).is_some_and(|layer| layer.section == tag))
-                        .collect()
-                })
+                .map(|document| layers.iter().copied().filter(|id| document.deferred_layers.contains_key(id)).collect())
                 .unwrap_or_default();
-            if self.restore_layers_for(needed, move |app| app.set_section_visible(section, visible)) {
-                return;
+            if self.restore_layers_for(needed, again) {
+                return None;
             }
         }
+        let commands = self.rows_visible_commands(&items, &layers, visible, objects);
+        let changed = commands.len();
+        if visible {
+            // Clear any remaining transient overrides when revealing rows.
+            for entity in items.iter().filter_map(|item| item_entity(*item)) {
+                self.editor.hidden_handles.remove(&entity);
+            }
+        }
+        if !commands.is_empty() {
+            self.execute_edit(Command::Batch(commands));
+        }
+        self.invalidate_geometry();
+        Some(changed)
+    }
+
+    /// The edits that show or hide `items` and `layers`, as
+    /// [`Self::set_rows_visible`] makes them, for a caller that puts them in
+    /// one undo step with others. Layers not read in yet are left out.
+    pub(crate) fn rows_visible_commands(&self, items: &[ItemRef], layers: &[LayerId], visible: bool, objects: bool) -> Vec<Command> {
         let mut commands = Vec::new();
-        if let Some(tag) = layer_tag
-            && let Some(document) = self.workspace.active_document()
-        {
-            for layer in document.layers().iter().filter(|layer| layer.section == tag) {
+        if let Some(document) = self.workspace.active_document() {
+            for layer in document.layers().iter().filter(|layer| layers.contains(&layer.id)) {
                 // Revealing loads what is unloaded and shows what is hidden;
                 // hiding leaves everything loaded.
                 if visible && !layer.loaded {
@@ -110,15 +205,12 @@ impl<'a> App<'a> {
                     });
                 }
             }
-            // Individual objects hidden from the canvas menu own no
-            // explorer row, so this is where they come back.
-            if visible && tag == SectionKind::Designs {
+            if objects {
                 commands.extend(document.hidden_object_ids().map(|id| Command::SetObjectHidden { id, before: true, after: false }));
             }
         }
-        // This half always runs; it is empty for the layer-only sections.
-        commands.extend(self.section_items(section).into_iter().filter_map(|item| {
-            self.item_style_command(item, |style| {
+        commands.extend(items.iter().filter_map(|item| {
+            self.item_style_command(*item, |style| {
                 if visible {
                     style.with_loaded(true).with_hidden(false)
                 } else if style.loaded() {
@@ -128,27 +220,7 @@ impl<'a> App<'a> {
                 }
             })
         }));
-
-        let changed = commands.len();
-        if visible {
-            // Clear any remaining transient overrides when revealing rows.
-            for entity in self.section_entities(section) {
-                self.editor.hidden_handles.remove(&entity);
-            }
-        }
-        if !commands.is_empty() {
-            self.execute_edit(Command::Batch(commands));
-        }
-        userspace_log!(
-            "{}",
-            tr!(
-                "cmd-section-verb-count-item-s-section",
-                verb = (if visible { "Revealed" } else { "Hid" }).to_string(),
-                count = changed.to_string(),
-                section = section.label().to_string()
-            )
-        );
-        self.invalidate_geometry();
+        commands
     }
 
     /// Lock or unlock every item in one explorer section.

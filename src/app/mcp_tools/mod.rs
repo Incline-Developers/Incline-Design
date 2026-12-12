@@ -314,6 +314,9 @@ impl App<'_> {
     fn dispatch_mcp_tool(&mut self, params: &Value) -> Value {
         let arguments = &params["arguments"];
         let name = params["name"].as_str().unwrap_or_default();
+        if let Some(message) = groups::missing_arguments(name, arguments) {
+            return failed(message);
+        }
         if name == "load_tools" {
             return self.mcp_load_tools(arguments);
         }

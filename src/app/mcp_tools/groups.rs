@@ -94,7 +94,7 @@ fn load_tools_definition() -> Value {
         "name": "load_tools",
         "title": "Load more tools",
         "description": format!(
-            "Add a group of tools to those listed, for work the ones listed do not cover. The groups: {}. Loads what is asked for and answers with the tools added and their schemas; the tool list then includes them.",
+            "Add a group of tools to those listed, for work the ones listed do not cover. The groups: {}. Loads what is asked for and answers with the names of the tools added; the tool list then includes them, with their schemas.",
             groups.join("; ")
         ),
         "inputSchema": {
@@ -105,6 +105,7 @@ fn load_tools_definition() -> Value {
                     "items": { "type": "string", "enum": GROUPS.iter().map(|group| group.name).chain(["all"]).collect::<Vec<_>>() },
                     "description": "The groups to load; all loads every group.",
                 },
+                "schemas": { "type": "boolean", "description": "Answer with each added tool's description and schema too, for a client that does not fetch the tool list again when told it changed. False if left out: the names only." },
             },
             "required": ["groups"],
             "additionalProperties": false,
@@ -129,6 +130,37 @@ pub(super) fn listed(loaded: &BTreeSet<&'static str>) -> Vec<Value> {
         tool["_meta"] = json!({ "anthropic/alwaysLoad": true });
     }
     tools
+}
+
+/// The definition of the tool named `name`, loaded or not.
+pub(super) fn definition(name: &str) -> Option<Value> {
+    core().into_iter().chain(GROUPS.iter().flat_map(|group| (group.tools)())).find(|tool| tool["name"] == name)
+}
+
+/// Why `arguments` cannot be what a call of `name` meant, when the arguments
+/// its schema requires are missing: said up front, and saying when none came
+/// at all, which is a client that sent the call before it knew the tool's
+/// schema (one just loaded), rather than one that left a value out.
+pub(super) fn missing_arguments(name: &str, arguments: &Value) -> Option<String> {
+    let tool = definition(name)?;
+    let missing: Vec<&str> = tool["inputSchema"]["required"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|key| arguments.get(*key).is_none())
+        .collect();
+    if missing.is_empty() {
+        return None;
+    }
+    let empty = arguments.as_object().is_none_or(serde_json::Map::is_empty);
+    Some(if empty {
+        format!(
+            "No arguments arrived with this call of {name}, which needs {}. If they were given, the client sent the call before it had the tool's schema (a tool just loaded with load_tools): call it again.",
+            missing.join(", ")
+        )
+    } else {
+        format!("{name} needs {}, which did not arrive with this call.", missing.join(", "))
+    })
 }
 
 /// Whether the tool named `name` only reads, as its `readOnlyHint` says,
@@ -174,24 +206,41 @@ impl App<'_> {
         if !added.is_empty() {
             self.mcp_outbox.push(json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" }));
         }
-        // Their schemas too, for a client that does not fetch the list again:
-        // the tools answer when called by name either way.
-        let tools: Vec<Value> = GROUPS
-            .iter()
-            .filter(|group| added.contains(&group.name))
-            .flat_map(|group| (group.tools)())
-            .map(|tool| json!({ "name": tool["name"], "description": tool["description"], "inputSchema": tool["inputSchema"] }))
-            .collect();
+        // Names only: the client fetches the list again on the notice, and
+        // the schemas of a whole group run to tens of thousands of tokens,
+        // which a client that keeps results in context pays for twice. A
+        // client that does not refetch asks for them with schemas.
+        let tools = GROUPS.iter().filter(|group| added.contains(&group.name)).flat_map(|group| (group.tools)());
+        let added_tools: Vec<Value> = if arguments["schemas"].as_bool().unwrap_or(false) {
+            tools
+                .map(|tool| json!({ "name": tool["name"], "description": tool["description"], "inputSchema": tool["inputSchema"] }))
+                .collect()
+        } else {
+            tools.map(|tool| tool["name"].clone()).collect()
+        };
         ok(&json!({
             "loaded": self.mcp_loaded_groups.iter().collect::<Vec<_>>(),
-            "added": tools,
+            "added": added_tools,
         }))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::reads_only;
+    use serde_json::json;
+
+    use super::{missing_arguments, reads_only};
+
+    #[test]
+    fn says_when_required_arguments_did_not_arrive() {
+        let none = missing_arguments("style_drillholes", &json!({})).expect("id is required");
+        assert!(none.contains("No arguments arrived"), "{none}");
+        let some = missing_arguments("set_visibility", &json!({ "kind": "surface", "id": 1 })).expect("visible is required");
+        assert!(some.contains("visible"), "{some}");
+        assert!(missing_arguments("set_visibility", &json!({ "items": [], "visible": true })).is_none());
+        assert!(missing_arguments("get_project", &json!({})).is_none());
+        assert!(missing_arguments("no_such_tool", &json!({})).is_none());
+    }
 
     #[test]
     fn only_changes_count_as_work() {
