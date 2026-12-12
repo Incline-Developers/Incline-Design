@@ -25,6 +25,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Check AGENTS.md size
+        run: test -f AGENTS.md && test "$(wc -c < AGENTS.md)" -le 10240 || { echo "AGENTS.md is missing or over 10240 bytes"; exit 1; }
+
       - name: Install repository toolchain
         run: rustup show
 
