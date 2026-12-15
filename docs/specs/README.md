@@ -23,8 +23,8 @@ PRs into main. Closed as completed means built; closed as not planned
 means turned down.
 
 Once a spec is built, its file stays as the record of what was asked for,
-and is not edited. If the code has changed since, the code is right. A
-later change gets its own spec.
+and is not edited. If the code has changed since, leave both alone and
+say so. A later change gets its own spec.
 
 Most of Incline was built before this folder existed, so most features
 have no spec here. The code is their record. Changing one starts with a
