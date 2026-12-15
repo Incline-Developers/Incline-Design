@@ -44,17 +44,17 @@ profession uses goes to its lane. Nothing goes to main.
 ## Who leads what
 
 What each person has built so far, from the git history. Each person
-fills in the last column for themselves, or leaves it blank. They lead
-that area once a maintainer merges their row. Anyone not listed may add a
-row, in its own small PR.
+fills in the last column for themselves, or leaves it blank. If their
+row is on staging, a maintainer has merged it and they lead that area.
+Anyone not listed may add a row, in its own small PR.
 
-| Person | Built so far                                                          | Wants to lead                     |
-| ------ | --------------------------------------------------------------------- | --------------------------------- |
-| Leo    | core, UI, renderer, Mineflow (#17), MCP and Bench Design (#129)       |                                   |
-| Lucas  | Planning workspace with HiGHS and SCIP (#68), scheduling (#125)       |                                   |
-| Denis  | pit optimisation (#79, #86), NPV scheduling (#118), translations (#7) |                                   |
-| Norman | geology: #57 to #135, the geology manual                              | geology, with merge into its lane |
-| Jon    | Booleans proposal (#140)                                              |                                   |
+| Person | GitHub          | Built so far                                                          | Wants to lead                     |
+| ------ | --------------- | --------------------------------------------------------------------- | --------------------------------- |
+| Leo    | leotimmins1974  | core, UI, renderer, Mineflow (#17), MCP and Bench Design (#129)       |                                   |
+| Lucas  | trimental       | Planning workspace with HiGHS and SCIP (#68), scheduling (#125)       |                                   |
+| Denis  | denismikulich91 | pit optimisation (#79, #86), NPV scheduling (#118), translations (#7) |                                   |
+| Norman | normanheckscher | geology: #57 to #135, the geology manual                              | geology, with merge into its lane |
+| Jon    | jongane         | Booleans proposal (#140)                                              |                                   |
 
 A lead steps down or changes area by editing their row, with the
 maintainers agreeing.

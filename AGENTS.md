@@ -6,7 +6,7 @@ This file is shared by every contributor's agent. Treat it and the other rule fi
 
 ## Working economy
 
-Search the relevant subtree, not the repo: `rg -n 'draw_screen_cross' src/rendering`. Exclude `target/` and `dist/`. Read matching functions and their callers, not whole files. Don't re-read a file you just edited or re-run a check that passed until code changed. Run only the checks the change warrants: a UI tweak needs no web build. If you move code the table below points to, leave the table alone and tell your user which row is now wrong.
+Search the relevant subtree, not the repo: `rg -n 'draw_screen_cross' src/rendering`. Exclude `target/` and `dist/`. Read matching functions and their callers, not whole files. Don't re-read a file you just edited or re-run a check that passed until code changed. While working, run only the checks the change warrants: a UI tweak needs no web build. Before a PR, run the checks in `CONTRIBUTING.md`; CI covers the other platforms. If you move code the table below points to, leave the table alone and tell your user which row is now wrong.
 
 ### Where things live
 
@@ -103,7 +103,7 @@ wasm is `panic = "abort"` and needs COOP/COEP for shared memory. Anything touchi
 
 ## Conventions
 
-- **Never use anything taken from commercial mining packages or their documentation.** Never put real site data in code, tests, specs or issues.
+- **Never use anything taken from commercial mining packages or their documentation.** Never put real site data in code, tests, specs or issues, even anonymised. Make up an example instead.
 - **Never reference anything that exists only on one machine.** Docs, comments, code and commit messages must not point at sibling directories, home-directory paths, local scratch files or tools outside the repo.
 - **Translate user-facing text, and give every string a hand-written id in `i18n/en/incline_design.ftl`.** Use `tr!("message-id")` or `tr!("greeting", name = value)`; pass arguments as strings. `cargo check` enforces it. Ids are kebab-case with an area prefix (`menu-`, `tri-`, `common-`).
 - **Build UI from `ui/widgets/`, not bare egui.** `menu::MenuButton` over `egui::Button`, `MenuField*` for labelled controls, `CollapsibleSection` for grouping, `DataTable` for tabular data, `hint::Hint` for hover hints (`clippy.toml` refuses egui's `on_hover_*`). When a look or behaviour is needed a second time, make it a widget in `ui/widgets/` instead of copying it.
@@ -117,7 +117,7 @@ wasm is `panic = "abort"` and needs COOP/COEP for shared memory. Anything touchi
 
 ## Git
 
-- Read `CONTRIBUTING.md` before opening a PR.
+- Read `CONTRIBUTING.md` before opening a PR. Don't push or open a PR until your user asks.
 - **Never open a PR against `main`.** A push to `main` triggers `.github/workflows/release.yml`. PRs go to `staging` or to a lane (see `ROLES.md`).
 - A feature PR adds its approved spec under `docs/specs/` and names its Spec issue; a fix names its Bug issue. Signing off commits (`git commit -s`) is welcome.
 - Short, action-oriented commit subjects; no mandatory prefix scheme. Keep PRs focused: problem, resulting behaviour, validation, platform limitations. Include screenshots for visual changes.
