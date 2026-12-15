@@ -6,11 +6,11 @@ This file is shared by every contributor's agent. Change it only in its own smal
 
 ## Working economy
 
-Search the relevant subtree, not the repo: `rg -n 'draw_screen_cross' src/rendering`. Exclude `target/` and `dist/`. Read matching functions and their callers, not whole files. Don't re-read a file you just edited or re-run a check that passed until code changed. Run only the checks the change warrants: a UI tweak needs no web build. Keep the table below current when moving code.
+Search the relevant subtree, not the repo: `rg -n 'draw_screen_cross' src/rendering`. Exclude `target/` and `dist/`. Read matching functions and their callers, not whole files. Don't re-read a file you just edited or re-run a check that passed until code changed. Run only the checks the change warrants: a UI tweak needs no web build. If you move code the table below points to, update the table in its own small PR.
 
 ### Where things live
 
-Paths relative to `src/`, except `crates/` paths. One line per area.
+Paths relative to `src/`, except `crates/`, `i18n/`, `web/` and `Trunk.toml`, which are relative to the repository root. One line per area.
 
 | Task | Start here |
 | --- | --- |
@@ -33,7 +33,7 @@ Paths relative to `src/`, except `crates/` paths. One line per area.
 | Ultimate pit optimization | `crates/mineflow/src/` |
 | Background work | `app/jobs.rs` |
 | Persistence | `model/formats/`, `model/atomic_file.rs` (native), `app/web_storage.rs` (browser) |
-| Translations | `src/i18n.rs` (`tr!` macro, loader), `i18n/en/incline_design.ftl` |
+| Translations | `i18n.rs` (`tr!` macro, loader), `i18n/en/incline_design.ftl` |
 | Web shell | `web/`, built by Trunk via `Trunk.toml` |
 
 `examples/` holds an import-ready project for manual validation; format fixtures live in `src/model/formats/fixtures/`.
