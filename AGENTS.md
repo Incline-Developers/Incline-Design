@@ -103,7 +103,7 @@ wasm is `panic = "abort"` and needs COOP/COEP for shared memory. Anything touchi
 
 ## Conventions
 
-- **Never use anything taken from commercial mining packages or their documentation.** Never put real site data in code, tests, specs or issues, even anonymised. Make up an example instead.
+- **Never use anything taken from commercial mining packages or their documentation.** Never put real site data in code, tests, specs or issues, even anonymised. Use synthetic data instead.
 - **Never reference anything that exists only on one machine.** Docs, comments, code and commit messages must not point at sibling directories, home-directory paths, local scratch files or tools outside the repo.
 - **Translate user-facing text, and give every string a hand-written id in `i18n/en/incline_design.ftl`.** Use `tr!("message-id")` or `tr!("greeting", name = value)`; pass arguments as strings. `cargo check` enforces it. Ids are kebab-case with an area prefix (`menu-`, `tri-`, `common-`).
 - **Build UI from `ui/widgets/`, not bare egui.** `menu::MenuButton` over `egui::Button`, `MenuField*` for labelled controls, `CollapsibleSection` for grouping, `DataTable` for tabular data, `hint::Hint` for hover hints (`clippy.toml` refuses egui's `on_hover_*`). When a look or behaviour is needed a second time, make it a widget in `ui/widgets/` instead of copying it.
