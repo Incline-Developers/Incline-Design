@@ -2,7 +2,7 @@
 
 Incline is a Rust 2024 mine design app, one binary for Windows/macOS/Linux/WebAssembly on `winit` + `wgpu` + `egui`.
 
-This file is shared by every contributor's agent. Change it only in its own small PR, approved by a maintainer, never inside a feature PR. CI fails if it grows past 10240 bytes, so an addition pays with a cut. It is pruned at each release. Personal rules go in your tool's own local file; git ignores `CLAUDE.local.md`, which Claude Code loads, and `AGENTS.local.md`, a spare name no tool loads. Detail about one area goes in a doc comment at the top of its module, not here.
+This file is shared by every contributor's agent. Change it only in its own small PR, approved by a maintainer, never inside a feature PR. CI fails if it grows past 10240 bytes, so an addition pays with a cut. A maintainer prunes it at each release. Personal rules go in your tool's own local file; git ignores `CLAUDE.local.md`, which Claude Code loads, and `AGENTS.local.md`, a spare name no tool loads. Detail about one area goes in a doc comment at the top of its module, not here.
 
 ## Working economy
 

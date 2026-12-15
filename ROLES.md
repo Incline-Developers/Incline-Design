@@ -48,13 +48,13 @@ What each person has built so far, from the git history. Each person
 fills in the last column for themselves, or leaves it blank. Anyone not
 listed adds a row in a PR.
 
-| Person | Built so far                                                     | Wants to lead                     |
-| ------ | ---------------------------------------------------------------- | --------------------------------- |
-| Leo    | core, UI, renderer, Mineflow (#17), MCP and Bench Design (#129)  |                                   |
-| Lucas  | Planning workspace with HiGHS and SCIP (#68), scheduling (#125)  |                                   |
-| Denis  | pit optimisation (#79), NPV scheduling (#118), translations (#7) |                                   |
-| Norman | geology: #57 to #135, the geology manual                         | geology, with merge into its lane |
-| Jon    | Booleans proposal (#140)                                         |                                   |
+| Person | Built so far                                                          | Wants to lead                     |
+| ------ | --------------------------------------------------------------------- | --------------------------------- |
+| Leo    | core, UI, renderer, Mineflow (#17), MCP and Bench Design (#129)       |                                   |
+| Lucas  | Planning workspace with HiGHS and SCIP (#68), scheduling (#125)       |                                   |
+| Denis  | pit optimisation (#79, #86), NPV scheduling (#118), translations (#7) |                                   |
+| Norman | geology: #57 to #135, the geology manual                              | geology, with merge into its lane |
+| Jon    | Booleans proposal (#140)                                              |                                   |
 
 A lead steps down or changes area by editing their row, with the
 maintainers agreeing.
