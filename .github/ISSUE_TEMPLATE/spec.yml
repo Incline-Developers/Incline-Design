@@ -1,5 +1,5 @@
 name: Spec
-description: Ask for something new. Plain words, no code needed.
+description: Ask for something new, or a change to how something works. Plain words, no code needed.
 title: "Spec: "
 labels: ["enhancement"]
 body:

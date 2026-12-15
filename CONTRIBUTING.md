@@ -23,8 +23,9 @@ anyone check the result, whoever or whatever wrote the code. Don't put
 real site data in an issue.
 
 A maintainer or the area lead reads the spec, asks questions in the issue
-and approves it or not. Only approved specs get built, and the PR that
-builds one saves it in [docs/specs/](docs/specs/README.md).
+and, if it is approved, adds the `approved` label. Only approved specs get
+built, and the PR that builds one saves it in
+[docs/specs/](docs/specs/README.md).
 
 A worked example:
 
@@ -118,7 +119,8 @@ in `.git/info/exclude`, not in `.gitignore`.
 
 ### The loop
 
-1. Start from an approved Spec issue, or a Bug issue for a fix.
+1. Start from an approved Spec issue, or a Bug issue for a fix. Docs,
+   translations and changes to AGENTS.md or ROLES.md need neither.
 2. Branch from staging, or from the lane for that area (see ROLES.md):
    `git fetch upstream` then `git switch -c my-change upstream/staging`.
    For a spec, copy it into `docs/specs/<topic>.md` first (see that
@@ -127,15 +129,20 @@ in `.git/info/exclude`, not in `.gitignore`.
 4. Check it: `cargo fmt`, then
    `cargo clippy --workspace --all-targets -- -D warnings`. CI runs the
    same on every desktop target, and on wasm32 for the app itself
-   (`--lib --bins`). Run the app and try the change.
+   (`--lib --bins`). Run the app and try the change. For a spec, run its
+   made-up case and put the numbers you got in the PR.
 5. Commit. A sign-off (`git commit -s`) is welcome: it says you wrote
    the change or have the right to submit it under the project's MIT
    licence ([Developer Certificate of Origin](https://developercertificate.org)).
-6. Push to your fork and open a PR into staging or the lane, with
-   `Closes #<issue>` for the spec or the bug. Never into main: a merge
-   there can cut a release.
+6. Push to your fork and open a PR into the branch you started from,
+   staging or the lane, with `Closes #<issue>` for the spec or the bug.
+   Never into main: a merge there can cut a release.
 
 One spec or bug per PR.
+
+The rule files change only in their own small PR, approved by a
+maintainer: AGENTS.md, CLAUDE.md, ROLES.md, this guide,
+`docs/specs/README.md`, and the issue forms and PR template in `.github/`.
 
 ### Where code comes from
 
@@ -158,7 +165,7 @@ commercial mining packages or their documentation. A good crate:
   before writing anything new."
 - "Run cargo fmt and cargo clippy --workspace --all-targets and fix
   every warning."
-- "Keep comments short. Don't edit AGENTS.md."
+- "Keep comments short. Don't edit AGENTS.md or the other rule files."
 - "Write the PR description from the template: spec, what changed, how
   it was checked, platforms."
 
