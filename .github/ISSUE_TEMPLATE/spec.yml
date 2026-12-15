@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Say what you want the way you would explain it to a colleague. Ask for one thing; if it is several, file several. A maintainer or the area lead will read it, ask questions here, and approve it or not. Only approved specs get built. See CONTRIBUTING.md for a worked example.
+        Say what you want the way you would explain it to a colleague. Ask for one thing; if it is several, file several. A maintainer or the area lead will read it, ask questions here, and approve it or not. Only approved specs get built. See [CONTRIBUTING.md](https://github.com/Incline-Developers/Incline-Design/blob/main/CONTRIBUTING.md) for a worked example.
 
   - type: dropdown
     id: area

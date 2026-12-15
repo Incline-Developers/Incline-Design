@@ -125,9 +125,9 @@ in `.git/info/exclude`, not in `.gitignore`.
    folder's README).
 3. Build it with your agent. Read every line it writes.
 4. Check it: `cargo fmt`, then
-   `cargo clippy --workspace --all-targets -- -D warnings` (CI runs the
-   same on every target, wasm32 included). Run the app and try the
-   change.
+   `cargo clippy --workspace --all-targets -- -D warnings`. CI runs the
+   same on every desktop target, and on wasm32 for the app itself
+   (`--lib --bins`). Run the app and try the change.
 5. Commit. A sign-off (`git commit -s`) is welcome: it says you wrote
    the change or have the right to submit it under the project's MIT
    licence ([Developer Certificate of Origin](https://developercertificate.org)).
