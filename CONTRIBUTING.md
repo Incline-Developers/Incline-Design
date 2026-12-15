@@ -18,7 +18,7 @@ The form asks for:
 - where any maths comes from (a paper, a textbook, a public standard)
 - how we'd know it works, with numbers
 
-The last one matters most. A small made-up case with a known answer lets
+The last one matters most. A small synthetic case with a known answer lets
 anyone check the result, whoever or whatever wrote the code. Don't put
 real site data in an issue.
 
@@ -131,7 +131,7 @@ in `.git/info/exclude`, not in `.gitignore`.
    `cargo clippy --workspace --all-targets -- -D warnings`. CI runs the
    same on every desktop target, and on wasm32 for the app itself
    (`--lib --bins`). Run the app and try the change. For a spec, run its
-   made-up case and put the numbers you got in the PR.
+   synthetic case and put the numbers you got in the PR.
 5. Commit. A sign-off (`git commit -s`) is welcome: it says you wrote
    the change or have the right to submit it under the project's MIT
    licence ([Developer Certificate of Origin](https://developercertificate.org)).
