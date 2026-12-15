@@ -18,3 +18,6 @@ the issue. The approver, or someone they ask, then copies it here:
 
 A spec changes in a PR, like code, approved the same way. Once a spec is
 built, its file stays as the record of what was asked for.
+
+Most of Incline was built before this folder existed. A feature with no
+spec here is not free to change: the code is its record.
