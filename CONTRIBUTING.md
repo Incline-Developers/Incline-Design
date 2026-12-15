@@ -152,7 +152,7 @@ commercial mining packages or their documentation. A good crate:
 
 ### What to tell your agent
 
-- "Read AGENTS.md and docs/specs/<spec>.md. Build only what the spec
+- "Read AGENTS.md and docs/specs/<topic>.md. Build only what the spec
   says."
 - "Find the closest existing code and reuse it. Tell me what you found
   before writing anything new."
