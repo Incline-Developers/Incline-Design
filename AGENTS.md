@@ -117,5 +117,5 @@ wasm is `panic = "abort"` and needs COOP/COEP for shared memory. Anything touchi
 ## Git
 
 - **Never open a PR against `main`.** A push to `main` triggers `.github/workflows/release.yml`. PRs go to `staging` or to a lane (see `ROLES.md`).
-- A feature PR links its approved spec (`docs/specs/`); a fix links its bug issue. Signing off commits (`git commit -s`) is welcome.
+- A feature PR adds its approved spec under `docs/specs/` and names its Spec issue; a fix names its Bug issue. Signing off commits (`git commit -s`) is welcome.
 - Short, action-oriented commit subjects; no mandatory prefix scheme. Keep PRs focused: problem, resulting behaviour, validation, platform limitations. Include screenshots for visual changes.
