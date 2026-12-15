@@ -1,4 +1,4 @@
-**Spec or bug:** <!-- link the approved spec (docs/specs/<name>.md or its issue), or the bug issue a fix closes -->
+**Spec or bug:** <!-- "Closes #123" for the approved Spec issue or the Bug issue; a spec PR also adds the spec as docs/specs/<name>.md -->
 
 **What changed:**
 

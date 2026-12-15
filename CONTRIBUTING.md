@@ -23,8 +23,8 @@ anyone check the result, whoever or whatever wrote the code. Don't put
 real site data in an issue.
 
 A maintainer or the area lead reads the spec, asks questions in the issue
-and approves it or not. Approved specs are saved in
-[docs/specs/](docs/specs/README.md). Only approved specs get built.
+and approves it or not. Only approved specs get built, and the PR that
+builds one saves it in [docs/specs/](docs/specs/README.md).
 
 A worked example:
 
@@ -118,10 +118,11 @@ in `.git/info/exclude`, not in `.gitignore`.
 
 ### The loop
 
-1. Start from an approved spec in `docs/specs/`, or a bug issue for a
-   fix.
+1. Start from an approved Spec issue, or a Bug issue for a fix.
 2. Branch from staging, or from the lane for that area (see ROLES.md):
    `git fetch upstream` then `git switch -c my-change upstream/staging`.
+   For a spec, copy it into `docs/specs/<topic>.md` first (see that
+   folder's README).
 3. Build it with your agent. Read every line it writes.
 4. Check it: `cargo fmt`, then
    `cargo clippy --workspace --all-targets -- -D warnings` (CI runs the
@@ -130,8 +131,9 @@ in `.git/info/exclude`, not in `.gitignore`.
 5. Commit. A sign-off (`git commit -s`) is welcome: it says you wrote
    the change or have the right to submit it under the project's MIT
    licence ([Developer Certificate of Origin](https://developercertificate.org)).
-6. Push to your fork and open a PR into staging or the lane, linking the
-   spec or the bug. Never into main: a merge there can cut a release.
+6. Push to your fork and open a PR into staging or the lane, with
+   `Closes #<issue>` for the spec or the bug. Never into main: a merge
+   there can cut a release.
 
 One spec or bug per PR.
 
