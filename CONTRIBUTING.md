@@ -119,7 +119,8 @@ in `.git/info/exclude`, not in `.gitignore`.
 
 ### The loop
 
-1. Start from an approved Spec issue, or a Bug issue for a fix. Docs,
+1. Start from an approved Spec issue, or a Bug issue for a fix. You can
+   look into a bug and try a fix first, but the PR needs its issue. Docs,
    translations and changes to AGENTS.md or ROLES.md need neither.
 2. Branch from staging, or from the lane for that area (see ROLES.md):
    `git fetch upstream` then `git switch -c my-change upstream/staging`.
