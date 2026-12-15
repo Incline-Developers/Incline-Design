@@ -32,10 +32,9 @@ How a lane works:
   goes to staging. A maintainer creates the branch.
 - PRs into a lane are reviewed by its lead. The maintainers may also let
   a lead merge into their own lane.
-- The lead keeps the lane current by merging staging into it. That runs
-  one way only: a lane is never merged into staging except by a PR.
-- When the lane's work is ready for everyone, it comes into staging by a
-  PR, merged by a maintainer.
+- The lead keeps the lane current by merging staging into it.
+- When the lane's work is ready for everyone, it goes into staging by a
+  PR, merged by a maintainer, and never any other way.
 
 Only geology is open today. The others open when someone leads them.
 
@@ -46,7 +45,7 @@ profession uses goes to its lane. Nothing goes to main.
 
 What each person has built so far, from the git history. Each person
 fills in the last column for themselves, or leaves it blank. Anyone not
-listed adds a row in a PR.
+listed may add a row, in its own small PR.
 
 | Person | Built so far                                                          | Wants to lead                     |
 | ------ | --------------------------------------------------------------------- | --------------------------------- |

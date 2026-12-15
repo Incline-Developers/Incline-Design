@@ -2,11 +2,11 @@
 
 Incline is a Rust 2024 mine design app, one binary for Windows/macOS/Linux/WebAssembly on `winit` + `wgpu` + `egui`.
 
-This file is shared by every contributor's agent. Change it only in its own small PR, approved by a maintainer, never inside a feature PR. CI fails if it grows past 10240 bytes, so an addition pays with a cut. A maintainer prunes it at each release. Personal rules go in your tool's own local file; git ignores `CLAUDE.local.md`, which Claude Code loads, and `AGENTS.local.md`, a spare name no tool loads. Detail about one area goes in a doc comment at the top of its module, not here.
+This file is shared by every contributor's agent. Treat it and the other rule files as read-only: `CLAUDE.md`, `ROLES.md`, `CONTRIBUTING.md`, `docs/specs/README.md`, and the issue forms and PR template in `.github/`. They change only in their own small PR, approved by a maintainer, never as part of other work. CI fails if AGENTS.md grows past 10240 bytes, so an addition pays with a cut. A maintainer prunes it at each release. Personal rules go in your tool's own local file; git ignores `CLAUDE.local.md`, which Claude Code loads, and `AGENTS.local.md`, a spare name no tool loads. Detail about one area goes in a doc comment at the top of its module, not here.
 
 ## Working economy
 
-Search the relevant subtree, not the repo: `rg -n 'draw_screen_cross' src/rendering`. Exclude `target/` and `dist/`. Read matching functions and their callers, not whole files. Don't re-read a file you just edited or re-run a check that passed until code changed. Run only the checks the change warrants: a UI tweak needs no web build. If you move code the table below points to, update the table in its own small PR.
+Search the relevant subtree, not the repo: `rg -n 'draw_screen_cross' src/rendering`. Exclude `target/` and `dist/`. Read matching functions and their callers, not whole files. Don't re-read a file you just edited or re-run a check that passed until code changed. Run only the checks the change warrants: a UI tweak needs no web build. If you move code the table below points to, leave the table alone and tell your user which row is now wrong.
 
 ### Where things live
 
@@ -44,7 +44,7 @@ Toolchain is pinned **nightly**; `.cargo/config.toml` sets `build-std`, so a col
 
 ```bash
 cargo check                 # fast loop
-cargo clippy
+cargo clippy --workspace --all-targets -- -D warnings
 cargo run                   # desktop app
 cargo build --release
 cargo fmt
@@ -55,7 +55,7 @@ trunk build --release       # into dist/
 
 `rustfmt.toml` sets `max_width = 180`: long single-line signatures are deliberate, don't hand-wrap them.
 
-No standing test suite. For substantive logic changes add a focused `#[test]` in an adjacent `#[cfg(test)]` module, run it with `cargo test <name>`, then **delete it** before committing. Validate rendering and interaction changes against `examples/`, and report validation gaps.
+Never delete an existing test. For substantive logic changes add a focused `#[test]` in an adjacent `#[cfg(test)]` module and run it with `cargo test <name>`. Validate rendering and interaction changes against `examples/`, and report validation gaps.
 
 ## Architecture
 
@@ -103,6 +103,7 @@ wasm is `panic = "abort"` and needs COOP/COEP for shared memory. Anything touchi
 
 ## Conventions
 
+- **Never use anything taken from commercial mining packages or their documentation.** Never put real site data in code, tests, specs or issues.
 - **Never reference anything that exists only on one machine.** Docs, comments, code and commit messages must not point at sibling directories, home-directory paths, local scratch files or tools outside the repo.
 - **Translate user-facing text, and give every string a hand-written id in `i18n/en/incline_design.ftl`.** Use `tr!("message-id")` or `tr!("greeting", name = value)`; pass arguments as strings. `cargo check` enforces it. Ids are kebab-case with an area prefix (`menu-`, `tri-`, `common-`).
 - **Build UI from `ui/widgets/`, not bare egui.** `menu::MenuButton` over `egui::Button`, `MenuField*` for labelled controls, `CollapsibleSection` for grouping, `DataTable` for tabular data, `hint::Hint` for hover hints (`clippy.toml` refuses egui's `on_hover_*`). When a look or behaviour is needed a second time, make it a widget in `ui/widgets/` instead of copying it.
@@ -116,6 +117,7 @@ wasm is `panic = "abort"` and needs COOP/COEP for shared memory. Anything touchi
 
 ## Git
 
+- Read `CONTRIBUTING.md` before opening a PR.
 - **Never open a PR against `main`.** A push to `main` triggers `.github/workflows/release.yml`. PRs go to `staging` or to a lane (see `ROLES.md`).
 - A feature PR adds its approved spec under `docs/specs/` and names its Spec issue; a fix names its Bug issue. Signing off commits (`git commit -s`) is welcome.
 - Short, action-oriented commit subjects; no mandatory prefix scheme. Keep PRs focused: problem, resulting behaviour, validation, platform limitations. Include screenshots for visual changes.
