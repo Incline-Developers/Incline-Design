@@ -17,8 +17,9 @@ specs get built, and whoever builds one adds it here in the same PR:
 - the issue's sections as headings, in the form's order
 - a first line linking the issue and naming who approved it
 
-The PR closes the issue when it merges, so an open spec issue is waiting
-to be built and a closed one is built.
+Whoever merges the PR closes the issue; GitHub does it by itself only for
+PRs into main. An open spec issue is waiting to be built, a closed one is
+built.
 
 A spec changes in a PR, like code, approved the same way. Once a spec is
 built, its file stays as the record of what was asked for.
