@@ -44,8 +44,9 @@ profession uses goes to its lane. Nothing goes to main.
 ## Who leads what
 
 What each person has built so far, from the git history. Each person
-fills in the last column for themselves, or leaves it blank. Anyone not
-listed may add a row, in its own small PR.
+fills in the last column for themselves, or leaves it blank. They lead
+that area once a maintainer merges their row. Anyone not listed may add a
+row, in its own small PR.
 
 | Person | Built so far                                                          | Wants to lead                     |
 | ------ | --------------------------------------------------------------------- | --------------------------------- |
