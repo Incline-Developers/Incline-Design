@@ -10,8 +10,8 @@ tmp/
 .codex/
 .qwen/
 .zcode/
-AGENTS.md
-CLAUDE.md
+AGENTS.local.md
+CLAUDE.local.md
 
 # Profiling
 flamegraph.svg
