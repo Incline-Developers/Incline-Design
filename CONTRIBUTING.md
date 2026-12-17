@@ -56,7 +56,7 @@ A worked example:
 
 Open an issue with the **Bug** form: what you did, what you expected,
 what happened, and which platform and version. If a file shows the bug,
-attach a small one you are free to share.
+attach a small synthetic one, never real site data.
 
 ## 3. Build something
 
@@ -130,8 +130,9 @@ in `.git/info/exclude`, not in `.gitignore`.
 4. Check it: `cargo fmt`, then
    `cargo clippy --workspace --all-targets -- -D warnings`. CI runs the
    same on every desktop target, and on wasm32 for the app itself
-   (`--lib --bins`). Run the app and try the change. For a spec, run its
-   synthetic case and put the numbers you got in the PR.
+   (`--lib --bins`). Then run `cargo test --workspace`, which CI does
+   not. Run the app and try the change. For a spec, run its synthetic
+   case and put the numbers you got in the PR.
 5. Commit. A sign-off (`git commit -s`) is welcome: it says you wrote
    the change or have the right to submit it under the project's MIT
    licence ([Developer Certificate of Origin](https://developercertificate.org)).

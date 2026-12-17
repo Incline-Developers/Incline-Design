@@ -85,5 +85,5 @@ body:
       options:
         - label: This is in my own words. Nothing in it is copied from a commercial mining package or its documentation.
           required: true
-        - label: It holds no data I am not free to share.
+        - label: It holds no real site data, even anonymised.
           required: true

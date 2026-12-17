@@ -50,4 +50,4 @@ body:
   - type: markdown
     attributes:
       value: |
-        If a file shows the bug, attach a small one you are free to share.
+        If a file shows the bug, attach a small synthetic one, never real site data.
