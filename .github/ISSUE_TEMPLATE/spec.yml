@@ -1,0 +1,89 @@
+name: Spec
+description: Ask for something new, or a change to how something works. Plain words, no code needed.
+title: "Spec: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Say what you want the way you would explain it to a colleague. Ask for one thing; if it is several, file several. A maintainer or the area lead will read it, ask questions here, and approve it or not. Only approved specs get built. See [CONTRIBUTING.md](https://github.com/Incline-Developers/Incline-Design/blob/main/CONTRIBUTING.md) for a worked example.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: The workspace it belongs to, if you know.
+      options:
+        - Production
+        - Drill & Blast
+        - Geology
+        - Survey
+        - Planning
+        - More than one, or not sure
+    validations:
+      required: false
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What should it do?
+    validations:
+      required: true
+
+  - type: textarea
+    id: who
+    attributes:
+      label: Who needs it?
+      description: Who would use it, and where it fits in their work.
+    validations:
+      required: true
+
+  - type: textarea
+    id: inputs
+    attributes:
+      label: What goes in?
+      description: The data and settings it starts from.
+    validations:
+      required: true
+
+  - type: textarea
+    id: outputs
+    attributes:
+      label: What comes out?
+      description: What it makes, shows or reports.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: The geology or engineering reason.
+    validations:
+      required: true
+
+  - type: textarea
+    id: maths
+    attributes:
+      label: Where does any maths come from?
+      description: A paper, a textbook or a public standard. Leave blank if there is no maths.
+    validations:
+      required: false
+
+  - type: textarea
+    id: check
+    attributes:
+      label: How would we know it works?
+      description: A small synthetic case and the answer you expect, in numbers.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: origin
+    attributes:
+      label: Origin
+      options:
+        - label: This is in my own words. Nothing in it is copied from a commercial mining package or its documentation.
+          required: true
+        - label: It holds no real site data, even anonymised.
+          required: true

@@ -1,0 +1,53 @@
+name: Bug
+description: Something doesn't work as it should.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: did
+    attributes:
+      label: What did you do?
+      description: The steps, in order.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: Paste any error message. A screenshot helps.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Web browser
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release, or the commit if you built it yourself.
+    validations:
+      required: false
+
+  - type: markdown
+    attributes:
+      value: |
+        If a file shows the bug, attach a small synthetic one, never real site data.
