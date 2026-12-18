@@ -281,6 +281,11 @@ impl App<'_> {
             handles_before: self.editor.selected_handles.clone(),
             holes_before: self.editor.selected_drill_holes.clone(),
         });
+        // A Boolean operation has two sets to pick: the pick starts from the
+        // one being changed, so the viewport shows what it holds.
+        if let SelectionPickTool::PolygonBoolean { clip } = tool {
+            self.show_polygon_boolean_set(clip);
+        }
         self.invalidate_geometry();
     }
 
@@ -300,6 +305,7 @@ impl App<'_> {
             SelectionPickTool::CreateTriangulation => self.take_triangulation_sources(),
             SelectionPickTool::ReferencePoints => self.open_reference_points(),
             SelectionPickTool::ReferenceSurface => self.open_reference_surface(),
+            SelectionPickTool::PolygonBoolean { clip } => self.take_polygon_boolean_pick(clip),
         }
         self.invalidate_geometry();
     }

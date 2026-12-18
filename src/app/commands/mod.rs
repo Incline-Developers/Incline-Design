@@ -194,6 +194,8 @@ impl<'a> App<'a> {
                 | UiCommand::DeleteFolderAndContents { .. }
                 | UiCommand::MoveToFolder { .. }
                 | UiCommand::OpenCreateTriangulation
+                | UiCommand::OpenPolygonBoolean(_)
+                | UiCommand::RunPolygonBoolean(_)
                 | UiCommand::OpenCreateBlockModel
                 | UiCommand::OpenReferencePoints
                 | UiCommand::OpenReferenceSurface
@@ -1441,6 +1443,14 @@ impl<'a> App<'a> {
             }
             UiCommand::ApplyObjectEdit { id, object, close } => {
                 self.apply_object_edit(id, *object, close);
+                Ok(())
+            }
+            UiCommand::OpenPolygonBoolean(op) => {
+                self.open_polygon_boolean(op);
+                Ok(())
+            }
+            UiCommand::RunPolygonBoolean(request) => {
+                self.run_polygon_boolean(request);
                 Ok(())
             }
             UiCommand::InsertPointsAtElevation { object_ids, elevation } => {

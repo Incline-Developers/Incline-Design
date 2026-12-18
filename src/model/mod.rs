@@ -34,6 +34,7 @@ pub(crate) mod optimization_run;
 pub(crate) mod pit_design;
 pub(crate) mod point_cloud;
 pub(crate) mod point_features;
+pub(crate) mod polygon_boolean;
 pub(crate) mod progress;
 pub(crate) mod project;
 pub(crate) mod raster;

@@ -78,6 +78,41 @@ pub(crate) fn subdivide(outline: &[Vec<DVec2>], cuts: &[Vec<DVec2>]) -> Vec<Face
         push_ring(&mut segments, &cut, false);
     }
 
+    faces_of(segments, cut_start)
+        .into_iter()
+        .filter(|face| representative_point(face).is_some_and(|point| point_in_rings(&outline, point)))
+        .map(|face| face.into_iter().map(|ring| ring.into_iter().map(|point| point + origin).collect()).collect())
+        .collect()
+}
+
+/// Every bounded face that a set of closed rings divides the plane into, the
+/// rings free to cross themselves and each other.
+///
+/// Where [`subdivide`] cuts one outline by lines, this treats every ring
+/// alike, so it is the ground a Boolean operation stands on: each face lies
+/// wholly inside or wholly outside each ring, and only has to be asked once.
+/// Rings are taken in any winding and from any starting point, with the same
+/// canonical rotation as [`subdivide`], so the faces depend on the rings'
+/// points alone.
+pub(crate) fn overlay_faces(rings: &[Vec<DVec2>]) -> Vec<Face> {
+    let Some(origin) = rings.iter().flatten().copied().reduce(DVec2::min).filter(|origin| origin.x.is_finite()) else {
+        return Vec::new();
+    };
+    let mut segments: Vec<[DVec2; 2]> = Vec::new();
+    for ring in rings {
+        let ring: Vec<DVec2> = canonical_rotation(ring, true).iter().map(|point| *point - origin).collect();
+        push_ring(&mut segments, &ring, true);
+    }
+    faces_of(segments, 0)
+        .into_iter()
+        .map(|face| face.into_iter().map(|ring| ring.into_iter().map(|point| point + origin).collect()).collect())
+        .collect()
+}
+
+/// The bounded faces of the arrangement `segments` make, each its outer ring
+/// (counter-clockwise) and then its holes (clockwise). Segments before
+/// `cut_start` are trusted not to cross each other.
+fn faces_of(segments: Vec<[DVec2; 2]>, cut_start: usize) -> Vec<Face> {
     let mut graph = Graph::default();
     for [a, b] in split_at_intersections(segments, cut_start) {
         graph.add_edge(a, b);
@@ -119,12 +154,7 @@ pub(crate) fn subdivide(outline: &[Vec<DVec2>], cuts: &[Vec<DVec2>]) -> Vec<Face
             faces[index].push(boundary);
         }
     }
-
     faces
-        .into_iter()
-        .filter(|face| representative_point(face).is_some_and(|point| point_in_rings(&outline, point)))
-        .map(|face| face.into_iter().map(|ring| ring.into_iter().map(|point| point + origin).collect()).collect())
-        .collect()
 }
 
 /// Whether `point` lies inside a face: in its outer ring and in none of its
