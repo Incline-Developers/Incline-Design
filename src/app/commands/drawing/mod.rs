@@ -7,6 +7,7 @@ pub(crate) mod insert_point;
 pub(crate) mod move_tool;
 pub(crate) mod offset;
 pub(crate) mod placement;
+pub(crate) mod polygon_boolean;
 pub(crate) mod relimit;
 pub(crate) mod rotate_collar;
 pub(crate) mod selection;

@@ -300,6 +300,11 @@ impl App<'_> {
             SelectionPickTool::CreateTriangulation => self.take_triangulation_sources(),
             SelectionPickTool::ReferencePoints => self.open_reference_points(),
             SelectionPickTool::ReferenceSurface => self.open_reference_surface(),
+            SelectionPickTool::PolygonBoolean => {
+                if let Some(op) = self.editor.polygon_boolean_dialog.as_ref().map(|dialog| dialog.op) {
+                    self.open_polygon_boolean(op);
+                }
+            }
         }
         self.invalidate_geometry();
     }

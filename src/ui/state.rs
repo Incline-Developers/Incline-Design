@@ -429,6 +429,7 @@ impl EditorState {
         self.tri_create_open
             || self.move_to_axis_dialog.is_some()
             || self.insert_point_at_elevation_dialog.is_some()
+            || self.polygon_boolean_dialog.is_some()
             || self.tri_cut_poly_open
             || self.tri_cut_z_open
             || self.tri_contour_open
@@ -1213,6 +1214,8 @@ pub(crate) struct SelectionCounts {
     /// Selected pit designs, and closed polylines that could become one:
     /// what the Pit Design tool opens.
     pub(crate) pit_designable: usize,
+    /// Selected closed polylines and circles: what a Boolean operation takes.
+    pub(crate) closed_outlines: usize,
     /// Selected design objects able to contribute an edge to a triangulation.
     pub(crate) triangulation_sources: usize,
     /// Selected design points, which a surface can be triangulated from.
@@ -1243,6 +1246,7 @@ pub(crate) enum SelectionPickTool {
     CreateTriangulation,
     ReferencePoints,
     ReferenceSurface,
+    PolygonBoolean,
 }
 
 /// A tool's Pick in progress. Its dialog is hidden and the viewport selects
@@ -2543,6 +2547,8 @@ pub(crate) struct EditorState {
     /// A tool's Pick is up: the viewport selects for that tool until Done.
     pub(crate) selection_pick: Option<SelectionPick>,
     pub(crate) insert_point_at_elevation_dialog: Option<crate::ui::dialogs::InsertPointAtElevationDialog>,
+    /// A Boolean operation on closed strings being set up.
+    pub(crate) polygon_boolean_dialog: Option<crate::ui::dialogs::polygon_boolean::PolygonBooleanDialog>,
     /// Pit Design, open while it holds its settings and preview.
     pub(crate) pit_design: Option<crate::ui::dialogs::pit_design::PitDesignDraft>,
     /// Pit design objects whose benches are being worked out again in the
@@ -3822,6 +3828,7 @@ impl EditorState {
             || self.move_to_layer_dialog.is_some()
             || self.move_to_axis_dialog.is_some()
             || self.insert_point_at_elevation_dialog.is_some()
+            || self.polygon_boolean_dialog.is_some()
             || self.new_layer_dialog_open
             || self.survey.definitions_open
             || self.survey.transform_open
@@ -4002,6 +4009,7 @@ impl EditorState {
         self.move_to_layer_dialog = None;
         self.move_to_axis_dialog = None;
         self.insert_point_at_elevation_dialog = None;
+        self.polygon_boolean_dialog = None;
         self.pit_design = None;
         self.object_edit_dialog = None;
         self.measurement_start = None;
@@ -4404,6 +4412,7 @@ impl EditorState {
             selection_counts: SelectionCounts::default(),
             selection_pick: None,
             insert_point_at_elevation_dialog: None,
+            polygon_boolean_dialog: None,
             pit_design: None,
             pit_refreshes: std::collections::HashMap::new(),
             pit_refresh_checked: None,
@@ -6359,6 +6368,9 @@ pub(crate) enum UiCommand {
     },
     /// Open the elevation input for inserting vertices into selected polylines.
     OpenInsertPointAtElevationDialog,
+    /// Open a Boolean operation's dialog on the selected closed strings.
+    OpenPolygonBoolean(crate::model::polygon_boolean::BooleanOp),
+    RunPolygonBoolean(crate::ui::dialogs::polygon_boolean::PolygonBooleanRequest),
     /// Take up the Pit Design tool: on the pit design selected, or on a
     /// closed polyline selected, which becomes one.
     OpenPitDesign,
@@ -6636,6 +6648,7 @@ impl UiCommand {
             | Self::OpenCreateTriangulation
             | Self::OpenMoveToAxisDialog(_)
             | Self::OpenInsertPointAtElevationDialog
+            | Self::OpenPolygonBoolean(_)
             | Self::OpenPitDesign
             | Self::FinishPitDesign
             | Self::BeginPitRegionPick
@@ -7084,6 +7097,10 @@ impl UiCommand {
             #[cfg(not(target_arch = "wasm32"))]
             Self::InsertPointsAtCrossings { object_ids } => report(tr!("state-insert-intersection-points"), tr!("common-count-object-s", count = object_ids.len().to_string())),
             Self::ApplyObjectEdit { object, .. } => report(tr!("common-edit-object"), object.kind_name()),
+            Self::RunPolygonBoolean(request) => report(
+                crate::ui::dialogs::polygon_boolean::operation_name(request.op),
+                tr!("boolean-closed-strings-count", count = request.object_ids.len().to_string()),
+            ),
             Self::InsertPointsAtElevation { object_ids, elevation } => report(
                 tr!("state-insert-points-elevation"),
                 tr!("state-count-object-s-z-elevation", count = object_ids.len().to_string(), elevation = elevation.to_string()),

@@ -132,6 +132,56 @@ const BULGE_TARGET_SEGMENT_LENGTH: f64 = 0.15;
 /// closed ring does not repeat its first point. Elevation is interpolated
 /// linearly along each arc, matching the design-string convention.
 pub(crate) fn tessellate_polyline_bulges(verts: &[PolyVertex], closed: bool) -> Vec<DVec3> {
+    tessellate_polyline_bulges_by(verts, closed, None)
+}
+
+/// The plan area of a closed polyline with its arcs taken as true arcs, not
+/// as points along them: positive when it runs anticlockwise.
+///
+/// Each straight edge adds the usual shoelace term; each arc adds the
+/// shoelace term of the arc itself, which is its centre's term over the
+/// chord plus the sector swept, `r² θ`. Worked about the first point, as the
+/// other area sums are, so mine coordinates cost no precision.
+pub(crate) fn polyline_exact_area_xy(verts: &[PolyVertex]) -> f64 {
+    let Some(origin) = verts.first().map(|vert| vert.pos.truncate()) else {
+        return 0.0;
+    };
+    let mut doubled = 0.0;
+    for index in 0..verts.len() {
+        let (start, end) = (verts[index], verts[(index + 1) % verts.len()]);
+        let (a, b) = (start.pos.truncate() - origin, end.pos.truncate() - origin);
+        doubled += match bulge_arc_parameters(start.pos, end.pos, start.bulge) {
+            Some((center, _, sweep, radius)) => (center - origin).perp_dot(b - a) + radius * radius * sweep,
+            None => a.perp_dot(b),
+        };
+    }
+    doubled * 0.5
+}
+
+/// [`tessellate_polyline_bulges`] with the points along each arc set apart by
+/// `spacing` metres or a little less, rather than by the renderer's own rule:
+/// for tools whose output keeps the points, where how many there are is the
+/// user's choice. Every point lies on the arc.
+pub(crate) fn tessellate_polyline_bulges_spaced(verts: &[PolyVertex], closed: bool, spacing: f64) -> Vec<DVec3> {
+    tessellate_polyline_bulges_by(verts, closed, Some(spacing))
+}
+
+/// How many straight pieces an arc of `length` metres becomes: by `spacing`
+/// where one is given, else at least [`BULGE_MIN_SEGMENTS`] and about
+/// [`BULGE_TARGET_SEGMENT_LENGTH`] long.
+pub(crate) fn bulge_segment_count(length: f64, spacing: Option<f64>) -> usize {
+    let requested = match spacing {
+        Some(spacing) => (length / spacing).ceil().max(1.0),
+        None => (length / BULGE_TARGET_SEGMENT_LENGTH).ceil().max(BULGE_MIN_SEGMENTS as f64),
+    };
+    if requested.is_finite() {
+        (requested as usize).min(BULGE_MAX_SEGMENTS)
+    } else {
+        BULGE_MAX_SEGMENTS
+    }
+}
+
+fn tessellate_polyline_bulges_by(verts: &[PolyVertex], closed: bool, spacing: Option<f64>) -> Vec<DVec3> {
     match verts.len() {
         0 => return Vec::new(),
         1 => return vec![verts[0].pos],
@@ -146,7 +196,7 @@ pub(crate) fn tessellate_polyline_bulges(verts: &[PolyVertex], closed: bool) -> 
         let start = verts[i];
         let end = verts[(i + 1) % verts.len()].pos;
         let include_end = !closed || i + 1 < edge_count;
-        append_bulge_segment_points(&mut points, start.pos, end, start.bulge, include_end);
+        append_bulge_segment_points(&mut points, start.pos, end, start.bulge, include_end, spacing);
     }
 
     points
@@ -298,7 +348,7 @@ pub(crate) fn triangulate_polyline_fill(verts: &[PolyVertex]) -> Option<Polyline
 /// the segment parameter linearly rather than being rotated about world Z.
 pub(crate) fn tessellate_bulge_segment(start: DVec3, end: DVec3, bulge: f64) -> Vec<DVec3> {
     let mut points = vec![start];
-    append_bulge_segment_points(&mut points, start, end, bulge, true);
+    append_bulge_segment_points(&mut points, start, end, bulge, true, None);
     points
 }
 
@@ -362,19 +412,14 @@ pub(crate) fn bulge_arc_parameters(start: DVec3, end: DVec3, bulge: f64) -> Opti
     Some((center, start.truncate() - center, sweep, radius))
 }
 
-fn append_bulge_segment_points(points: &mut Vec<DVec3>, start: DVec3, end: DVec3, bulge: f64, include_end: bool) {
+fn append_bulge_segment_points(points: &mut Vec<DVec3>, start: DVec3, end: DVec3, bulge: f64, include_end: bool, spacing: Option<f64>) {
     let Some((center, start_vec, theta, radius)) = bulge_arc_parameters(start, end, bulge) else {
         if include_end {
             points.push(end);
         }
         return;
     };
-    let requested = (radius * theta.abs() / BULGE_TARGET_SEGMENT_LENGTH).ceil();
-    let segments = if requested.is_finite() {
-        (requested as usize).clamp(BULGE_MIN_SEGMENTS, BULGE_MAX_SEGMENTS)
-    } else {
-        BULGE_MAX_SEGMENTS
-    };
+    let segments = bulge_segment_count(radius * theta.abs(), spacing);
 
     for step in 1..=segments {
         if step == segments && !include_end {
@@ -949,5 +994,64 @@ mod offset_tests {
         assert!(untangled_closed_offset(&shape, 25.0, 0.0).is_empty(), "set in past both lobes");
         let reversed: Vec<DVec3> = shape.iter().rev().copied().collect();
         assert_eq!(untangled_closed_offset(&reversed, -6.0, 0.0).len(), 2, "wound either way");
+    }
+}
+
+#[cfg(test)]
+mod arc_area_tests {
+    use glam::{DVec2, DVec3};
+
+    use super::{bulge_segment_count, circle_polyline_vertices, polyline_exact_area_xy, tessellate_polyline_bulges_spaced};
+    use crate::model::PolyVertex;
+
+    #[test]
+    fn exact_area_of_a_circle_is_pi_r_squared_even_far_from_the_origin() {
+        let center = DVec3::new(512_345.0, 7_234_567.0, 100.0);
+        let verts = circle_polyline_vertices(center, 25.0, DVec2::X).expect("circle");
+        let area = polyline_exact_area_xy(&verts);
+        assert!((area - std::f64::consts::PI * 625.0).abs() < 1e-6, "{area}");
+    }
+
+    #[test]
+    fn exact_area_adds_an_outward_arc_to_the_square_it_closes() {
+        // A 10 m square whose top edge bulges up as a half circle.
+        let verts = vec![
+            PolyVertex::straight(DVec3::new(0.0, 0.0, 0.0)),
+            PolyVertex::straight(DVec3::new(10.0, 0.0, 0.0)),
+            PolyVertex {
+                pos: DVec3::new(10.0, 10.0, 0.0),
+                bulge: 1.0,
+            },
+            PolyVertex::straight(DVec3::new(0.0, 10.0, 0.0)),
+        ];
+        let expected = 100.0 + std::f64::consts::PI * 25.0 / 2.0;
+        assert!((polyline_exact_area_xy(&verts) - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn spaced_points_lie_on_the_arc_no_further_apart_than_asked() {
+        let verts = circle_polyline_vertices(DVec3::new(0.0, 0.0, 5.0), 10.0, DVec2::X).expect("circle");
+        let points = tessellate_polyline_bulges_spaced(&verts, true, 2.0);
+        assert_eq!(points.len(), 2 * bulge_segment_count(std::f64::consts::PI * 10.0, Some(2.0)));
+        for (index, point) in points.iter().enumerate() {
+            assert!((point.truncate().length() - 10.0).abs() < 1e-9, "point {index} is off the arc");
+            assert!(point.truncate().distance(points[(index + 1) % points.len()].truncate()) <= 2.0 + 1e-9);
+        }
+    }
+
+    #[test]
+    fn coarser_spacing_gives_fewer_points_and_a_smaller_area() {
+        let verts = circle_polyline_vertices(DVec3::ZERO, 10.0, DVec2::X).expect("circle");
+        let area = |spacing: f64| {
+            crate::model::arrangement::signed_area(
+                &tessellate_polyline_bulges_spaced(&verts, true, spacing)
+                    .iter()
+                    .map(|point| point.truncate())
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let (fine, coarse) = (area(0.15), area(2.0));
+        assert!(fine > coarse, "points cut inside the arc, more so the further apart they are");
+        assert!((fine - std::f64::consts::PI * 100.0).abs() < 0.1);
     }
 }
