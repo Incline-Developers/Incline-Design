@@ -451,6 +451,7 @@ pub(crate) enum MenuRow {
     InsertAtElevation,
     SetAxis(Axis),
     BooleanUnion,
+    BooleanIntersection,
     CreateTriangulation,
     ClipSurfaceByPolyline,
     SliceSurfaceByZ,
@@ -534,7 +535,7 @@ const PRODUCTION_MENUS: &[WorkspaceMenu] = &[
         groups: &[
             submenu(MenuTitle::InsertPoint, &[MenuRow::InsertAtIntersection, MenuRow::InsertAtElevation]),
             submenu(MenuTitle::MoveTo, &[MenuRow::SetAxis(Axis::X), MenuRow::SetAxis(Axis::Y), MenuRow::SetAxis(Axis::Z)]),
-            submenu(MenuTitle::Boolean, &[MenuRow::BooleanUnion]),
+            submenu(MenuTitle::Boolean, &[MenuRow::BooleanUnion, MenuRow::BooleanIntersection]),
             rows(&[MenuRow::CreateTriangulation]),
         ],
     },
@@ -639,6 +640,7 @@ impl MenuRow {
             Self::InsertAtIntersection => tr!("ws-menubar-design-insert-point-at-intersection"),
             Self::InsertAtElevation => tr!("ws-menubar-design-insert-point-at-elevation"),
             Self::BooleanUnion => tr!("ws-menubar-design-boolean-union"),
+            Self::BooleanIntersection => tr!("ws-menubar-design-boolean-intersection"),
             Self::SetAxis(axis) => tr!("common-set") + &format!(" {}...", axis.label()),
             Self::CreateTriangulation => tr!("ws-menubar-design-create-triangulation"),
             Self::ClipSurfaceByPolyline => tr!("common-clip-surface-polyline"),
@@ -670,6 +672,7 @@ impl MenuRow {
             Self::InsertAtIntersection => UiCommand::InsertPointsAtIntersections,
             Self::InsertAtElevation => UiCommand::OpenInsertPointAtElevationDialog,
             Self::BooleanUnion => UiCommand::OpenPolygonBoolean(crate::model::polygon_boolean::BooleanOp::Union),
+            Self::BooleanIntersection => UiCommand::OpenPolygonBoolean(crate::model::polygon_boolean::BooleanOp::Intersection),
             Self::SetAxis(axis) => UiCommand::OpenMoveToAxisDialog(axis),
             Self::CreateTriangulation => UiCommand::OpenCreateTriangulation,
             Self::ClipSurfaceByPolyline => UiCommand::OpenCutTriangulationByPolyline,
@@ -709,6 +712,7 @@ impl MenuRow {
             | Self::InsertAtElevation
             | Self::SetAxis(_)
             | Self::BooleanUnion
+            | Self::BooleanIntersection
             | Self::CreateTriangulation
             | Self::ReferencePoints
             | Self::ReferenceSurface => true,
@@ -743,6 +747,7 @@ impl MenuRow {
             Self::InsertAtIntersection => "ws-menubar-design-insert-point-at-intersection",
             Self::InsertAtElevation => "ws-menubar-design-insert-point-at-elevation",
             Self::BooleanUnion => "ws-menubar-design-boolean-union",
+            Self::BooleanIntersection => "ws-menubar-design-boolean-intersection",
             Self::SetAxis(Axis::X) => "ws-menubar-design-move-to-x",
             Self::SetAxis(Axis::Y) => "ws-menubar-design-move-to-y",
             Self::SetAxis(Axis::Z) => "ws-menubar-design-move-to-z",

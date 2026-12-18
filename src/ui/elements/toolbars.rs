@@ -123,6 +123,13 @@ fn left_tools(ui: &egui::Ui, editor: &EditorState, editing_enabled: bool, projec
             enabled: editing_enabled && project_active,
             hint: None,
         },
+        LeftTool {
+            icon: egui::Image::new(themed_icon!(ui, "boolean_intersection.svg")),
+            tooltip: tr!("toolbars-boolean-intersection"),
+            action: LeftToolAction::Command(Box::new(UiCommand::OpenPolygonBoolean(BooleanOp::Intersection))),
+            enabled: editing_enabled && project_active,
+            hint: None,
+        },
     ]
 }
 

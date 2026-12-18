@@ -1246,7 +1246,11 @@ pub(crate) enum SelectionPickTool {
     CreateTriangulation,
     ReferencePoints,
     ReferenceSurface,
-    PolygonBoolean,
+    /// One of a Boolean operation's sets: the strings, or those they are
+    /// clipped by.
+    PolygonBoolean {
+        clip: bool,
+    },
 }
 
 /// A tool's Pick in progress. Its dialog is hidden and the viewport selects

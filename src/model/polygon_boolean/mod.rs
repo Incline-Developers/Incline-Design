@@ -41,14 +41,25 @@ mod tests;
 pub(crate) enum BooleanOp {
     /// Everything inside any of the strings.
     Union,
+    /// What is inside both the first set of strings and the second.
+    Intersection,
 }
 
 impl BooleanOp {
+    /// Whether the operation cuts the strings by a second set the user picks.
+    pub(crate) fn takes_second_set(self) -> bool {
+        match self {
+            Self::Union => false,
+            Self::Intersection => true,
+        }
+    }
+
     /// Whether a tile inside (or outside) the first and second sets of
     /// strings is part of the result.
     fn keeps(self, in_first: bool, in_second: bool) -> bool {
         match self {
             Self::Union => in_first || in_second,
+            Self::Intersection => in_first && in_second,
         }
     }
 }
@@ -62,6 +73,9 @@ pub(crate) enum HeightRule {
     Average,
     /// An RL the user sets.
     Set(f64),
+    /// Each result at the average RL of the one string it was cut from. Only
+    /// for operations that cut each string of the first set on its own.
+    EachString,
 }
 
 /// The strings an operation made, and what it had to decide on the way.
@@ -78,6 +92,9 @@ pub(crate) struct BooleanResult {
     /// How many of the user's own points were dropped because they lay in a
     /// straight line between their neighbours, adding nothing to the shape.
     pub(crate) dropped_points: usize,
+    /// The one RL every result was laid flat at by [`operate`], or `None`
+    /// where each took its own string's.
+    pub(crate) rl: Option<f64>,
 }
 
 /// The most area, in square metres, taking one in-line point out may change:
@@ -166,6 +183,7 @@ pub(crate) fn combine(op: BooleanOp, first: &[Vec<DVec3>], second: &[Vec<DVec3>]
         holes: hole_count,
         disputed_heights: disputed,
         dropped_points: dropped,
+        rl: None,
     }
 }
 
@@ -177,7 +195,8 @@ pub(crate) fn flat_rl(strings: &[Vec<DVec3>], rule: HeightRule) -> f64 {
     match rule {
         HeightRule::Highest => rls.fold(f64::NEG_INFINITY, f64::max),
         HeightRule::Lowest => rls.fold(f64::INFINITY, f64::min),
-        HeightRule::Average => {
+        // Given one string, the average of its average is its own.
+        HeightRule::Average | HeightRule::EachString => {
             let means: Vec<f64> = strings
                 .iter()
                 .filter(|string| !string.is_empty())
@@ -186,6 +205,52 @@ pub(crate) fn flat_rl(strings: &[Vec<DVec3>], rule: HeightRule) -> f64 {
             means.iter().sum::<f64>() / means.len().max(1) as f64
         }
         HeightRule::Set(z) => z,
+    }
+}
+
+/// Run `op` as the dialog does and lay its result flat.
+///
+/// Union combines every string of `first` into as few strings as the ground
+/// allows. Intersection cuts each string of `first` back to the ground inside
+/// `second`, one string at a time, so each result comes from one string of
+/// `first`, and leaves a string that `second` does not reach out.
+///
+/// The result is laid flat at the RL `rule` picks from every string given, or,
+/// with [`HeightRule::EachString`], each result at its own string's.
+pub(crate) fn operate(op: BooleanOp, first: &[Vec<DVec3>], second: &[Vec<DVec3>], rule: HeightRule) -> BooleanResult {
+    let everything: Vec<Vec<DVec3>> = first.iter().chain(second).cloned().collect();
+    let shared_rl = flat_rl(&everything, rule);
+    let flatten = |mut result: BooleanResult, rl: f64| {
+        for point in result.strings.iter_mut().flatten() {
+            point.z = rl;
+        }
+        result.disputed_heights = 0;
+        result
+    };
+    match op {
+        BooleanOp::Union => {
+            let mut result = flatten(combine(op, first, &[], rule), shared_rl);
+            result.rl = Some(shared_rl);
+            result
+        }
+        BooleanOp::Intersection => {
+            let mut total = BooleanResult {
+                rl: (rule != HeightRule::EachString).then_some(shared_rl),
+                ..BooleanResult::default()
+            };
+            for string in first {
+                let rl = if rule == HeightRule::EachString {
+                    flat_rl(std::slice::from_ref(string), rule)
+                } else {
+                    shared_rl
+                };
+                let part = flatten(combine(op, std::slice::from_ref(string), second, rule), rl);
+                total.strings.extend(part.strings);
+                total.holes += part.holes;
+                total.dropped_points += part.dropped_points;
+            }
+            total
+        }
     }
 }
 
@@ -421,6 +486,7 @@ impl<'a> SegmentLookup<'a> {
             HeightRule::Lowest => low,
             HeightRule::Average => average,
             HeightRule::Set(z) => z,
+            HeightRule::EachString => average,
         };
         (z, input_vertex, true)
     }

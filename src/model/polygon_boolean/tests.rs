@@ -9,7 +9,7 @@
 
 use glam::{DVec2, DVec3};
 
-use super::{BooleanOp, BooleanResult, HeightRule, combine, flat_rl};
+use super::{BooleanOp, BooleanResult, HeightRule, combine, flat_rl, operate};
 use crate::model::{
     arrangement,
     kernel::{self, PolyContainment, SegSeg},
@@ -534,4 +534,223 @@ fn flat_rl_averages_each_strings_average_so_point_counts_do_not_weigh() {
     assert_close(flat_rl(&strings, HeightRule::Highest), 110.0, "highest");
     assert_close(flat_rl(&strings, HeightRule::Lowest), 100.0, "lowest");
     assert_close(flat_rl(&strings, HeightRule::Set(42.5)), 42.5, "set");
+}
+
+// Intersection.
+
+fn intersection(first: &[Vec<DVec3>], second: &[Vec<DVec3>]) -> BooleanResult {
+    combine(BooleanOp::Intersection, first, second, HeightRule::Average)
+}
+
+#[test]
+fn intersection_of_overlapping_squares_is_the_ground_they_share() {
+    let result = intersection(&[square(0.0, 0.0, 10.0)], &[square(5.0, 5.0, 10.0)]);
+    assert_eq!(result.strings.len(), 1);
+    assert_eq!(result.strings[0].len(), 4);
+    assert_close(total_area(&result), 25.0, "area");
+    assert_anticlockwise(&result);
+}
+
+#[test]
+fn intersection_of_separate_strings_is_nothing() {
+    let result = intersection(&[square(0.0, 0.0, 10.0)], &[square(20.0, 0.0, 10.0)]);
+    assert!(result.strings.is_empty());
+}
+
+#[test]
+fn intersection_of_strings_touching_along_an_edge_or_at_a_corner_is_nothing() {
+    assert!(intersection(&[square(0.0, 0.0, 10.0)], &[square(10.0, 0.0, 10.0)]).strings.is_empty());
+    assert!(intersection(&[square(0.0, 0.0, 10.0)], &[square(10.0, 10.0, 10.0)]).strings.is_empty());
+}
+
+#[test]
+fn intersection_with_a_string_all_around_is_the_inner_string() {
+    let inner = square(2.0, 2.0, 5.0);
+    let result = intersection(std::slice::from_ref(&inner), &[square(0.0, 0.0, 20.0)]);
+    assert_eq!(result.strings.len(), 1);
+    assert_close(total_area(&result), 25.0, "area");
+}
+
+#[test]
+fn intersection_with_nothing_is_nothing() {
+    assert!(intersection(&[square(0.0, 0.0, 10.0)], &[]).strings.is_empty());
+    assert!(intersection(&[], &[square(0.0, 0.0, 10.0)]).strings.is_empty());
+}
+
+#[test]
+fn intersection_of_a_string_with_itself_is_that_string() {
+    let result = intersection(&[square(0.0, 0.0, 10.0)], &[square(0.0, 0.0, 10.0)]);
+    assert_eq!(result.strings.len(), 1);
+    assert_eq!(result.strings[0].len(), 4);
+    assert_close(total_area(&result), 100.0, "area");
+}
+
+#[test]
+fn intersection_can_split_a_string_into_pieces() {
+    // A U-shaped string clipped by a bar across its arms leaves two pieces.
+    let u = flat(
+        &[(0.0, 0.0), (30.0, 0.0), (30.0, 30.0), (20.0, 30.0), (20.0, 10.0), (10.0, 10.0), (10.0, 30.0), (0.0, 30.0)],
+        0.0,
+    );
+    let bar = flat(&[(-5.0, 20.0), (35.0, 20.0), (35.0, 25.0), (-5.0, 25.0)], 0.0);
+    let result = intersection(&[u], &[bar]);
+    assert_eq!(result.strings.len(), 2);
+    assert_close(total_area(&result), 100.0, "area");
+}
+
+#[test]
+fn intersection_can_leave_a_hole_keyholed() {
+    // A ring-shaped second set (a square with a keyholed courtyard) cuts a
+    // hole out of the first string.
+    let ring = flat(
+        &[
+            (0.0, 0.0),
+            (30.0, 0.0),
+            (30.0, 30.0),
+            (0.0, 30.0),
+            (0.0, 10.0),
+            (10.0, 10.0),
+            (10.0, 20.0),
+            (20.0, 20.0),
+            (20.0, 10.0),
+            (0.0, 10.0),
+        ],
+        0.0,
+    );
+    let result = intersection(&[square(-5.0, -5.0, 40.0)], &[ring]);
+    assert_eq!(result.strings.len(), 1);
+    assert_close(total_area(&result), 800.0, "area");
+    assert_no_crossings(&result);
+}
+
+#[test]
+fn intersection_reads_each_set_as_the_ground_of_all_its_strings() {
+    // Two strings in the first set, one in the second over both.
+    let result = intersection(
+        &[square(0.0, 0.0, 10.0), square(20.0, 0.0, 10.0)],
+        &[flat(&[(5.0, 2.0), (25.0, 2.0), (25.0, 8.0), (5.0, 8.0)], 0.0)],
+    );
+    assert_eq!(result.strings.len(), 2);
+    assert_close(total_area(&result), 60.0, "area");
+}
+
+#[test]
+fn random_intersections_keep_the_area_rule_and_never_cross() {
+    for seed in 4000..4300 {
+        let mut random = SplitMix(seed);
+        let a = random_star(&mut random, 20.0, 15.0);
+        let b = random_star(&mut random, 20.0, 15.0);
+        let result = intersection(std::slice::from_ref(&a), std::slice::from_ref(&b));
+        assert_no_crossings(&result);
+        assert_anticlockwise(&result);
+
+        let expected = arrangement::overlap_area(&[plan(&a)], &[plan(&b)]);
+        let actual = total_area(&result);
+        assert!((actual - expected).abs() <= 1e-6 * expected.max(1.0), "seed {seed}: area {actual}, expected {expected}");
+
+        for _ in 0..50 {
+            let point = DVec2::new(random.range(-20.0, 40.0), random.range(-20.0, 40.0));
+            let (Some(in_a), Some(in_b), Some(actual)) = (
+                inside_any(std::slice::from_ref(&a), point),
+                inside_any(std::slice::from_ref(&b), point),
+                inside_any(&result.strings, point),
+            ) else {
+                continue;
+            };
+            assert_eq!(actual, in_a && in_b, "seed {seed}: point {point} classified wrongly");
+        }
+    }
+}
+
+#[test]
+fn random_intersections_do_not_depend_on_which_set_is_first() {
+    for seed in 5000..5100 {
+        let mut random = SplitMix(seed);
+        let a = random_star(&mut random, 20.0, 15.0);
+        let b = random_star(&mut random, 20.0, 15.0);
+        let one = total_area(&intersection(std::slice::from_ref(&a), std::slice::from_ref(&b)));
+        let other = total_area(&intersection(std::slice::from_ref(&b), std::slice::from_ref(&a)));
+        assert!((one - other).abs() <= 1e-6 * one.max(1.0), "seed {seed}: {one} against {other}");
+    }
+}
+
+#[test]
+fn intersection_at_mine_grid_coordinates_matches_local_ones() {
+    let offset = DVec3::new(512_345.678, 7_234_567.891, 0.0);
+    let shift = |string: Vec<DVec3>| string.into_iter().map(|point| point + offset).collect::<Vec<_>>();
+    let local = intersection(&[square(0.0, 0.0, 10.0)], &[square(5.0, 5.0, 10.0)]);
+    let far = intersection(&[shift(square(0.0, 0.0, 10.0))], &[shift(square(5.0, 5.0, 10.0))]);
+    assert_close(total_area(&far), total_area(&local), "area");
+}
+
+// Intersection as the dialog runs it: each string clipped on its own.
+
+#[test]
+fn clipping_keeps_each_string_its_own_and_leaves_out_those_not_reached() {
+    // Three dig blocks under a pit limit that covers the first, half of the
+    // second and none of the third.
+    let blocks = [square(0.0, 0.0, 10.0), square(10.0, 0.0, 10.0), square(40.0, 0.0, 10.0)];
+    let limit = flat(&[(-5.0, -5.0), (15.0, -5.0), (15.0, 15.0), (-5.0, 15.0)], 0.0);
+    let result = operate(BooleanOp::Intersection, &blocks, &[limit], HeightRule::Highest);
+    assert_eq!(result.strings.len(), 2, "two blocks reach the limit, and stay two strings though they touch");
+    let mut areas: Vec<f64> = result.strings.iter().map(|string| area(string)).collect();
+    areas.sort_by(f64::total_cmp);
+    assert_close(areas[0], 50.0, "half block");
+    assert_close(areas[1], 100.0, "whole block");
+}
+
+#[test]
+fn clipping_by_several_strings_clips_by_all_their_ground() {
+    let block = square(0.0, 0.0, 30.0);
+    let limits = [square(-5.0, -5.0, 10.0), square(20.0, 20.0, 15.0)];
+    let result = operate(BooleanOp::Intersection, &[block], &limits, HeightRule::Highest);
+    assert_eq!(result.strings.len(), 2);
+    assert_close(total_area(&result), 25.0 + 100.0, "area");
+}
+
+#[test]
+fn clipping_at_each_strings_own_rl_keeps_each_at_its_parent_average() {
+    let blocks = [
+        flat(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)], 100.0),
+        flat(&[(20.0, 0.0), (30.0, 0.0), (30.0, 10.0), (20.0, 10.0)], 120.0),
+    ];
+    let mut tilted = blocks[1].clone();
+    tilted[2].z = 124.0;
+    tilted[3].z = 124.0;
+    let limit = flat(&[(-5.0, -5.0), (35.0, -5.0), (35.0, 15.0), (-5.0, 15.0)], 50.0);
+    let result = operate(BooleanOp::Intersection, &[blocks[0].clone(), tilted], &[limit], HeightRule::EachString);
+    assert_eq!(result.rl, None);
+    let mut rls: Vec<f64> = result.strings.iter().map(|string| string[0].z).collect();
+    rls.sort_by(f64::total_cmp);
+    assert_close(rls[0], 100.0, "first block's RL");
+    assert_close(rls[1], 122.0, "second block's average RL");
+    for string in &result.strings {
+        assert!(string.iter().all(|point| point.z == string[0].z), "each result is flat");
+    }
+}
+
+#[test]
+fn clipping_with_one_rl_lays_every_result_at_it() {
+    let blocks = [flat(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)], 100.0)];
+    let limit = flat(&[(5.0, 5.0), (15.0, 5.0), (15.0, 15.0), (5.0, 15.0)], 80.0);
+    let lowest = operate(BooleanOp::Intersection, &blocks, std::slice::from_ref(&limit), HeightRule::Lowest);
+    assert_eq!(lowest.rl, Some(80.0));
+    assert!(lowest.strings.iter().flatten().all(|point| point.z == 80.0));
+    let set = operate(BooleanOp::Intersection, &blocks, &[limit], HeightRule::Set(12.5));
+    assert!(set.strings.iter().flatten().all(|point| point.z == 12.5));
+}
+
+#[test]
+fn union_through_operate_is_flat_at_the_rule_rl() {
+    let result = operate(
+        BooleanOp::Union,
+        &[
+            flat(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)], 100.0),
+            flat(&[(5.0, 5.0), (15.0, 5.0), (15.0, 15.0), (5.0, 15.0)], 110.0),
+        ],
+        &[],
+        HeightRule::Average,
+    );
+    assert_eq!(result.rl, Some(105.0));
+    assert!(result.strings.iter().flatten().all(|point| point.z == 105.0));
 }

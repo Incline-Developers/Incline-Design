@@ -82,46 +82,110 @@ impl<'a> App<'a> {
     }
 
     /// Open a Boolean operation's dialog on the selection, or point the open
-    /// one at it, keeping the choices already made.
+    /// one at it, keeping the choices already made. The selection becomes the
+    /// strings to combine; the strings they are clipped by are kept from
+    /// before, where they are still there, or else picked in the dialog.
     pub(crate) fn open_polygon_boolean(&mut self, op: BooleanOp) {
         let (object_ids, open_strings) = self.boolean_sources_in_selection();
-        let sources: Vec<Source> = object_ids.iter().filter_map(|id| self.scene_document.get_object(*id).and_then(source_of)).collect();
-        let first_layer = sources
-            .first()
-            .and_then(|source| self.scene_document.layer(source.layer).map(|layer| (layer.id, layer.name.clone())));
-        let arc_lengths: Vec<f64> = sources.iter().flat_map(|source| arc_lengths(&source.verts).collect::<Vec<_>>()).collect();
         let previous = self.editor.polygon_boolean_dialog.take().filter(|dialog| dialog.op == op);
-        let default_name = first_layer
+        let clip_ids: Vec<ObjectId> = previous
             .as_ref()
-            .map(|(_, name)| tr!("boolean-daughter-layer-name", layer = name.clone(), operation = operation_name(op)))
-            .unwrap_or_else(|| operation_name(op));
-        self.editor.polygon_boolean_dialog = Some(match previous {
+            .map(|dialog| dialog.clip_ids.iter().copied().filter(|id| !object_ids.contains(id)).collect())
+            .unwrap_or_default();
+        let dialog = match previous {
             Some(previous) => PolygonBooleanDialog {
                 object_ids,
+                clip_ids,
                 open_strings,
-                first_layer,
-                arc_lengths,
                 ..previous
             },
             None => PolygonBooleanDialog {
                 op,
                 object_ids,
+                clip_ids,
                 open_strings,
-                first_layer,
-                arc_lengths,
+                first_layer: None,
+                arc_lengths: Vec::new(),
                 arc_spacing: DEFAULT_ARC_SPACING,
-                heights: polygon_boolean::HeightRule::Highest,
+                heights: if op.takes_second_set() {
+                    polygon_boolean::HeightRule::EachString
+                } else {
+                    polygon_boolean::HeightRule::Highest
+                },
                 set_rl: self.editor.z_input,
                 output: BooleanOutputLayer::FirstInput,
-                new_layer_name: default_name,
+                new_layer_name: String::new(),
             },
-        });
+        };
+        self.editor.polygon_boolean_dialog = Some(self.refresh_polygon_boolean(dialog));
+    }
+
+    /// Bring what the dialog says about its strings up to date with them: the
+    /// first string's layer, the arcs, the strings that are gone, and the new
+    /// layer's suggested name while the user has not typed one.
+    fn refresh_polygon_boolean(&self, mut dialog: PolygonBooleanDialog) -> PolygonBooleanDialog {
+        let exists = |id: &ObjectId| self.scene_document.get_object(*id).and_then(source_of).is_some();
+        dialog.object_ids.retain(exists);
+        dialog.clip_ids.retain(exists);
+        let sources: Vec<Source> = dialog
+            .object_ids
+            .iter()
+            .chain(&dialog.clip_ids)
+            .filter_map(|id| self.scene_document.get_object(*id).and_then(source_of))
+            .collect();
+        let first_layer = dialog
+            .object_ids
+            .first()
+            .and_then(|id| self.scene_document.get_object(*id).and_then(source_of))
+            .and_then(|source| self.scene_document.layer(source.layer).map(|layer| (layer.id, layer.name.clone())));
+        let suggested = |layer: &Option<(LayerId, String)>| {
+            layer
+                .as_ref()
+                .map(|(_, name)| tr!("boolean-daughter-layer-name", layer = name.clone(), operation = operation_name(dialog.op)))
+                .unwrap_or_else(|| operation_name(dialog.op))
+        };
+        if dialog.new_layer_name.is_empty() || dialog.new_layer_name == suggested(&dialog.first_layer) {
+            dialog.new_layer_name = suggested(&first_layer);
+        }
+        dialog.first_layer = first_layer;
+        dialog.arc_lengths = sources.iter().flat_map(|source| arc_lengths(&source.verts).collect::<Vec<_>>()).collect();
+        dialog
+    }
+
+    /// Select one of the open dialog's two sets, for its Pick to start from.
+    pub(crate) fn show_polygon_boolean_set(&mut self, clip: bool) {
+        let Some(dialog) = self.editor.polygon_boolean_dialog.as_ref() else {
+            return;
+        };
+        let ids = if clip { &dialog.clip_ids } else { &dialog.object_ids };
+        self.editor.selected_handles = ids.iter().map(|&id| SceneEntityId::Object(id)).collect();
+    }
+
+    /// Done with a Pick: the selection becomes the set it was picking. A
+    /// string cannot be in both sets, so taking it into one drops it from the
+    /// other.
+    pub(crate) fn take_polygon_boolean_pick(&mut self, clip: bool) {
+        let (picked, open_strings) = self.boolean_sources_in_selection();
+        let Some(mut dialog) = self.editor.polygon_boolean_dialog.take() else {
+            return;
+        };
+        if clip {
+            dialog.object_ids.retain(|id| !picked.contains(id));
+            dialog.clip_ids = picked;
+        } else {
+            dialog.clip_ids.retain(|id| !picked.contains(id));
+            dialog.object_ids = picked;
+            dialog.open_strings = open_strings;
+        }
+        self.editor.polygon_boolean_dialog = Some(self.refresh_polygon_boolean(dialog));
     }
 
     /// Run an operation as a job, then add its strings to the layer asked for.
     /// The strings it was given are left as they are.
     pub(crate) fn run_polygon_boolean(&mut self, request: PolygonBooleanRequest) {
-        let sources: Vec<Source> = request.object_ids.iter().filter_map(|id| self.scene_document.get_object(*id).and_then(source_of)).collect();
+        let source = |id: &ObjectId| self.scene_document.get_object(*id).and_then(source_of);
+        let sources: Vec<Source> = request.object_ids.iter().filter_map(source).collect();
+        let clips: Vec<Source> = request.clip_ids.iter().filter_map(source).collect();
         let Some(first) = sources.first().cloned() else {
             userspace_warn!("{}", tr!("boolean-nothing-to-combine"));
             return;
@@ -133,37 +197,25 @@ impl<'a> App<'a> {
         let spacing = request.arc_spacing;
         let heights = request.heights;
         let compute_sources = sources.clone();
-        let compute = move |_cancel: &crate::app::jobs::CancelFlag| -> anyhow::Result<(BooleanResult, f64)> {
-            let strings: Vec<Vec<DVec3>> = compute_sources
-                .iter()
-                .map(|source| tessellate_polyline_bulges_spaced(&source.verts, true, spacing))
-                .collect();
-            // Results are laid flat at one RL, chosen from the strings' own
-            // points or typed. The engine still gives every point an RL; the
-            // chosen one replaces them all.
-            let rl = polygon_boolean::flat_rl(&strings, heights);
-            let mut result = polygon_boolean::combine(op, &strings, &[], heights);
-            for point in result.strings.iter_mut().flatten() {
-                point.z = rl;
-            }
-            result.disputed_heights = 0;
-            let result = (result, rl);
-            Ok(result)
+        let compute_clips = clips.clone();
+        let compute = move |_cancel: &crate::app::jobs::CancelFlag| -> anyhow::Result<BooleanResult> {
+            let points = |sources: &[Source]| -> Vec<Vec<DVec3>> { sources.iter().map(|source| tessellate_polyline_bulges_spaced(&source.verts, true, spacing)).collect() };
+            Ok(polygon_boolean::operate(op, &points(&compute_sources), &points(&compute_clips), heights))
         };
-        let apply = move |app: &mut App, result: anyhow::Result<(BooleanResult, f64)>| {
-            let (result, rl) = match result {
+        let apply = move |app: &mut App, result: anyhow::Result<BooleanResult>| {
+            let result = match result {
                 Ok(result) => result,
                 Err(error) => {
                     userspace_warn!("{}", tr!("boolean-failed", error = format!("{error:#}")));
                     return;
                 }
             };
-            app.add_boolean_result(project_runtime_id, &request, &sources, &first, result, rl);
+            app.add_boolean_result(project_runtime_id, &request, &sources, &clips, &first, result);
         };
         self.spawn_job(tr!("boolean-running", operation = operation_name(op)), Vec::new(), compute, apply);
     }
 
-    fn add_boolean_result(&mut self, project_runtime_id: u32, request: &PolygonBooleanRequest, sources: &[Source], first: &Source, result: BooleanResult, rl: f64) {
+    fn add_boolean_result(&mut self, project_runtime_id: u32, request: &PolygonBooleanRequest, sources: &[Source], clips: &[Source], first: &Source, result: BooleanResult) {
         let operation = operation_name(request.op);
         if result.strings.is_empty() {
             userspace_log!("{}", tr!("boolean-made-nothing", operation = operation.clone()));
@@ -262,36 +314,50 @@ impl<'a> App<'a> {
             self.editor.active_layer = Some(layer_id);
             self.editor.selected_handles = new_ids.iter().map(|&id| SceneEntityId::Object(id)).collect();
         }
-        self.report_boolean_result(request, sources, &result, &layer_name, rl);
+        self.report_boolean_result(request, sources, clips, &result, &layer_name);
         self.invalidate_geometry();
     }
 
     /// Say what the operation did, including everything it changed that the
     /// user did not draw: the points arcs became and what that did to areas,
     /// and the RL the result was laid flat at.
-    fn report_boolean_result(&self, request: &PolygonBooleanRequest, sources: &[Source], result: &BooleanResult, layer_name: &str, rl: f64) {
+    fn report_boolean_result(&self, request: &PolygonBooleanRequest, sources: &[Source], clips: &[Source], result: &BooleanResult, layer_name: &str) {
         let operation = operation_name(request.op);
-        userspace_log!(
-            "{}",
-            tr!(
-                "boolean-made-strings",
-                operation = operation.clone(),
-                inputs = sources.len().to_string(),
-                strings = result.strings.len().to_string(),
-                layer = layer_name.to_string()
-            )
-        );
+        if clips.is_empty() {
+            userspace_log!(
+                "{}",
+                tr!(
+                    "boolean-made-strings",
+                    operation = operation.clone(),
+                    inputs = sources.len().to_string(),
+                    strings = result.strings.len().to_string(),
+                    layer = layer_name.to_string()
+                )
+            );
+        } else {
+            userspace_log!(
+                "{}",
+                tr!(
+                    "boolean-made-clipped-strings",
+                    operation = operation.clone(),
+                    inputs = sources.len().to_string(),
+                    clips = clips.len().to_string(),
+                    strings = result.strings.len().to_string(),
+                    layer = layer_name.to_string()
+                )
+            );
+        }
         if result.holes > 0 {
             userspace_log!("{}", tr!("boolean-holes-keyholed", holes = result.holes.to_string()));
         }
-        let points_in: usize = sources.iter().map(|source| source.verts.len()).sum();
+        let points_in: usize = sources.iter().chain(clips).map(|source| source.verts.len()).sum();
         let points_out: usize = result.strings.iter().map(Vec::len).sum();
         userspace_log!("{}", tr!("boolean-point-counts", points_in = points_in.to_string(), points_out = points_out.to_string()));
         if result.dropped_points > 0 {
             userspace_log!("{}", tr!("boolean-dropped-in-line", count = result.dropped_points.to_string()));
         }
 
-        for source in sources {
+        for source in sources.iter().chain(clips) {
             let arcs: Vec<f64> = arc_lengths(&source.verts).collect();
             if arcs.is_empty() {
                 continue;
@@ -318,6 +384,9 @@ impl<'a> App<'a> {
                 )
             );
         }
-        userspace_log!("{}", tr!("boolean-laid-flat", rl = format!("{rl:.3}"), rule = height_rule_name(request.heights)));
+        match result.rl {
+            Some(rl) => userspace_log!("{}", tr!("boolean-laid-flat", rl = format!("{rl:.3}"), rule = height_rule_name(request.heights))),
+            None => userspace_log!("{}", tr!("boolean-laid-flat-each")),
+        }
     }
 }

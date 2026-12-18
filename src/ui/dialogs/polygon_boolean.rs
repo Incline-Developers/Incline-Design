@@ -1,6 +1,6 @@
-//! The Boolean dialog: the closed strings to combine, how far apart the
-//! points along their arcs go, the one RL the result is laid flat at, and the
-//! layer the result goes on.
+//! The Boolean dialog: the closed strings to combine (and, for the operations
+//! that cut, the strings to cut them by), how far apart the points along their
+//! arcs go, the RL the result is laid flat at, and the layer it goes on.
 
 use crate::{
     i18n::tr,
@@ -37,6 +37,9 @@ pub(crate) struct PolygonBooleanDialog {
     pub(crate) op: BooleanOp,
     /// The closed strings it will combine.
     pub(crate) object_ids: Vec<ObjectId>,
+    /// The closed strings the others are cut by, for operations that take a
+    /// second set.
+    pub(crate) clip_ids: Vec<ObjectId>,
     /// Polylines in the selection that are open, and so left out.
     pub(crate) open_strings: usize,
     /// The layer of the first string, named by the output choices.
@@ -58,6 +61,7 @@ pub(crate) struct PolygonBooleanDialog {
 pub(crate) struct PolygonBooleanRequest {
     pub(crate) op: BooleanOp,
     pub(crate) object_ids: Vec<ObjectId>,
+    pub(crate) clip_ids: Vec<ObjectId>,
     pub(crate) arc_spacing: f64,
     pub(crate) heights: HeightRule,
     pub(crate) output: BooleanOutputLayer,
@@ -67,6 +71,7 @@ pub(crate) struct PolygonBooleanRequest {
 pub(crate) fn operation_name(op: BooleanOp) -> String {
     match op {
         BooleanOp::Union => tr!("boolean-union"),
+        BooleanOp::Intersection => tr!("boolean-intersection"),
     }
 }
 
@@ -76,6 +81,7 @@ pub(crate) fn height_rule_name(rule: HeightRule) -> String {
         HeightRule::Lowest => tr!("boolean-height-lowest"),
         HeightRule::Average => tr!("boolean-height-average"),
         HeightRule::Set(_) => tr!("boolean-height-set"),
+        HeightRule::EachString => tr!("boolean-height-each-string"),
     }
 }
 
@@ -135,7 +141,8 @@ pub(crate) fn draw_polygon_boolean_dialog(ui: &mut egui::Ui, editor: &mut Editor
     let name_taken = dialog.output == BooleanOutputLayer::New && active_project.layers.iter().any(|layer| layer.name == new_name);
     let name_missing = dialog.output == BooleanOutputLayer::New && new_name.is_empty();
     let spacing_valid = dialog.arc_spacing.is_finite() && dialog.arc_spacing > 0.0;
-    let can_apply = !dialog.object_ids.is_empty() && spacing_valid && !name_taken && !name_missing && dialog.set_rl.is_finite();
+    let clip_missing = dialog.op.takes_second_set() && dialog.clip_ids.is_empty();
+    let can_apply = !dialog.object_ids.is_empty() && !clip_missing && spacing_valid && !name_taken && !name_missing && dialog.set_rl.is_finite();
 
     let mut close = false;
     let mut apply = false;
@@ -152,7 +159,18 @@ pub(crate) fn draw_polygon_boolean_dialog(ui: &mut egui::Ui, editor: &mut Editor
                 tr!("boolean-strings-help"),
                 FIELD_WIDTH,
             ) {
-                commands.push(UiCommand::BeginSelectionPick(SelectionPickTool::PolygonBoolean));
+                commands.push(UiCommand::BeginSelectionPick(SelectionPickTool::PolygonBoolean { clip: false }));
+            }
+            if dialog.op.takes_second_set()
+                && picked_selection_field(
+                    ui,
+                    tr!("boolean-clip-by"),
+                    tr!("boolean-closed-strings-count", count = dialog.clip_ids.len().to_string()),
+                    tr!("boolean-clip-by-help"),
+                    FIELD_WIDTH,
+                )
+            {
+                commands.push(UiCommand::BeginSelectionPick(SelectionPickTool::PolygonBoolean { clip: true }));
             }
             if dialog.open_strings > 0 {
                 ui.label(tr!("boolean-open-strings-left-out", count = dialog.open_strings.to_string()));
@@ -173,7 +191,10 @@ pub(crate) fn draw_polygon_boolean_dialog(ui: &mut egui::Ui, editor: &mut Editor
                 }
             }
 
-            let rules = [HeightRule::Highest, HeightRule::Lowest, HeightRule::Average, HeightRule::Set(dialog.set_rl)];
+            let mut rules = vec![HeightRule::Highest, HeightRule::Lowest, HeightRule::Average, HeightRule::Set(dialog.set_rl)];
+            if dialog.op.takes_second_set() {
+                rules.insert(0, HeightRule::EachString);
+            }
             let heights_label = height_rule_name(dialog.heights);
             MenuFieldCombo::new(
                 "polygon_boolean_heights",
@@ -225,6 +246,7 @@ pub(crate) fn draw_polygon_boolean_dialog(ui: &mut egui::Ui, editor: &mut Editor
         commands.push(UiCommand::RunPolygonBoolean(PolygonBooleanRequest {
             op: dialog.op,
             object_ids: dialog.object_ids.clone(),
+            clip_ids: dialog.clip_ids.clone(),
             arc_spacing: dialog.arc_spacing,
             heights: dialog.heights,
             output: dialog.output,
