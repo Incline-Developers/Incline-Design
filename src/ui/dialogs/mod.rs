@@ -21,6 +21,7 @@ pub(crate) mod optimization;
 pub(crate) mod optimization_results;
 pub(crate) mod pit_design;
 pub(crate) mod point_cloud;
+pub(crate) mod polygon_boolean;
 pub(crate) mod products;
 pub(crate) mod reference_points;
 pub(crate) mod reference_surface;

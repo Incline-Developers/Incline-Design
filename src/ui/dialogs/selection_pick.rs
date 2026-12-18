@@ -45,6 +45,11 @@ pub(crate) fn draw_selection_pick_prompt(ui: &mut egui::Ui, editor: &EditorState
             tr!("pick-selection-points-selected", count = counts.surface_points.to_string()),
             true,
         ),
+        SelectionPickTool::PolygonBoolean => (
+            tr!("pick-selection-boolean-prompt"),
+            tr!("boolean-closed-strings-count", count = counts.closed_outlines.to_string()),
+            true,
+        ),
     };
     let mut open = true;
     let (mut done, mut cancel) = (false, false);

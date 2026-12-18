@@ -12,6 +12,7 @@
 
 use crate::{
     i18n::tr,
+    model::polygon_boolean::BooleanOp,
     ui::{
         EditorState, UiProjectView,
         state::{ActiveTool, CursorMode, UiCommand, Workspace},
@@ -113,6 +114,15 @@ fn left_tools(ui: &egui::Ui, editor: &EditorState, editing_enabled: bool, projec
         tool(themed_icon!(ui, "split_at_points.svg"), tr!("toolbars-split-polyline-points"), ActiveTool::SplitAtPoints),
         tool(unthemed_icon!("explode_polyline.svg"), tr!("toolbars-explode-polyline-lines"), ActiveTool::ExplodePolyline),
         tool(unthemed_icon!("delete_element.svg"), tr!("toolbars-delete-points"), ActiveTool::DeletePoints),
+        // The Boolean operations sit together at the end of the run, each
+        // opening its dialog on the selection.
+        LeftTool {
+            icon: egui::Image::new(themed_icon!(ui, "boolean_union.svg")),
+            tooltip: tr!("toolbars-boolean-union"),
+            action: LeftToolAction::Command(Box::new(UiCommand::OpenPolygonBoolean(BooleanOp::Union))),
+            enabled: editing_enabled && project_active,
+            hint: None,
+        },
     ]
 }
 
