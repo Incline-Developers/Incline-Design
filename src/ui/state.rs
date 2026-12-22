@@ -2960,6 +2960,9 @@ pub(crate) struct EditorState {
     /// falls (Down). Together with [`Self::batter_berm_mode`] this decides
     /// whether the rings step inward or outward - see [`BatterBermMode`].
     pub(crate) batter_berm_direction_up: bool,
+    /// When enabled, committing batter/berm rings also connects open endpoints
+    /// and builds one continuous native triangulation surface in the same undo step.
+    pub(crate) batter_berm_generate_surface: bool,
     /// All iteration rings in world coords: [toe_ring_0, berm_ring_0, toe_ring_1, berm_ring_1, …]
     pub(crate) batter_berm_rings_world: Vec<Vec<DVec3>>,
     /// Centre and radius per ring, parallel to [`Self::batter_berm_rings_world`],
@@ -4508,6 +4511,7 @@ impl EditorState {
             batter_berm_mode: BatterBermMode::Pit,
             // Down keeps the historical default (Pit + Down = inward + down).
             batter_berm_direction_up: false,
+            batter_berm_generate_surface: false,
             batter_berm_rings_world: Vec::new(),
             batter_berm_ring_circles: None,
             batter_berm_source_world: Vec::new(),

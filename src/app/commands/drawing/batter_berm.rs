@@ -179,12 +179,38 @@ impl<'a> App<'a> {
 
         let rings = self.editor.batter_berm_rings_world.clone();
         let ring_circles = self.editor.batter_berm_ring_circles.clone();
+        let generate_surface = self.editor.batter_berm_generate_surface;
 
-        if let Some(project) = self.workspace.active_project_mut() {
+        // When auto-surface generation is requested, validate and build the
+        // entire continuous mesh before mutating the document or allocating ids.
+        let surface_build = if generate_surface {
+            let Some((src_verts, path_closed)) = object.tessellated_path() else {
+                crate::userspace_warn!(
+                    "{}",
+                    crate::i18n::tr!("err-batter-berm-surface-failed", reason = crate::i18n::tr!("err-batter-berm-invalid-source"))
+                );
+                return;
+            };
+            let surface_name = crate::i18n::tr!("edit-batter-berm-surface-name");
+            match build_batter_berm_surface(&src_verts, &rings, path_closed, surface_name) {
+                Ok(built) => Some(built),
+                Err(error) => {
+                    crate::userspace_warn!("{}", crate::i18n::tr!("err-batter-berm-surface-failed", reason = format!("{error:#}")));
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+
+        let mut commands = {
+            let Some(project) = self.workspace.active_project_mut() else {
+                return;
+            };
             let doc = &mut project.project.document;
             // Benching a circle produced concentric circles, so write them as
             // circles; every other source writes the flattened rings.
-            let commands = match ring_circles {
+            let mut commands = match ring_circles {
                 Some(circles) => circles
                     .into_iter()
                     .map(|(center, radius)| {
@@ -217,9 +243,39 @@ impl<'a> App<'a> {
                     })
                     .collect::<Vec<_>>(),
             };
-            if !commands.is_empty() {
-                self.execute_edit(Command::Batch(commands));
+            if let Some(build) = surface_build.as_ref() {
+                for connector_verts in &build.connectors {
+                    let id = doc.allocate_object_id();
+                    commands.push(Command::AddObject(Object::Polyline {
+                        id,
+                        layer,
+                        verts: connector_verts.iter().copied().map(PolyVertex::straight).collect(),
+                        closed: false,
+                        color,
+                        fill,
+                        line_weight,
+                    }));
+                }
             }
+            commands
+        };
+
+        let created_tri_id = if let Some(build) = surface_build {
+            let section = crate::model::SectionKind::natural_for(crate::model::MemberKind::Triangulation);
+            let (ids, tri_commands) = self.add_triangulation_commands(vec![crate::app::commands::triangulation::session::new_triangulation(build.triangulation, section)]);
+            commands.extend(tri_commands);
+            ids.last().copied()
+        } else {
+            None
+        };
+
+        if !commands.is_empty() {
+            self.execute_edit(Command::Batch(commands));
+        }
+        if let Some(tri_id) = created_tri_id {
+            self.active_triangulation = Some(tri_id);
+            self.editor.selected_handles.clear();
+            self.editor.selected_handles.insert(SceneEntityId::Triangulation(tri_id));
         }
 
         self.cancel_batter_berm();
@@ -604,4 +660,105 @@ fn valid_offset(previous: &[glam::DVec3], next: &[glam::DVec3], closed: bool, ou
 
 fn clean_offset(verts: Vec<glam::DVec3>, closed: bool) -> Vec<glam::DVec3> {
     if closed { crate::model::geometry::remove_self_intersections(verts) } else { verts }
+}
+
+struct BatterBermSurfaceBuild {
+    /// Side connector polylines joining corresponding endpoints across open
+    /// bench/berm strings. Empty for closed strings.
+    connectors: Vec<Vec<glam::DVec3>>,
+    /// Single continuous native triangulation spanning every generated bench and berm.
+    triangulation: crate::model::triangulation::GeneratedTriangulation,
+}
+
+/// Remove consecutive duplicate vertices (and a trailing duplicate matching the
+/// first vertex on closed rings) without altering any surviving vertex position.
+fn deduplicate_consecutive(verts: &[glam::DVec3], closed: bool) -> Vec<glam::DVec3> {
+    let mut cleaned = Vec::with_capacity(verts.len());
+    for &point in verts {
+        let same_as_last = cleaned.last().is_some_and(|prev: &glam::DVec3| *prev == point);
+        if !same_as_last {
+            cleaned.push(point);
+        }
+    }
+    if closed && cleaned.len() > 1 && cleaned.first() == cleaned.last() {
+        cleaned.pop();
+    }
+    cleaned
+}
+
+/// Build one continuous native surface directly from the source polyline and all
+/// generated bench/berm rings, reusing the shared constrained Delaunay builder
+/// so adjacent bands share exact vertices and edges without intermediate meshes.
+fn build_batter_berm_surface(source_verts: &[glam::DVec3], generated_rings: &[Vec<glam::DVec3>], closed: bool, name: String) -> anyhow::Result<BatterBermSurfaceBuild> {
+    use crate::{
+        app::commands::triangulation::{creation, session},
+        model::geometry::signed_area_xy,
+        ui::state::TriSurfaceType,
+    };
+
+    let min_verts = if closed { 3 } else { 2 };
+    if generated_rings.is_empty() {
+        anyhow::bail!(crate::i18n::tr!("err-batter-berm-empty-ring", min = min_verts.to_string()));
+    }
+
+    let mut ordered = Vec::with_capacity(generated_rings.len() + 1);
+    let clean_source = deduplicate_consecutive(source_verts, closed);
+    if clean_source.len() < min_verts {
+        anyhow::bail!(crate::i18n::tr!("err-batter-berm-invalid-source"));
+    }
+    ordered.push(clean_source);
+
+    for ring in generated_rings {
+        let cleaned = deduplicate_consecutive(ring, closed);
+        if cleaned.len() < min_verts {
+            anyhow::bail!(crate::i18n::tr!("err-batter-berm-empty-ring", min = min_verts.to_string()));
+        }
+        ordered.push(cleaned);
+    }
+
+    let (vertices, faces, connectors) = if closed {
+        for ring in &ordered {
+            if signed_area_xy(ring).abs() <= 1.0e-12 {
+                anyhow::bail!(crate::i18n::tr!("err-batter-berm-degenerate-boundary"));
+            }
+        }
+        // Inward steps shrink from the source ring down to the last berm ring;
+        // outward steps expand away from the source ring. Pick the smaller of
+        // the two endpoint rings as the open inner hole so only the benches and
+        // berms are triangulated.
+        let first_area = signed_area_xy(&ordered[0]).abs();
+        let last_area = signed_area_xy(ordered.last().expect("non-empty")).abs();
+        let inner_ring = if first_area <= last_area { &ordered[0] } else { ordered.last().expect("non-empty") };
+        let (vertices, faces) = creation::cdt_surface_from_non_crossing_breaklines(&ordered, &[], Some(inner_ring))?;
+        (vertices, faces, Vec::new())
+    } else {
+        // Connect corresponding start and end vertices in bench/berm order to
+        // form the closed outer contour around every open string, with the
+        // intermediate strings preserved verbatim as internal breaklines.
+        let start_connector: Vec<glam::DVec3> = ordered.iter().map(|ring| ring[0]).collect();
+        let end_connector: Vec<glam::DVec3> = ordered.iter().map(|ring| *ring.last().expect("ring has >= 2 vertices")).collect();
+
+        let mut outer = Vec::new();
+        outer.extend_from_slice(&ordered[0]);
+        for ring in ordered.iter().skip(1) {
+            outer.push(*ring.last().expect("ring has >= 2 vertices"));
+        }
+        for &point in ordered.last().expect("non-empty").iter().rev().skip(1) {
+            outer.push(point);
+        }
+        for ring in ordered.iter().rev().skip(1).take(ordered.len().saturating_sub(2)) {
+            outer.push(ring[0]);
+        }
+        let outer = deduplicate_consecutive(&outer, true);
+        if outer.len() < 3 || signed_area_xy(&outer).abs() <= 1.0e-12 {
+            anyhow::bail!(crate::i18n::tr!("err-batter-berm-degenerate-boundary"));
+        }
+
+        let constraints: Vec<Vec<glam::DVec3>> = if ordered.len() > 2 { ordered[1..ordered.len() - 1].to_vec() } else { Vec::new() };
+        let (vertices, faces) = creation::cdt_surface_from_non_crossing_breaklines(std::slice::from_ref(&outer), &constraints, None)?;
+        (vertices, faces, vec![start_connector, end_connector])
+    };
+
+    let triangulation = session::build_generated_triangulation(name, vertices, faces, TriSurfaceType::Surface, |_| Vec::new())?;
+    Ok(BatterBermSurfaceBuild { connectors, triangulation })
 }
