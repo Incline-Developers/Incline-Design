@@ -859,9 +859,216 @@ fn cdt_upper_surface_from_breaklines(boundaries: &[Vec<glam::DVec3>], constraint
     cdt_surface_from_breaklines_impl(boundaries, constraints, true)
 }
 
-fn cdt_surface_from_breaklines_impl(boundaries: &[Vec<glam::DVec3>], constraints: &[Vec<glam::DVec3>], upper_surface: bool) -> Result<(Vec<mesh_data::Vertex>, Vec<[u32; 3]>)> {
-    use spade::{ConstrainedDelaunayTriangulation, Point2};
+/// Build a single continuous constrained Delaunay surface from non-crossing
+/// closed boundaries and internal breakline constraints.
+///
+/// Validates all edges in O(E log E) with an X-sweep before insertion, then
+/// classifies connected face components bounded by constraint edges in
+/// O(V + E + F) so dense curved/circular rings remain fast while preserving
+/// every input vertex and edge without duplicates or holes. When
+/// `excluded_hole` is provided, components lying inside that closed ring are
+/// omitted (used for annular batter-and-berm walls).
+pub(crate) fn cdt_surface_from_non_crossing_breaklines(
+    boundaries: &[Vec<glam::DVec3>],
+    constraints: &[Vec<glam::DVec3>],
+    excluded_hole: Option<&[glam::DVec3]>,
+) -> Result<(Vec<mesh_data::Vertex>, Vec<[u32; 3]>)> {
+    if boundaries.is_empty() {
+        anyhow::bail!(tr!("err-tri-no-closed-breakline-boundary"));
+    }
 
+    let paths: Vec<BreaklineRef<'_>> = boundaries
+        .iter()
+        .map(|points| (points.as_slice(), true))
+        .chain(constraints.iter().map(|points| (points.as_slice(), false)))
+        .collect();
+    validate_non_crossing_breaklines(&paths)?;
+
+    let (cdt, handle_z) = insert_breaklines_into_cdt(&paths, false, &HashSet::new(), true)?;
+    let (vertices, index_map) = extract_indexed_cdt_vertices(&cdt, &handle_z)?;
+
+    // Group inner faces separated by constraint edges into connected regions so
+    // each region is classified once using its largest-area triangle centroid.
+    let face_count = cdt.num_all_faces();
+    let mut visited = vec![false; face_count];
+    let mut queue = Vec::new();
+    let mut component = Vec::new();
+    let mut faces = Vec::new();
+
+    for start_face in cdt.inner_faces() {
+        let start_index = start_face.index();
+        if visited[start_index] {
+            continue;
+        }
+        visited[start_index] = true;
+        queue.clear();
+        component.clear();
+        queue.push(start_face.fix());
+
+        let mut best_area = 0.0_f64;
+        let mut best_centroid = None;
+
+        while let Some(face_handle) = queue.pop() {
+            let face = cdt.face(face_handle);
+            let positions = face.vertices().map(|vertex| vertex.position());
+            let twice_area = (positions[1].x - positions[0].x) * (positions[2].y - positions[0].y) - (positions[1].y - positions[0].y) * (positions[2].x - positions[0].x);
+            if twice_area.abs() > best_area {
+                best_area = twice_area.abs();
+                best_centroid = Some(glam::DVec2::new(
+                    (positions[0].x + positions[1].x + positions[2].x) / 3.0,
+                    (positions[0].y + positions[1].y + positions[2].y) / 3.0,
+                ));
+            }
+            component.push(face_handle);
+
+            for edge in face.adjacent_edges() {
+                if !edge.is_constraint_edge()
+                    && let Some(neighbor) = edge.rev().face().as_inner()
+                {
+                    let neighbor_index = neighbor.index();
+                    if !visited[neighbor_index] {
+                        visited[neighbor_index] = true;
+                        queue.push(neighbor.fix());
+                    }
+                }
+            }
+        }
+
+        let Some(centroid) = best_centroid else {
+            continue;
+        };
+        let inside_boundary = boundaries.iter().any(|ring| {
+            !matches!(
+                crate::model::kernel::point_in_polyline(centroid, ring.iter().map(|point| point.truncate())),
+                crate::model::kernel::PolyContainment::Outside
+            )
+        });
+        if !inside_boundary {
+            continue;
+        }
+        let inside_hole = excluded_hole.is_some_and(|hole| {
+            matches!(
+                crate::model::kernel::point_in_polyline(centroid, hole.iter().map(|point| point.truncate())),
+                crate::model::kernel::PolyContainment::Inside
+            )
+        });
+        if inside_hole {
+            continue;
+        }
+
+        for face_handle in &component {
+            let face = cdt.face(*face_handle);
+            let face_vertices = face.vertices();
+            let positions = face_vertices.map(|vertex| vertex.position());
+            let spade_indices = face_vertices.map(|vertex| vertex.fix().index());
+            push_oriented_cdt_face(positions, spade_indices, &index_map, &mut faces);
+        }
+    }
+
+    if faces.is_empty() {
+        anyhow::bail!(tr!("err-tri-constrained-no-faces"));
+    }
+
+    Ok((vertices, faces))
+}
+
+/// Reject any XY crossings, collinear overlaps, interior touches, or elevation
+/// conflicts between breakline edges using an X-axis AABB sweep.
+fn validate_non_crossing_breaklines(paths: &[BreaklineRef<'_>]) -> Result<()> {
+    use crate::model::kernel::{self, SegSeg, XY_TOL, Z_TOL};
+
+    let xy_tol_sq = XY_TOL * XY_TOL;
+    let shares_xy_endpoint = |a: glam::DVec3, b: glam::DVec3| a.truncate().distance_squared(b.truncate()) <= xy_tol_sq;
+    let mut edges: Vec<(usize, usize, glam::DVec3, glam::DVec3, glam::DVec2, glam::DVec2)> = Vec::new();
+
+    for (path_index, path) in paths.iter().copied().enumerate() {
+        let (points, closed) = path;
+        let minimum = if closed { 3 } else { 2 };
+        if points.len() < minimum {
+            anyhow::bail!(tr!("err-tri-breakline-too-few-vertices"));
+        }
+        for &point in points {
+            if !point.is_finite() {
+                anyhow::bail!(tr!("err-tri-breakline-non-finite"));
+            }
+        }
+        for edge_index in 0..breakline_edge_count(path) {
+            let (start, end) = breakline_edge(path, edge_index);
+            if shares_xy_endpoint(start, end) {
+                if (start.z - end.z).abs() > Z_TOL {
+                    anyhow::bail!(tr!(
+                        "err-batter-berm-elevation-conflict",
+                        first = format!("{:.3}", start.z),
+                        second = format!("{:.3}", end.z)
+                    ));
+                }
+                continue;
+            }
+            let min = start.truncate().min(end.truncate());
+            let max = start.truncate().max(end.truncate());
+            edges.push((path_index, edge_index, start, end, min, max));
+        }
+    }
+
+    let mut order: Vec<usize> = (0..edges.len()).collect();
+    order.sort_unstable_by(|&first, &second| edges[first].4.x.total_cmp(&edges[second].4.x));
+    let mut active = Vec::<usize>::new();
+
+    for edge_idx in order {
+        let (path_b, edge_b, c, d, min, max) = edges[edge_idx];
+        active.retain(|&other_idx| edges[other_idx].5.x >= min.x - XY_TOL);
+
+        for &other_idx in &active {
+            let (path_a, edge_a, a, b, other_min, other_max) = edges[other_idx];
+            if other_max.y < min.y - XY_TOL || max.y < other_min.y - XY_TOL {
+                continue;
+            }
+
+            let detail = || {
+                tr!(
+                    "err-batter-berm-edge-relation",
+                    first_path = (path_a + 1).to_string(),
+                    first_edge = (edge_a + 1).to_string(),
+                    second_path = (path_b + 1).to_string(),
+                    second_edge = (edge_b + 1).to_string()
+                )
+            };
+
+            let endpoint_pairs = [(a, c), (a, d), (b, c), (b, d)];
+            let shared_pair = endpoint_pairs.into_iter().find(|&(p, q)| shares_xy_endpoint(p, q));
+            if let Some((p, q)) = shared_pair {
+                if (p.z - q.z).abs() > Z_TOL {
+                    anyhow::bail!(tr!("err-batter-berm-elevation-conflict", first = format!("{:.3}", p.z), second = format!("{:.3}", q.z)));
+                }
+                if matches!(
+                    kernel::segment_segment(a.truncate(), b.truncate(), c.truncate(), d.truncate()),
+                    SegSeg::CollinearOverlap { .. }
+                ) {
+                    anyhow::bail!(tr!("err-batter-berm-edges-overlap", detail = detail()));
+                }
+                continue;
+            }
+
+            match kernel::segment_segment(a.truncate(), b.truncate(), c.truncate(), d.truncate()) {
+                SegSeg::Disjoint => {}
+                SegSeg::Crossing { .. } => {
+                    anyhow::bail!(tr!("err-batter-berm-edges-cross", detail = detail()));
+                }
+                SegSeg::CollinearOverlap { .. } => {
+                    anyhow::bail!(tr!("err-batter-berm-edges-overlap", detail = detail()));
+                }
+                SegSeg::Touching { .. } => {
+                    anyhow::bail!(tr!("err-batter-berm-edges-touch", detail = detail()));
+                }
+            }
+        }
+        active.push(edge_idx);
+    }
+
+    Ok(())
+}
+
+fn cdt_surface_from_breaklines_impl(boundaries: &[Vec<glam::DVec3>], constraints: &[Vec<glam::DVec3>], upper_surface: bool) -> Result<(Vec<mesh_data::Vertex>, Vec<[u32; 3]>)> {
     if boundaries.is_empty() {
         anyhow::bail!(tr!("err-tri-no-closed-breakline-boundary"));
     }
@@ -875,6 +1082,36 @@ fn cdt_surface_from_breaklines_impl(boundaries: &[Vec<glam::DVec3>], constraints
     if upper_surface {
         userspace_warn!("{}", tr!("cmd-creation-generate-upper-surface-ignored-count", count = ignored_edges.len().to_string()));
     }
+
+    let (cdt, handle_z) = insert_breaklines_into_cdt(&paths, upper_surface, &ignored_edges, false)?;
+    let (vertices, index_map) = extract_indexed_cdt_vertices(&cdt, &handle_z)?;
+
+    let mut faces = Vec::new();
+    for face in cdt.inner_faces() {
+        let face_vertices = face.vertices();
+        let positions = face_vertices.map(|vertex| vertex.position());
+        let centroid = glam::DVec2::new(
+            (positions[0].x + positions[1].x + positions[2].x) / 3.0,
+            (positions[0].y + positions[1].y + positions[2].y) / 3.0,
+        );
+        if !boundaries.iter().any(|ring| crate::model::geometry::point_in_polyline_xy(centroid, ring)) {
+            continue;
+        }
+        let spade_indices = face_vertices.map(|vertex| vertex.fix().index());
+        push_oriented_cdt_face(positions, spade_indices, &index_map, &mut faces);
+    }
+
+    if faces.is_empty() {
+        anyhow::bail!(tr!("err-tri-constrained-no-faces"));
+    }
+
+    Ok((vertices, faces))
+}
+
+type BreaklineCdt = (spade::ConstrainedDelaunayTriangulation<spade::Point2<f64>>, HashMap<usize, f64>);
+
+fn insert_breaklines_into_cdt(paths: &[BreaklineRef<'_>], upper_surface: bool, ignored_edges: &HashSet<(usize, usize)>, skip_quadratic_z_validation: bool) -> Result<BreaklineCdt> {
+    use spade::{ConstrainedDelaunayTriangulation, Point2};
 
     let mut cdt: ConstrainedDelaunayTriangulation<Point2<f64>> = ConstrainedDelaunayTriangulation::new();
     let mut handle_z: HashMap<usize, f64> = HashMap::new();
@@ -928,8 +1165,8 @@ fn cdt_surface_from_breaklines_impl(boundaries: &[Vec<glam::DVec3>], constraints
             if a == b {
                 continue;
             }
-            if !upper_surface {
-                validate_breakline_edge_z(&paths, path_index, i)?;
+            if !upper_surface && !skip_quadratic_z_validation {
+                validate_breakline_edge_z(paths, path_index, i)?;
             }
 
             let (edge_start, edge_end) = breakline_edge(path, i);
@@ -938,7 +1175,7 @@ fn cdt_surface_from_breaklines_impl(boundaries: &[Vec<glam::DVec3>], constraints
             // report it as the overlap it is rather than crashing.
             let constraint_edges = crate::logging::catch_panic_quietly(|| cdt.add_constraint_and_split(a, b, |point| point)).unwrap_or_default();
             if constraint_edges.is_empty() {
-                let (detail, conflicting_edges) = diagnose_breakline_conflict(&paths, path_index, i);
+                let (detail, conflicting_edges) = diagnose_breakline_conflict(paths, path_index, i);
                 let message = tr!("err-tri-breakline-edges-intersect", detail = detail);
                 if let Some(edges) = conflicting_edges {
                     return Err(anyhow::Error::new(BreaklineConflictFailure {
@@ -968,6 +1205,13 @@ fn cdt_surface_from_breaklines_impl(boundaries: &[Vec<glam::DVec3>], constraints
         }
     }
 
+    Ok((cdt, handle_z))
+}
+
+fn extract_indexed_cdt_vertices(
+    cdt: &spade::ConstrainedDelaunayTriangulation<spade::Point2<f64>>,
+    handle_z: &HashMap<usize, f64>,
+) -> Result<(Vec<mesh_data::Vertex>, HashMap<usize, u32>)> {
     let mut indexed: Vec<(usize, f64, f64, f64)> = cdt
         .vertices()
         .map(|vertex| {
@@ -985,36 +1229,20 @@ fn cdt_surface_from_breaklines_impl(boundaries: &[Vec<glam::DVec3>], constraints
         .map(|(output_index, (spade_index, ..))| (*spade_index, output_index as u32))
         .collect();
     let vertices = indexed.iter().map(|(_, x, y, z)| mesh_data::Vertex::new(*x, *y, *z)).collect();
+    Ok((vertices, index_map))
+}
 
-    let mut faces = Vec::new();
-    for face in cdt.inner_faces() {
-        let face_vertices = face.vertices();
-        let positions = face_vertices.map(|vertex| vertex.position());
-        let centroid = glam::DVec2::new(
-            (positions[0].x + positions[1].x + positions[2].x) / 3.0,
-            (positions[0].y + positions[1].y + positions[2].y) / 3.0,
-        );
-        if !boundaries.iter().any(|ring| crate::model::geometry::point_in_polyline_xy(centroid, ring)) {
-            continue;
-        }
-
-        let twice_area = (positions[1].x - positions[0].x) * (positions[2].y - positions[0].y) - (positions[1].y - positions[0].y) * (positions[2].x - positions[0].x);
-        if twice_area.abs() <= 1e-12 {
-            continue;
-        }
-
-        let mut triangle = face_vertices.map(|vertex| index_map[&vertex.fix().index()]);
-        if twice_area < 0.0 {
-            triangle.swap(1, 2);
-        }
-        faces.push(triangle);
+fn push_oriented_cdt_face(positions: [spade::Point2<f64>; 3], spade_indices: [usize; 3], index_map: &HashMap<usize, u32>, faces: &mut Vec<[u32; 3]>) {
+    let twice_area = (positions[1].x - positions[0].x) * (positions[2].y - positions[0].y) - (positions[1].y - positions[0].y) * (positions[2].x - positions[0].x);
+    if twice_area.abs() <= 1e-12 {
+        return;
     }
 
-    if faces.is_empty() {
-        anyhow::bail!(tr!("err-tri-constrained-no-faces"));
+    let mut triangle = spade_indices.map(|index| index_map[&index]);
+    if twice_area < 0.0 {
+        triangle.swap(1, 2);
     }
-
-    Ok((vertices, faces))
+    faces.push(triangle);
 }
 
 /// Close a constrained terrain surface at each design's outer boundary level.

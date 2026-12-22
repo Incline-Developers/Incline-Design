@@ -1315,6 +1315,10 @@ pub(crate) fn draw_batter_berm_dialog(ui: &mut egui::Ui, commands: &mut Vec<UiCo
                     .response
                 });
 
+            MenuFieldBool::new(tr!("edit-generate-surface-automatically"), &mut editor.batter_berm_generate_surface)
+                .help_text(tr!("edit-generate-surface-automatically-help"))
+                .show(ui);
+
             ui.add_space(8.0);
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
